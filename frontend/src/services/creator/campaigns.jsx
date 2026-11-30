@@ -164,6 +164,8 @@ export async function applyTo(campaignId, profile) {
   if (r.error && /apply_to_campaign_v2|could not find the function/i.test(r.error.message || "")) r = await apiCreator("apply_to_campaign", { p_campaign: campaignId });
   if (r.error) {
     const msg = r.error.message || String(r.error);
+    // bina Instagram (connect / likha handle) + naam ke naya apply nahi → campaign page par handle box
+    if (/NEED_INSTAGRAM/.test(msg)) return { needIg: true };
     if (/not eligible/i.test(msg)) {
       const e2 = await checkEligibility(campaignId);
       if (e2 && e2.eligible === false) return { notEligible: e2 };

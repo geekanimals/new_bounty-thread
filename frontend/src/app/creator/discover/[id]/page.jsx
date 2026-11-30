@@ -2,6 +2,7 @@
 
 import BriefBlocks from "@/components/creator/BriefBlocks";
 import ApplySteps from "@/components/creator/ApplySteps";
+import IgHandleBox from "@/components/creator/IgHandleBox";
 import { STEP_NAME } from "@/lib/steps";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import BountyShell, { ConnectInstagramSheet } from "@/components/creator/BountyShell";
 import { RumiTip } from "@/components/creator/OnboardShell";
-import { useSession, useJoinGate, useOpenCampaigns, useCovers, coverOf, typeKey, kindOf, compLine, compSub, delivLine, whoList, fdate, applyTo, myApplyProfiles, codeFill, safeLink, errText, pendingApply, clearPendingApply, markStayOn, noteSource } from "@/services/creator";
+import { useSession, useJoinGate, useOpenCampaigns, useCovers, coverOf, typeKey, kindOf, compLine, compSub, delivLine, whoList, fdate, applyTo, myApplyProfiles, codeFill, safeLink, errText, pendingApply, clearPendingApply, markStayOn, noteSource, rememberApply } from "@/services/creator";
 import { TYPE_LABEL, journeyFor, deadlineFrom, getSidekick } from "@/components/creator/data";
 import { ArrowLeft, Gift, Film, Calendar, ShieldCheck, Megaphone, Lock, FileText, ChevronDown } from "@/components/ui/Icons";
 
@@ -35,6 +36,7 @@ export default function CampaignBrief() {
   const [why, setWhy] = useState(null); // eligibility jab not eligible
   const [briefOpen, setBriefOpen] = useState(true);
   const [sheet, setSheet] = useState(false);
+  const [needIg, setNeedIg] = useState(false); // Instagram handle / naam chahiye (apply se pehle)
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [pick, setPick] = useState(null); // { profiles, value }
@@ -60,6 +62,7 @@ export default function CampaignBrief() {
     clearInterval(tick);
     setSending(0);
     setBusy(false);
+    if (r.needIg) return setNeedIg(true);
     if (r.notEligible) return setWhy(r.notEligible);
     if (r.error) return setErr(r.error);
     try {
@@ -319,6 +322,18 @@ export default function CampaignBrief() {
                   </button>
                 </p>
               </>
+            ) : needIg ? (
+              <IgHandleBox
+                onSaved={() => {
+                  setNeedIg(false);
+                  startApply();
+                }}
+                onConnect={() => {
+                  rememberApply(x.campaign_id || id);
+                  setSheet(true);
+                }}
+                onCancel={() => setNeedIg(false)}
+              />
             ) : why ? (
               <div className="cb-why">
                 <p>

@@ -40,8 +40,9 @@ export default function SetupDetails() {
     const n = {};
     if (!/^@[a-zA-Z0-9._]{2,30}$/.test(h)) n.handle = "Enter your Instagram handle, like @yourhandle.";
     if (f.name.trim().length < 2) n.name = "Enter your name.";
-    if (f.city.trim().length < 2) n.city = "Enter your city.";
-    if (!/^\d{2,9}$/.test(f.followers.replace(/,/g, ""))) n.followers = "Enter followers as a number, e.g. 12000.";
+    // 30 Nov 2026: Instagram handle + naam zaroori; city / followers optional (followers hum handle se khud dhoondh lete hain)
+    if (f.city.trim() && f.city.trim().length < 2) n.city = "Enter your city.";
+    if (f.followers.trim() && !/^\d{2,9}$/.test(f.followers.replace(/,/g, ""))) n.followers = "Enter followers as a number, e.g. 12000.";
     setErrs(n);
     if (Object.keys(n).length) return;
     // Purana onbManual: login metadata (bx_manual, "self-reported") + personal / professional section
@@ -51,10 +52,11 @@ export default function SetupDetails() {
     const city = f.city.trim();
     const fol = f.followers.replace(/[^\d]/g, "");
     try {
-      await updateMeta({ bx_manual: { ig_handle: "@" + handle, followers: fol ? Number(fol) : null, city, self_reported: true, at: new Date().toISOString() } });
+      await updateMeta({ bx_manual: { ig_handle: "@" + handle, followers: fol ? Number(fol) : null, city: city || null, self_reported: true, at: new Date().toISOString() } });
       const parts = name.split(/\s+/).filter(Boolean);
       if (parts.length) await saveSection("personal", { first_name: parts[0], last_name: parts.slice(1).join(" ") || null }, "ui-manual");
-      const pp = { display_name: name, city_coarse: city, ig_handle_self: handle };
+      const pp = { display_name: name, ig_handle_self: handle };
+      if (city) pp.city_coarse = city;
       if (fol) pp.followers_self = fol;
       await saveSection("professional", pp, "ui-manual");
     } catch (ex) {
@@ -64,8 +66,6 @@ export default function SetupDetails() {
     }
     done();
   };
-
-  const skip = () => done();
 
   const field = (k, label, ph, extra = {}) => (
     <div className="dt-field">
@@ -85,8 +85,8 @@ export default function SetupDetails() {
         <p className="dt-sub">No Instagram connected? No problem — enter your details manually.</p>
         {field("handle", "Instagram handle", "@yourhandle", { autoCapitalize: "none" })}
         {field("name", "Full name", "Your name", { autoComplete: "name" })}
-        {field("city", "City", "e.g. Bengaluru")}
-        {field("followers", "Followers (approx.)", "e.g. 12,000", { inputMode: "numeric" })}
+        {field("city", "City (optional)", "e.g. Bengaluru")}
+        {field("followers", "Followers (approx., optional)", "e.g. 12,000", { inputMode: "numeric" })}
         <p className="dt-note">
           Shown to brands as “self-reported” until you connect Instagram. Some campaigns need a verified account.
         </p>
@@ -96,9 +96,6 @@ export default function SetupDetails() {
         <Link href="/creator/onboarding/meta" className="dt-link">
           Connect Instagram instead
         </Link>
-        <button type="button" className="dt-skip" onClick={skip}>
-          Skip for now
-        </button>
       </form>
 
       <style>{`

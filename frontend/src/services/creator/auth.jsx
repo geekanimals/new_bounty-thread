@@ -456,12 +456,8 @@ export function afterLoginRoute(c = state) {
     holdAfterLogin(wanted);
     return wanted;
   }
-  // Share / ad link se Apply dabaya tha → pehle wahi campaign (wahan apne aap apply), onboarding baad mein
-  const pend = pendingApply();
-  if (pend && !c.inviteGo) {
-    markStayOn(pend);
-    return `/creator/discover/${pend}`;
-  }
+  // 30 Nov 2026: share / ad link se Apply dabaya → PEHLE poori onboarding (naye creator jaisi, Skip ke saath),
+  // Instagram (connect ya haath se handle) — phir neeche "apply" wala step usi campaign par le jaata hai, wahan apne aap apply.
   if (needsIgStep(c)) return c.kidSeen ? "/creator/onboarding/instagram" : "/creator/onboarding";
   if (needsOnboarding(c)) return "/creator/onboarding/content";
   // WhatsApp link wala page (agreement, address, profile…) — onboarding ke baad seedha wahi
@@ -473,7 +469,8 @@ export function afterLoginRoute(c = state) {
   if (c.inviteGo) return c.locked ? "/creator/profile" : "/creator/my-campaigns";
   const apply = ls.get(K.apply);
   if (apply) {
-    ls.del(K.apply);
+    // id rehne do — campaign page usse pehchaan kar apne aap apply karta hai (phir wahi hata deta hai)
+    markStayOn(apply);
     // Instagram connect na ho to bhi seedha campaign par — apply ho jaata hai, baaki steps wahin (ApplySteps)
     return `/creator/discover/${apply}`;
   }
