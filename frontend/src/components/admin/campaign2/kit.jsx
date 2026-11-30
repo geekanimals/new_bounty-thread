@@ -269,9 +269,29 @@ export async function readSheetFile(file) {
 }
 
 /* rows → Excel file download (purane app jaisa SheetJS) */
+// "Instagram" column ka @handle Excel mein link ban jaye — click karte hi Instagram profile khule (text wahi @handle rehta hai)
+export const igUrl = (h) => {
+  const u = String(h || "").trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
+  return /^[A-Za-z0-9._]{1,30}$/.test(u) ? "https://www.instagram.com/" + u + "/" : "";
+};
+export function igLinks(ws, rows) {
+  const X = window.XLSX;
+  const c = ((rows && rows[0]) || []).findIndex((h) => /^instagram$/i.test(String(h || "").trim()));
+  if (c < 0 || !X) return ws;
+  for (let r = 1; r < rows.length; r++) {
+    const url = igUrl(rows[r][c]);
+    const cell = ws[X.utils.encode_cell({ r, c })];
+    if (url && cell) {
+      cell.l = { Target: url, Tooltip: "Open on Instagram" };
+      cell.s = { font: { color: { rgb: "0563C1" }, underline: true } };
+    }
+  }
+  return ws;
+}
+
 export async function downloadXlsx(name, rows, sheet = "Sheet1") {
   await loadScript(XLSX_SRC);
-  const ws = window.XLSX.utils.aoa_to_sheet(rows);
+  const ws = igLinks(window.XLSX.utils.aoa_to_sheet(rows), rows);
   const wb = window.XLSX.utils.book_new();
   window.XLSX.utils.book_append_sheet(wb, ws, sheet);
   window.XLSX.writeFile(wb, name);

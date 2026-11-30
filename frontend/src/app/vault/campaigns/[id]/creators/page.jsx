@@ -11,7 +11,7 @@ import { CreatorRow, CreatorHead, buildRows, runAction, useAsk, sendWhatsApp, re
 import Backouts from "@/components/admin/campaign/Backouts";
 import DeliveryIssues from "@/components/admin/campaign/DeliveryIssues";
 import { autoOverdue } from "@/components/admin/campaign/VideoOverdue";
-import { downloadFile, loadScript, XLSX_SRC, sheetPhone } from "@/components/admin/campaign2/kit";
+import { downloadFile, loadScript, XLSX_SRC, sheetPhone, igLinks, igUrl } from "@/components/admin/campaign2/kit";
 import { downloadSheetRows, tickedKey } from "@/components/admin/campaign2/UploadStart";
 import WaPanel from "@/components/admin/campaign/WaPanel";
 
@@ -383,14 +383,23 @@ export default function WorkspaceCreators() {
     ];
   };
   const fname = (ext) => `${(camp?.name || "campaign").replace(/[^\w]+/g, "-")}-${(BX[box] || BX[0]).l.toLowerCase().replace(/\s+/g, "-")}${fit !== "Brief match: all" ? "-" + fit.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : ""}.${ext}`;
-  const dlCsv = () => (rows.length ? (downloadFile(fname("csv"), sheetRows()), setToast(`⬇ ${rows.length} creators — CSV`)) : setToast("Nothing in this view"));
+  // CSV: Instagram = HYPERLINK formula (Excel / Google Sheets mein click se profile khule); handle sirf a-z 0-9 . _
+  const dlCsv = () => {
+    if (!rows.length) return setToast("Nothing in this view");
+    const aoa = sheetRows();
+    const c = aoa[0].indexOf("Instagram");
+    const out = aoa.map((r, i) => (i && c >= 0 && igUrl(r[c]) ? r.map((v, j) => (j === c ? `=HYPERLINK("${igUrl(v)}","@${igUrl(v).split("/")[3]}")` : v)) : r));
+    downloadFile(fname("csv"), out);
+    setToast(`⬇ ${rows.length} creators — CSV`);
+  };
   const dlXlsx = async () => {
     if (!rows.length) return setToast("Nothing in this view");
     setBusy("xlsx");
     try {
       await loadScript(XLSX_SRC);
       const X = window.XLSX;
-      const ws = X.utils.aoa_to_sheet(sheetRows());
+      const aoa = sheetRows();
+      const ws = igLinks(X.utils.aoa_to_sheet(aoa), aoa);
       ws["!cols"] = [22, 20, 16, 24, 14, 10, 22, 16, 50, 26].map((w) => ({ wch: w }));
       const wb = X.utils.book_new();
       X.utils.book_append_sheet(wb, ws, "Creators");
