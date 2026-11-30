@@ -403,8 +403,8 @@ export default function BulkUploadCheck() {
     const extraRows = rows0
       .map((d, i) => ({ d, i }))
       // "already in" rows bhi — sheet se pets / delivered date bharne ke liye dobara upload
-      .filter(({ d, i }) => (include(i) || (P[i] && P[i].already)) && !(P[i] && P[i].duplicate) && (d.profile || String(d.delivered_on || "").trim()))
-      .map(({ d, i }) => ({ row: sheetLine(up, i), handle: d.handle, phone: d.phone, email: d.email, profile: d.profile, delivered_on: String(d.delivered_on || "").trim() || null }));
+      .filter(({ d, i }) => (include(i) || (P[i] && P[i].already)) && !(P[i] && P[i].duplicate) && (d.profile || d.sheet || String(d.delivered_on || "").trim()))
+      .map(({ d, i }) => ({ row: sheetLine(up, i), handle: d.handle, phone: d.phone, email: d.email, profile: d.profile, sheet: d.sheet || null, delivered_on: String(d.delivered_on || "").trim() || null }));
     let extraNote = "";
     const doExtras = async () => {
       if (!extraRows.length) return;

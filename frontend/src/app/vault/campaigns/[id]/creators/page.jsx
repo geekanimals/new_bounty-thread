@@ -354,6 +354,16 @@ export default function WorkspaceCreators() {
       ...(cr.pet ? [["Pet name", (e) => pv(e, "name")], ["Pet type", (e) => pv(e, "type")], ["Pet breed", (e) => pv(e, "breed")], ["Pet age", (e) => pv(e, "age")]] : []),
     ];
     head.push(...XC.map((c) => c[0]));
+    // 30 Nov 2026: bulk sheet ki saved row (extras.rows[k].sheet) — jo field profile mein khaali hai wo sheet se,
+    // (sirf yahi columns — brand ko jaati hai, sheet ke extra columns NAHI)
+    const SV = { name: /^(full\s*)?name|creator\s*name|influencer/i, handle: /insta|ig\b|handle|username|profile\s*link/i, phone: /phone|mobile|whats\s*app|contact\s*no|number/i, email: /e-?mail/i, city: /city|location/i, followers: /follower/i, gender: /gender|sex/i, age: /^age|dob|birth/i, marital: /marital|married/i, categories: /categor|niche|genre/i, pet: /pet|dog|cat|breed/i };
+    const sOf = (x) => (xr[xk(x)] || {}).sheet || null;
+    const sv = (s, k) => {
+      if (!s) return "";
+      const key = Object.keys(s).find((h) => SV[k].test(h));
+      return key ? s[key] : "";
+    };
+    const or = (a, b) => (a === null || a === undefined || String(a).trim() === "" || a === "—" ? b || "" : a);
     const boTxt = (b) => (!b ? "" : `${b.status === "requested" ? "Backout asked" : b.status === "shipped" ? "Return on the way" : "Return pending"} · ${b.reason_note || b.reason_label || ""}`);
     return [
       head,
@@ -362,10 +372,13 @@ export default function WorkspaceCreators() {
         const ms = matchState(m);
         const di = diOf[x.id];
         const rt = (rsum.data || {})[x.id];
-        return [x.name, x.handle, sheetPhone(x.x?.phone || x.i?.phone || ""), x.x?.email || x.x?.creator?.email || x.i?.email || "", x.city === "—" ? "" : x.city, x.followersN || "", `${x.no ? `${x.no}/13 · ` : ""}${x.stepNote || ""}`, ms ? ms.label.replace(/^\S+\s/, "") : "Not checked", ms && ms.k !== "ok" ? autoReject(m).text.replace(/^This campaign needs /, "") : "", x.next || "", boTxt(boOf[x.id]), ...(prod ? [di ? `${di.label}${di.note ? " — " + di.note : ""}` : ""] : []), (() => {
+        const sh = sOf(x);
+        const xe = xr[xk(x)] || {};
+        const XF = { Gender: "gender", Age: "age", "Marital status": "marital", Categories: "categories" };
+        return [or(x.name, sv(sh, "name")), or(x.handle, sv(sh, "handle")), sheetPhone(or(x.x?.phone || x.i?.phone, sv(sh, "phone"))), or(x.x?.email || x.x?.creator?.email || x.i?.email, sv(sh, "email")), or(x.city === "—" ? "" : x.city, sv(sh, "city")), or(x.followersN, sv(sh, "followers")), `${x.no ? `${x.no}/13 · ` : ""}${x.stepNote || ""}`, ms ? ms.label.replace(/^\S+\s/, "") : "Not checked", ms && ms.k !== "ok" ? autoReject(m).text.replace(/^This campaign needs /, "") : "", x.next || "", boTxt(boOf[x.id]), ...(prod ? [di ? `${di.label}${di.note ? " — " + di.note : ""}` : ""] : []), (() => {
           const lo = lateOf(x);
           return lo ? (lo.auto ? "Yes (3+ days / due date passed)" : `Yes — marked${lo.note ? ": " + lo.note : ""}`) : "";
-        })(), rt && rt.count ? `${rt.avg} (${rt.count})` : "", ...XC.map(([, fn]) => String(fn(xr[xk(x)]) ?? ""))];
+        })(), rt && rt.count ? `${rt.avg} (${rt.count})` : "", ...XC.map(([h, fn]) => or(String(fn(xe) ?? ""), XF[h] ? sv(sh, XF[h]) : ""))];
       }),
     ];
   };

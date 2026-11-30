@@ -363,7 +363,22 @@ export function rowData(up, r, kind) {
     profile: profileOf(g0), delivered_on: g0("delivered_on"),
     post_link: g("post_link"), video_link: g("video_link"), coupon: g0("coupon").toUpperCase().replace(/\s+/g, ""),
     fee: g("fee"), advance_pct: g("advance_pct"), pay_days: g("pay_days"), pay_terms: g("pay_terms"), upi: g("upi"), account_no: g("account_no"), ifsc: g("ifsc"), account_name: g("account_name"),
+    sheet: sheetCells(up, r),
   };
+}
+// 30 Nov 2026: sheet ki poori row (har column, jaisa likha) — database mein bhi rahe, download mein wapas aaye.
+// Bank / UPI wale columns NAHI — wo alag se encrypt hokar save hote hain.
+const NO_RAW = ["account_no", "ifsc", "upi", "account_name"];
+export function sheetCells(up, r) {
+  const skip = new Set(NO_RAW.map((k) => up.map[k]).filter((v) => v != null));
+  const out = {};
+  (up.head || []).forEach((h, i) => {
+    const k = String(h || "").trim().slice(0, 80);
+    const v = String((r.cells || [])[i] ?? "").trim();
+    if (!k || !v || skip.has(i) || /a\/?c|account|ifsc|upi|bank/i.test(k)) return;
+    out[k] = v.slice(0, 500);
+  });
+  return Object.keys(out).length ? out : null;
 }
 export const sheetLine = (up, i) => (up.rows[i]?.line ?? i) + (up.off || 2);
 
