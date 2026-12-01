@@ -145,6 +145,14 @@ function DrawerFrame({ id, tab, children }) {
               <p className="cdw-sub">
                 {p.handle ? `${p.handle} · ${p.followers} followers · ` : ""}joined {p.joined} · Profile {p.score}
               </p>
+              {/* 1 Dec 2026: kahan se aaya — Creator upload (brand / not-selected campaign) ya campaign link */}
+              {act?.joined_via && (
+                <p className="cdw-sub cdw-via">
+                  {act.joined_via.via === "creator_upload"
+                    ? `📥 Came from Creator upload${act.joined_via.brand ? ` · brand ${act.joined_via.brand}` : ""}${act.joined_via.campaign ? ` · not selected for ${act.joined_via.campaign}` : ""}`
+                    : `🔗 Came from the ${act.joined_via.campaign || "campaign"} link${act.joined_via.source ? ` · ${act.joined_via.source}` : ""}`}
+                </p>
+              )}
             </div>
           </div>
 
