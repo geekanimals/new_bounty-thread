@@ -592,6 +592,28 @@ export default function WorkspaceCreators() {
     reload();
   };
 
+  /* ⚠ Blacklist warning — Video overdue box mein tick kiye creators: 5 messages, 3 din (din 1 + 2: subah 10 + shaam 6, din 3: subah 10).
+     Sirf button dabane par shuru hota hai; video aa jaye / backout / STOP / delivery issue par ruk jaata hai (api.video_blacklist_warning). */
+  const warnable = sel.map((rid) => all.find((x) => x.id === rid)).filter((x) => x && x.kind === "p" && !!lateOf(x));
+  const blacklistWarnSel = async () => {
+    if (!warnable.length) return setToast("Tick creators in “Video overdue” first.");
+    const v = await ask({
+      title: `Send the blacklist warning to ${warnable.length} creator${warnable.length > 1 ? "s" : ""}?`,
+      text: "5 WhatsApp messages over 3 days — day 1 and day 2 at 10 AM and 6 PM, day 3 at 10 AM (pressed after 3 PM, it starts tomorrow). Each says the account may be blacklisted if the video isn’t submitted, with “Submit video” and “Back out” buttons. It stops by itself when the video comes in, they back out, reply STOP or a delivery issue is open. Their other video reminders stop, so they don’t get double messages.",
+      ok: `⚠ Send warning to ${warnable.length}`,
+    });
+    if (!v) return;
+    setBusy("blw");
+    const { data, error } = await rpc("admin", "api.video_blacklist_warning", { p_participations: warnable.map((x) => x.pid) });
+    setBusy("");
+    if (error) return setToast(errText(error));
+    const sk = (data && data.skipped) || [];
+    const why = sk.length ? ` · ${sk.length} skipped (${sk[0].why}${sk.length > 1 ? " …" : ""})` : "";
+    setToast(data && data.started ? `⚠ Warning started for ${data.started} — first message ${data.first_at}, last ${data.last_at}${why}` : `No warning started${why}`);
+    setSel([]);
+    reload();
+  };
+
   /* ↻ Resend invite to not-registered (bulk_resend_invite har invite par) */
   const notReg = all.filter((x) => x.kind === "i" && !x.registered);
   const resendAll = async () => {
@@ -901,7 +923,15 @@ export default function WorkspaceCreators() {
                     </button>
                   </div>
                 )}
-                {!sendable.length && !brandable.length && <span className="wcr-act__hint">Pick creators on “On hold” or “Sent to brand” to approve or reject.</span>}
+                {warnable.length > 0 && (
+                  <div className="wcr-act__g">
+                    <span className="wcr-act__l">⏰ Video overdue <b>{warnable.length}</b></span>
+                    <button type="button" className="wcr-act__b wcr-act__b--no" disabled={!!busy} onClick={blacklistWarnSel} title="5 messages over 3 days — stops when the video comes in">
+                      {busy === "blw" ? "Starting…" : "⚠ Blacklist warning"}
+                    </button>
+                  </div>
+                )}
+                {!sendable.length && !brandable.length && !warnable.length && <span className="wcr-act__hint">Pick creators on “On hold” or “Sent to brand” to approve or reject, or in “Video overdue” to send the blacklist warning.</span>}
               </>
             )}
             <button type="button" className="wcr-act__x" disabled={!!busy} onClick={() => setSel([])} aria-label="Clear selection">
