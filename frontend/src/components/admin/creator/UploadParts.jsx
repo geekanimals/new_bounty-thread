@@ -35,7 +35,9 @@ export const CU_FIELDS = [
   ["followers", "Followers", /(follower|followers|reach|fans)/i],
   ["category", "Category", /(categor|niche|genre|content type)/i],
 ];
-const looksLikeHeader = (row) => row.some((c) => CU_FIELDS.some(([, , re]) => re.test(String(c || "")))) && !row.some((c) => /@.+\./.test(c) || /\d{8,}/.test(String(c).replace(/\D/g, "")));
+// 1 Dec 2026: lambe header (Google Form ke terms wale sawaal, jinme ₹2000 / 3 days jaise numbers) data na samjhe jaayein —
+// email / phone wala check sirf chhote cells par
+const looksLikeHeader = (row) => row.some((c) => CU_FIELDS.some(([, , re]) => re.test(String(c || "")))) && !row.some((c) => String(c || "").length <= 60 && (/@.+\./.test(c) || /\d{8,}/.test(String(c).replace(/\D/g, ""))));
 const bkLink = (v) =>
   String(v || "")
     .split(/[\s,;|]+/)
