@@ -144,7 +144,12 @@ export function MessagePreview({ brand, camp }) {
   const { data: t, error } = useRpc("admin", "api.creator_upload_preview", { p_brand: brand || null, p_campaign: camp || null });
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
-  const wa = String((t && t.whatsapp_text) || "").replace("{{link}}", `${origin}/creator/explore`);
+  // 1 Dec 2026: server batata hai kaunsa Snapto template sach mein jaata hai (naam, Meta status, buttons, footer)
+  const btns = (t && Array.isArray(t.wa_buttons) && t.wa_buttons) || [];
+  const wa = String((t && t.whatsapp_text) || "")
+    .replace("{{link}}", `${origin}/creator/explore`)
+    .replace(/\n\n(\[ [^\n]* \])+\s*$/, ""); // buttons neeche alag dikhte hain
+  const live = !t || !t.wa_status || t.wa_status === "approved";
   return (
     <div className="cum">
       <p className="cum-h">
@@ -154,10 +159,22 @@ export function MessagePreview({ brand, camp }) {
       <div className="cum-grid">
         <div className="cum-card">
           <p className="cum-t">
-            💬 WhatsApp · template {(t && (t.wa_template || t.template)) || "…"} · Utility <span className="ga-badge ga-badge--green">Approved</span>
+            💬 WhatsApp · template {(t && (t.wa_template || t.template)) || "…"} · Utility{" "}
+            {live ? <span className="ga-badge ga-badge--green">Approved</span> : <span className="ga-badge ga-badge--amber">Waiting for Meta</span>}
           </p>
-          <div className="cum-msg">{t ? <Fmt text={wa} /> : <p>Loading…</p>}</div>
-          <p className="cum-stop">Reply STOP to stop WhatsApp updates</p>
+          <div className="cum-msg">
+            {t ? <Fmt text={wa} /> : <p>Loading…</p>}
+            {t && t.wa_footer && <p className="cum-foot">{t.wa_footer}</p>}
+            {btns.length > 0 && (
+              <div className="cum-btns">
+                {btns.map((b) => (
+                  <span key={b}>{b}</span>
+                ))}
+              </div>
+            )}
+          </div>
+          {!t?.wa_footer && <p className="cum-stop">Reply STOP to stop WhatsApp updates</p>}
+          {t && !live && <p className="cum-stop">Meta is reviewing this template. Creators you upload now get the email straight away; their WhatsApp goes by itself as soon as Meta approves it.</p>}
           {t && t.template && !t.template_live && (
             <p className="cum-stop">
               The “not selected” template {t.template} is waiting for Meta — until it&apos;s approved, this message goes (same link). The email already says “not selected”.
@@ -183,6 +200,10 @@ export function MessagePreview({ brand, camp }) {
         .cum-msg b { font-weight: 700; }
         .cum-stop { margin-top: 10px; font-size: 12px; color: var(--ad-muted); }
         .cum-btn { margin-top: 10px; height: 41px; cursor: default; }
+        .cum-foot { margin-top: 6px; font-size: 12px !important; color: var(--ad-muted) !important; }
+        .cum-btns { display: grid; gap: 6px; margin-top: 10px; }
+        .cum-btns span { display: block; padding: 8px; border-radius: 10px; background: #fff; text-align: center; font-size: 13px; font-weight: 700; color: #0f8fbf; }
+        .ga-badge--amber { background: #fff4dc; color: #a26a00; }
         @media (max-width: 1023px) { .cum-grid { grid-template-columns: 1fr; } }
       `}</style>
     </div>
