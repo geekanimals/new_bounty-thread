@@ -54,6 +54,9 @@ const FLOW = [
   ["Video submitted", "Client approved", "client approved", "waiting for client", "client"],
   ["Client approved", "Posted", "posted", "not posted yet", "creator"],
 ];
+/* Creators list ke upar wali premium journey patti — sirf main steps (type ke hisaab se jo boxes hain unme se) */
+const MAIN_STEPS = ["Total", "Registered", "Ready to send", "Sent to brand", "Approved", "Contract signed", "Address confirmed", "Visit booked", "Courier sent", "Courier delivered", "Visited", "Video submitted", "Client approved", "Posted"];
+const SHORT = { "Ready to send": "Applied", "Contract signed": "Contract", "Address confirmed": "Address", "Courier sent": "Shipped", "Courier delivered": "Delivered", "Video submitted": "Video", "Client approved": "Client OK" };
 const WHO_TXT = { us: "our side", creator: "creator's turn", courier: "with the courier", client: "client's turn" };
 
 /* Har campaign type ke apne boxes: Paid mein courier nahi · Physical visit mein Visit booked → Visited */
@@ -727,6 +730,35 @@ export default function WorkspaceCreators() {
           })()}
         </h2>
         <p className="wcr-sub">Tap a creator to open every step, chat and action.</p>
+        {/* ✨ main journey — har step par kitne creators; tap = wahi step filter (journey boxes jaisa) */}
+        <div className="wjr" aria-label="Creator journey">
+          {BX.map((b, i) => ({ b, i }))
+            .filter((x) => MAIN_STEPS.includes(x.b.l))
+            .map(({ b, i }, k) => {
+              const tot = Number(counts[0]) || 0;
+              const pctOf = tot ? Math.round((100 * (Number(counts[i]) || 0)) / tot) : 0;
+              return (
+                <button
+                  key={b.l}
+                  type="button"
+                  className={`wjr-step wjr-step--${b.t || "all"} ${box === i ? "is-on" : ""} ${counts[i] ? "" : "is-zero"}`}
+                  onClick={() => (setBox(box === i ? 0 : i), setFit("Brief match: all"))}
+                  aria-pressed={box === i}
+                  title={b.s ? `${b.l} — ${b.s}` : b.l}
+                >
+                  <span className="wjr-dot">{i === 0 ? "★" : k}</span>
+                  <span className="wjr-n">{n(i)}</span>
+                  <span className="wjr-l">{SHORT[b.l] || b.l}</span>
+                  {i !== 0 && (
+                    <span className="wjr-bar" aria-hidden="true">
+                      <i style={{ width: `${pctOf}%` }} />
+                    </span>
+                  )}
+                  {i !== 0 && <span className="wjr-p">{loading ? "" : `${pctOf}%`}</span>}
+                </button>
+              );
+            })}
+        </div>
         <div className="wcr-folds">
           <button type="button" className={`wcr-fold ${fold.f ? "" : "is-on"}`} onClick={() => setFold("f", !fold.f)} aria-expanded={!fold.f}>
             {fold.f ? "▾ Filters, search & actions" : "▴ Hide filters, search & actions"}
@@ -998,6 +1030,28 @@ export default function WorkspaceCreators() {
       {toast && <div className="ga-toast">{toast}</div>}
 
       <style>{`
+        .wjr { position: relative; display: flex; gap: 0; margin: 14px 0 16px; padding: 16px 10px 14px; border-radius: 18px; background: linear-gradient(135deg, #f7f5ff 0%, #ffffff 55%, #f3fbf8 100%); border: 1px solid #e7e3fb; box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 8px 24px -16px rgba(74, 58, 200, .35); overflow-x: auto; scrollbar-width: none; }
+        .wjr::-webkit-scrollbar { display: none; }
+        .wjr-step { position: relative; flex: 1 1 0; min-width: 76px; display: grid; justify-items: center; gap: 3px; padding: 4px 6px 6px; border: 0; background: none; border-radius: 14px; font: inherit; cursor: pointer; transition: background .15s, transform .15s; }
+        .wjr-step + .wjr-step::before { content: ""; position: absolute; top: 18px; right: calc(50% + 17px); width: calc(100% - 34px); height: 2px; background: linear-gradient(90deg, #d9d3fb, #c9c1f7); }
+        .wjr-step:hover { background: rgba(98, 87, 241, .06); transform: translateY(-1px); }
+        .wjr-dot { position: relative; z-index: 1; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid #d9d3fb; color: #6b63c6; font-size: 12px; font-weight: 800; box-shadow: 0 2px 6px -2px rgba(74, 58, 200, .3); }
+        .wjr-step--reach .wjr-dot { border-color: #bfd9ff; color: #2f6fd1; }
+        .wjr-step--screen .wjr-dot { border-color: #d6cdfb; color: #5a4bf2; }
+        .wjr-step--ship .wjr-dot { border-color: #ffd9a8; color: #b86a00; }
+        .wjr-step--content .wjr-dot { border-color: #f6c6e0; color: #c03a83; }
+        .wjr-step--good .wjr-dot { border-color: #b6e6cc; color: #1c8a52; }
+        .wjr-n { margin-top: 2px; font-size: 19px; font-weight: 800; line-height: 1.1; color: #1d2340; font-variant-numeric: tabular-nums; }
+        .wjr-l { font-size: 10px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #8a90a8; white-space: nowrap; }
+        .wjr-bar { width: 56px; height: 4px; margin-top: 3px; border-radius: 99px; background: #ece9fb; overflow: hidden; }
+        .wjr-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #7b6cf6, #4fc3a1); }
+        .wjr-p { font-size: 10.5px; font-weight: 700; color: #a2a7bd; }
+        .wjr-step.is-zero .wjr-n { color: #c3c7d6; }
+        .wjr-step.is-zero .wjr-dot { opacity: .55; }
+        .wjr-step.is-on { background: #fff; box-shadow: 0 6px 18px -8px rgba(74, 58, 200, .45), 0 0 0 1.5px #6257f1 inset; }
+        .wjr-step.is-on .wjr-dot { background: linear-gradient(135deg, #7b6cf6, #5a4bf2); border-color: transparent; color: #fff; box-shadow: 0 0 0 4px rgba(98, 87, 241, .18); }
+        .wjr-step.is-on .wjr-l { color: #5a4bf2; }
+        @media (max-width: 760px) { .wjr { margin: 12px -4px 14px; } .wjr-step { flex: 0 0 84px; } .wjr-n { font-size: 17px; } }
         .wcr-dates { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .wcr-dates input { width: auto; min-width: 140px; }
         .wcr-dates span { font-size: 12.5px; color: var(--ad-muted); }
