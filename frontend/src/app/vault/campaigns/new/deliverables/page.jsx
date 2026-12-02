@@ -34,6 +34,12 @@ export default function NewCampaignDeliverables() {
   return (
     <Wizard step={1} draft={{ d, set }}>
       <p className="nc-sec">{d.type === "Monthly programme" ? "What each creator delivers — every month" : "What each creator delivers"}</p>
+      {d.type === "Barter" && d.subtype === "pr_package" && (
+        <p className="db-pr">
+          🎁 <b>PR package</b> — leave every number at 0 for a pure gift: no video is asked and the creator is done as soon as the package arrives. Add a number if you want content —
+          then it works like a normal barter (draft → post).
+        </p>
+      )}
       <div className="db-central">
         <b>📋 Central brief</b>
         {central ? <p>{central.length > 220 ? central.slice(0, 220) + "…" : central}</p> : <p className="db-muted">Not written yet — it goes in the next step (Terms &amp; creative). Every deliverable with “Follow the central brief” ticked uses it.</p>}
@@ -113,6 +119,7 @@ export default function NewCampaignDeliverables() {
         <p className="nd-sum__n">Use explicit licensing scope and fee, especially for paid amplification and perpetual usage.</p>
       </div>
       <style>{`
+        .db-pr { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #fff8e8; border: 1px solid #f1dfb0; font-size: 13px; line-height: 1.5; color: #5a4a1c; }
         .db-central { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; background: #f5f3ff; border: 1px solid #e3dfff; margin-bottom: 12px; }
         .db-central b { font-size: 14px; color: #3d347a; }
         .db-central p { margin: 0; font-size: 13px; line-height: 1.5; color: #4b4470; white-space: pre-line; }

@@ -18,11 +18,18 @@ export default function NewCampaignReview() {
   // har check / line → us step ka link, jis field mein kami hai us par cursor (?focus=)
   const eq = d.editId ? `edit=${d.editId}&` : "";
   const to = (step, f) => `/vault/campaigns/new/${step}?${eq}focus=${f}`;
+  const pickable = d.type === "Barter" || d.type === "Barter + Paid";
+  const prodList = pickable ? (Array.isArray(d.products) ? d.products : []).filter((x) => String(x.name || "").trim()) : [];
+  const giftOnly = d.type === "Barter" && d.subtype === "pr_package" && parts.length === 0;
   const checks = [
     { t: "Campaign name and brand", ok: !!(d.name.trim() && d.brand.trim()), href: to("basics", !d.name.trim() ? "name" : "brand"), fix: !d.name.trim() ? "Add the campaign name" : "Add the brand" },
-    { t: "Deliverables defined", ok: parts.length > 0, href: to("deliverables", "reels"), fix: "Add how many reels / stories / posts" },
+    giftOnly
+      ? { t: "PR package — pure gift (no content asked; the creator is done once the package arrives)", ok: true, href: to("deliverables", "reels"), fix: "" }
+      : { t: "Deliverables defined", ok: parts.length > 0, href: to("deliverables", "reels"), fix: "Add how many reels / stories / posts" },
     d.type === "Physical visit"
       ? { t: "Place to visit", ok: (d.vVenues || []).some((v) => String(v.name || "").trim() && String(v.address || "").trim()), href: to("basics", "vMode"), fix: "Add the place name and address" }
+      : prodList.length
+      ? { t: "Products to pick from", ok: prodList.every((x) => /^\d+$/.test(String(x.qty ?? "").trim())), href: to("basics", "products"), fix: "Add the stock for every product" }
       : { t: "Product / payment terms", ok: !!(d.reward.trim() && d.value), href: to("deliverables", !d.reward.trim() ? "reward" : "value"), fix: !d.reward.trim() ? "Add the product / reward" : "Add the product value ₹" },
     { t: "Creative brief", ok: !!d.brief.trim(), href: to("terms", "brief"), fix: "Write what creators should shoot" },
     { t: "Tracking destination, if enabled", ok: !d.tracking || !!d.url.trim(), href: to("eligibility", d.tracking ? "url" : "tracking"), fix: "Add the shop link" },
@@ -51,11 +58,16 @@ export default function NewCampaignReview() {
           <b>{d.name.trim() || "Untitled campaign"}</b>· {d.brand.trim() || "No brand yet"} · {d.type}
         </Link>
         <Link href={to("deliverables", "reels")} className="nr-line">
-          {parts.join(" · ") || "No deliverables"} · {n("target")} creators · {n("due")} days due after {d.type === "Physical visit" ? "the visit" : "delivery"}
+          {parts.join(" · ") || (giftOnly ? "No content — pure gift" : "No deliverables")} · {n("target")} creators · {n("due")} days due after {d.type === "Physical visit" ? "the visit" : "delivery"}
         </Link>
         {d.type === "Monthly programme" && (
           <Link href={to("basics", "mManaged")} className="nr-line">
             📅 {d.mMonths || 3} month(s){Number(d.mRenew) > 0 ? ` + ${d.mRenew} on renewal` : ""} · ₹{d.mFee || "—"} per month · pay within {d.mPayDays || 15} days after each month · {Number(d.mProducts) > 0 ? `${d.mProducts} products / month` : "no products"} · {d.mManaged === "brand" ? "Brand works directly with the creator" : "Geek manages & follows up"} · {d.mRevisions || 2} change round(s), {d.mReviewDays || 5} days to review · {d.mNotice || 15} days notice{d.mProfile !== false ? ` · dedicated ${d.mPlatform || "Instagram"} profile` : ""}
+          </Link>
+        )}
+        {prodList.length > 0 && (
+          <Link href={to("basics", "products")} className="nr-line">
+            🎁 Creators pick {Math.max(1, parseInt(d.perCreator) || 1)} of {prodList.length}: {prodList.map((x) => `${x.name.trim()} (${parseInt(x.qty) || 0} in stock)`).join(", ")}
           </Link>
         )}
         {d.type === "Physical visit" ? (
@@ -66,7 +78,7 @@ export default function NewCampaignReview() {
           </Link>
         ) : (
           <Link href={to("deliverables", "reward")} className="nr-line">
-            {d.reward.trim() || "Reward not specified"} · ₹{d.value || "—"} · {n("rights")} month(s) usage rights
+            {d.reward.trim() || (prodList.length ? "Product: the creator's pick" : "Reward not specified")}{prodList.length ? "" : ` · ₹${d.value || "—"}`} · {n("rights")} month(s) usage rights
           </Link>
         )}
         <Link href={to("basics", "startDate")} className="nr-line">

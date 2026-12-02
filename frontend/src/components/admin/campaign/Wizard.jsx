@@ -76,6 +76,8 @@ export const DEFAULT_DRAFT = {
   payDue: "7",
   other: "",
   productLink: "",
+  products: [], // [{ key, name, link, qty, value }] — Barter / Barter + Paid: creators pick from these after signing
+  perCreator: "1",
   cover: "",
   waImage: "",
   waPhotoOn: false,
@@ -92,6 +94,9 @@ export const DEFAULT_DRAFT = {
   barterOpen: "",
   audNotes: "",
 };
+
+/** naya product row — key pakki rehti hai (stock aur creators ke picks isi se jude rehte hain) */
+export const newProduct = () => ({ key: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: "", link: "", qty: "", value: "" });
 
 /* public.campaigns row → draft (Edit brief: ?edit=<id>) — purane openCampaignModal ke same fields */
 function draftFromRow(c) {
@@ -155,7 +160,8 @@ function draftFromRow(c) {
     googleReviews: String(dv.counts.google_review || 0),
     districtReviews: String(dv.counts.district_review || 0),
     other: dv.other.join(" + "),
-    reward: ct.product || "",
+    // product list wale campaign mein "Your pick of …" apne aap banta hai — edit par purana text na atke
+    reward: Array.isArray(ct.products) && ct.products.length && /^Your pick of /.test(ct.product || "") ? "" : ct.product || "",
     value: c.product_value != null ? String(c.product_value) : ct.product_value != null ? String(ct.product_value) : "",
     due: String(ct.content_days ?? 7),
     rights: String(ct.ad_rights_months ?? 1),
@@ -184,6 +190,10 @@ function draftFromRow(c) {
     budget: c.budget != null ? String(c.budget) : "",
     payDue: String(ct.pay_due_days ?? 7),
     productLink: c.product_link || "",
+    products: Array.isArray(ct.products)
+      ? ct.products.map((x) => ({ key: x.key || newProduct().key, name: x.name || "", link: x.link || "", qty: x.qty != null ? String(x.qty) : "", value: x.value != null ? String(x.value) : "" }))
+      : [],
+    perCreator: String(ct.products_per_creator ?? 1),
     cover: c.cover_url || "",
     waImage: c.wa_invite_image || "",
     waPhotoOn: !!c.wa_invite_photo_on,
@@ -453,6 +463,20 @@ export async function saveCampaign(d, { draft = false } = {}) {
   if (d.endDate) end = d.endDate; // End date (purane form jaisa) — deadline sirf tab jab date na di ho
   const start = d.startDate || (d._row && d._row.start_date) || null;
   if (start && end && end < start) throw new Error("End date must be after the start date.");
+  // 🎁 products creators pick from (Barter / Barter + Paid only)
+  const pickable = t === "barter" || t === "barter_paid";
+  const prodRows = (pickable && Array.isArray(d.products) ? d.products : [])
+    .map((x) => ({ key: String(x.key || "").trim(), name: String(x.name || "").trim().slice(0, 200), link: String(x.link || "").trim(), qty: String(x.qty ?? "").trim(), value: String(x.value ?? "").trim() }))
+    .filter((x) => x.name || x.link || x.qty);
+  for (const x of prodRows) {
+    if (!x.name) throw new Error("Every product needs a name (or remove the empty row).");
+    if (!/^\d+$/.test(x.qty)) throw new Error(`Add the stock for "${x.name}" (a whole number, 0 or more).`);
+    if (x.link && !/^https?:\/\//i.test(x.link)) throw new Error(`The link for "${x.name}" must start with https://`);
+    if (x.value && isNaN(Number(x.value))) throw new Error(`The value for "${x.name}" must be a number.`);
+    if (!x.key) x.key = newProduct().key;
+  }
+  const products = prodRows.map((x) => ({ key: x.key, name: x.name, link: x.link || null, qty: parseInt(x.qty, 10), value: x.value ? Number(x.value) : null }));
+  const perCreator = Math.min(50, Math.max(1, parseInt(d.perCreator) || 1));
   const plink = String(d.productLink || "").trim();
   if (plink && !/^https?:\/\//i.test(plink)) throw new Error("The product link must start with https://");
   const cover = String(d.cover || "").trim();
@@ -486,7 +510,13 @@ export async function saveCampaign(d, { draft = false } = {}) {
     ideal_profile: { ...prev, ...ideal, ...(locs.length ? {} : { locations: prev.locations }) },
     contract_terms: {
       ...((d._row && d._row.contract_terms) || (d._prefill && d._prefill.contract_terms) || {}),
-      product: t === "paid" || t === "visit" || (t === "monthly" && !monthly.products_per_month) ? null : String(d.reward || "").trim() || (t === "monthly" ? `${monthly.products_per_month} products every month` : null),
+      product:
+        t === "paid" || t === "visit" || (t === "monthly" && !monthly.products_per_month)
+          ? null
+          : String(d.reward || "").trim() ||
+            (t === "monthly" ? `${monthly.products_per_month} products every month` : products.length ? `Your pick of ${perCreator} from: ${products.map((x) => x.name).join(", ")}` : null),
+      products: pickable ? products : [],
+      products_per_creator: pickable && products.length ? perCreator : null,
       product_value: t === "paid" || t === "visit" ? null : t === "monthly" ? monthly.product_value : num(d.value),
       visit,
       monthly,

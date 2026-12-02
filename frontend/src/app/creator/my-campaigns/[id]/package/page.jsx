@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
 import TrackerFrame, { useTracker, TrackerWait, StepMismatch } from "@/components/creator/TrackerSteps";
-import { fdt, safeLink, markReceived } from "@/services/creator";
+import { fdt, safeLink, markReceived, giftOnly } from "@/services/creator";
 import { Truck, Check } from "@/components/ui/Icons";
 
 /**
@@ -30,6 +30,8 @@ export default function PackageStep() {
   const onStep = t.step === "package";
   const delivered = sh.status === "delivered";
   const shipped = m.stage === "product_sent" || !!sh.shipped_at;
+  const gift = giftOnly(m); // PR package, no content: done once it arrives
+  const picks = (m._flow && Number(m._flow.picked) > 0 && sh.product) || "";
 
   // timeline (purane journey ke timestamps)
   const rows = [
@@ -39,7 +41,7 @@ export default function PackageStep() {
   ];
 
   const received = async () => {
-    if (!window.confirm("Confirm you've received the product? Your video brief unlocks now and your deadline starts.")) return;
+    if (!window.confirm(gift ? "Confirm you've received your package?" : "Confirm you've received the product? Your video brief unlocks now and your deadline starts.")) return;
     setBusy(true);
     setErr("");
     const r = await markReceived(m.participation_id);
@@ -69,11 +71,16 @@ export default function PackageStep() {
         <>
           <span className="ts-ic">📦</span>
           <h2>Your product is being packed</h2>
+          {picks && <p className="pk-small">🎁 Packing: <b>{picks}</b></p>}
+          {gift ? (
+            <p>The courier and tracking number show here the moment it ships. It&apos;s a gift from the brand — no video needed. Tap Received once it reaches you.</p>
+          ) : (
           <p>
             The courier and tracking number show here the moment it ships. Your <b>video brief</b> is ready — read it now and start planning your video; the deadline starts once
             the parcel reaches you.
           </p>
-          {m.video_brief && (
+          )}
+          {m.video_brief && !gift && (
             <Link href={`${t.base}#brief`} className="bx-btn bx-btn--ghost">
               📖 Read brief
             </Link>
@@ -105,10 +112,11 @@ export default function PackageStep() {
             </button>
           </p>
         )}
+        {picks && <p className="pk-small">🎁 In your parcel: <b>{picks}</b></p>}
         {delivered ? (
-          <p className="pk-small">Your video brief is on its way to you.</p>
+          <p className="pk-small">{gift ? "Enjoy your gift — nothing else to do. Thank you!" : "Your video brief is on its way to you."}</p>
         ) : (
-          <p className="pk-small">Tap Track — paste the tracking number on the courier page if it asks. Got the parcel? Tap Received and your video brief opens.</p>
+          <p className="pk-small">Tap Track — paste the tracking number on the courier page if it asks. Got the parcel? Tap Received{gift ? "." : " and your video brief opens."}</p>
         )}
         <div className="pk-btns">
           {trackUrl && !delivered && (

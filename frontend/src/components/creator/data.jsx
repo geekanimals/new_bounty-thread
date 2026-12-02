@@ -76,6 +76,7 @@ export const STEPS = [
   { key: "applied", label: "Applied" },
   { key: "selected", label: "Selected" },
   { key: "agreement", label: "Agreement" },
+  { key: "products", label: "Products" },
   { key: "visit", label: "Visit" },
   { key: "address", label: "Address" },
   { key: "package", label: "Package" },
@@ -91,7 +92,11 @@ export function stepsFor(m) {
   const visit = f.kind === "visit";
   const ship = f.needs_product !== false;
   const paid = !!f.paid;
-  return STEPS.filter((x) => (x.key === "visit" ? visit : x.key === "address" || x.key === "package" ? ship && !visit : true)).map((x) => (x.key === "paid" && !paid ? { ...x, label: "Done" } : x));
+  const pick = !!f.pick_on && ship && !visit; // Barter / Barter + Paid with a product list
+  const gift = !!f.gift_only; // PR package with no content: done once the package arrives
+  return STEPS.filter((x) =>
+    x.key === "visit" ? visit : x.key === "products" ? pick : x.key === "address" || x.key === "package" ? ship && !visit : ["draft", "post", "verified"].includes(x.key) ? !gift : true
+  ).map((x) => (x.key === "paid" && !paid ? { ...x, label: "Done" } : x));
 }
 
 /* Command bar (⌘K) */

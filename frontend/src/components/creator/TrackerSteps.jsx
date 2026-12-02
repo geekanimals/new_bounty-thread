@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { RumiTip } from "@/components/creator/OnboardShell";
-import { useSession, useMyCampaigns, useCovers, coverOf, typeKey, compLine, delivLine, fdate, stepOf, noShip, noteOf, DECLINED, errText } from "@/services/creator";
+import { useSession, useMyCampaigns, useCovers, coverOf, typeKey, compLine, delivLine, fdate, stepOf, noShip, needsPick, noteOf, DECLINED, errText } from "@/services/creator";
 import { stepsFor, TYPE_LABEL, getSidekick } from "@/components/creator/data";
 import { ArrowLeft, Check, WhatsApp, FileText, Gift, Film, Calendar } from "@/components/ui/Icons";
 
@@ -47,7 +47,7 @@ export function useTracker() {
     deliver: delivLine(m),
     deadline: m.deadline ? `Due ${fdate(m.deadline)}` : t ? `${t} days after ${m._flow && m._flow.kind === "visit" ? "your visit" : ship ? "delivery" : "the brief"}` : "Shown in your agreement",
   };
-  const afterSign = m._flow && m._flow.kind === "visit" ? `${base}/visit` : ship ? `${base}/address` : `${base}/draft`;
+  const afterSign = m._flow && m._flow.kind === "visit" ? `${base}/visit` : ship ? (needsPick(m) ? `${base}/products` : `${base}/address`) : `${base}/draft`;
   return { loading, error, reload, id: m.participation_id, m, c, isPaid, ship, steps, base, afterSign, step: stepOf(m) };
 }
 

@@ -29,6 +29,10 @@ const ACTION_ORDER = ["changes_requested", "contract_sent", "invited", "contract
 
 /** Campaign mein product nahi bhejna (my_campaign_flows.needs_product === false) */
 export const noShip = (c) => !!(c && c._flow && c._flow.needs_product === false);
+/** Products ki list hai aur creator ne abhi kuch nahi chuna (sign ke baad pehle "Select your products") */
+export const needsPick = (c) => !!(c && c._flow && c._flow.pick_on && !noShip(c) && !(Number(c._flow.picked) > 0));
+/** PR package bina content — package aate hi kaam poora */
+export const giftOnly = (c) => !!(c && c._flow && c._flow.gift_only);
 
 const fmtKind = (f) => {
   f = String(f || "").toLowerCase();
@@ -61,7 +65,7 @@ export function stepOf(c) {
   if (["invited", "shortlisted", "applied", "eligible", "sent_to_brand"].includes(s)) return "applied";
   if (["brand_confirmed", "accepted"].includes(s)) return "selected";
   if (s === "contract_sent") return "agreement";
-  if (s === "contract_signed") return c._flow && c._flow.kind === "visit" ? "visit" : noShip(c) ? "draft" : "address";
+  if (s === "contract_signed") return c._flow && c._flow.kind === "visit" ? "visit" : noShip(c) ? "draft" : needsPick(c) ? "products" : "address";
   if (["address_confirmed", "product_sent", "product_delivered"].includes(s)) return noShip(c) ? "draft" : "package";
   if (["content_created", "changes_requested", "content_submitted"].includes(s)) return "draft";
   if (s === "content_approved") return "post";
@@ -121,11 +125,11 @@ export function noteOf(c) {
     case "contract_sent":
       return "Sign your contract";
     case "contract_signed":
-      return noShip(c) ? "Contract signed ✓ — your video brief is on its way" : "Confirm your delivery address";
+      return noShip(c) ? "Contract signed ✓ — your video brief is on its way" : needsPick(c) ? "Select your products" : "Confirm your delivery address";
     case "address_confirmed":
       return "Your product is being packed";
     case "product_sent":
-      return sh.status === "delivered" ? "Delivered — your video brief is ready" : `Your product is on the way${sh.courier ? " — " + sh.courier : ""}${sh.tracking_ref ? " #" + sh.tracking_ref : ""}`;
+      return sh.status === "delivered" ? (giftOnly(c) ? "Delivered — enjoy your gift!" : "Delivered — your video brief is ready") : `Your product is on the way${sh.courier ? " — " + sh.courier : ""}${sh.tracking_ref ? " #" + sh.tracking_ref : ""}`;
     case "content_created":
       return `Shoot your video${c.deadline ? " — submit by " + fdate(c.deadline) : ""}`;
     case "changes_requested":

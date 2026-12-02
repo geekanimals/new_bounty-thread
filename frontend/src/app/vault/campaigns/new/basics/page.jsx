@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Wizard, { Field, useDraft, useBrands, uploadCampaignFile } from "@/components/admin/campaign/Wizard";
+import Wizard, { Field, useDraft, useBrands, uploadCampaignFile, newProduct } from "@/components/admin/campaign/Wizard";
 
 const TYPES = ["Barter", "Paid", "Barter + Paid", "Physical visit", "Monthly programme"];
 const COVERS = [["food", "Food / meal"], ["stay", "Stay (hotel / room)"], ["entry", "Entry / experience"], ["travel", "Travel"], ["service", "Service / treatment"]];
@@ -20,6 +20,8 @@ export default function NewCampaignBasics() {
   const venues = Array.isArray(d.vVenues) && d.vVenues.length ? d.vVenues : [{ name: "", address: "", map: "", city: "" }];
   const setVenue = (i, k, v) => set("vVenues", venues.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const covers = Array.isArray(d.vCovers) ? d.vCovers : [];
+  const prods = Array.isArray(d.products) ? d.products : [];
+  const setProd = (i, k, v) => set("products", prods.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const files = Array.isArray(d.files) ? d.files : [];
   const addFiles = async (list, kind) => {
     setErr("");
@@ -90,7 +92,14 @@ export default function NewCampaignBasics() {
             label="Barter kind"
             k="subtype"
             d={d}
-            set={set}
+            set={(k, v) => {
+              set(k, v);
+              // PR package = gift; content is optional — a new campaign starts with no deliverables (add some on the next step if wanted)
+              if (v === "pr_package" && !d.editId) {
+                set("reels", "0");
+                set("stories", "0");
+              }
+            }}
             options={[
               ["normal_barter", "Normal — product for content"],
               ["celebrity_story", "Story — celebrity / story shout-out"],
@@ -98,6 +107,7 @@ export default function NewCampaignBasics() {
             ]}
           />
         )}
+        {!paid && <Field label="Products each creator can pick" k="perCreator" d={d} set={set} type="number" placeholder="1" />}
         <Field label="Start date" k="startDate" d={d} set={set} type="date" />
         <Field label="End date" k="endDate" d={d} set={set} type="date" />
         {!barter && (!visit || vPaid) && <Field label="Budget (₹)" k="budget" d={d} set={set} type="number" placeholder="e.g. 100000" />}
@@ -226,6 +236,34 @@ export default function NewCampaignBasics() {
           <p className="nb-hint">Each creator&apos;s own amount is set when they are approved — it can differ per creator.</p>
         </div>
       )}
+      {!paid && (
+        <div className="nv" id="nc-products">
+          <p className="nc-sec">🎁 Products creators pick from (optional)</p>
+          <p className="nb-hint">
+            Add every product with its link and how many you have. After signing, each creator picks up to <b>{Math.max(1, parseInt(d.perCreator) || 1)}</b> — stock goes down as they pick, and a
+            product with 0 left can&apos;t be picked. Even one product shows the pick step. Leave empty to send the same product to everyone (old way).
+          </p>
+          {prods.map((x, i) => (
+            <div key={x.key} className="np-row">
+              <input className="ga-input" value={x.name} placeholder="Product name (e.g. Detan Express Kit)" aria-label="Product name" onChange={(e) => setProd(i, "name", e.target.value)} />
+              <input className="ga-input np-qty" type="number" min={0} value={x.qty} placeholder="Stock" aria-label="Stock" onChange={(e) => setProd(i, "qty", e.target.value)} />
+              <input className="ga-input np-qty" type="number" min={0} value={x.value} placeholder="Value ₹" aria-label="Value" onChange={(e) => setProd(i, "value", e.target.value)} />
+              <input className="ga-input np-link" type="url" value={x.link} placeholder="Product link (https://…)" aria-label="Product link" onChange={(e) => setProd(i, "link", e.target.value)} />
+              <button type="button" className="ga-btn ga-btn--ghost nb-b" aria-label="Remove product" onClick={() => set("products", prods.filter((_, j) => j !== i))}>
+                ✕
+              </button>
+            </div>
+          ))}
+          <button type="button" className="ga-btn ga-btn--ghost nb-b" onClick={() => set("products", [...prods, newProduct()])}>
+            + Add product
+          </button>
+          {prods.length > 0 && (
+            <p className="nb-hint np-sum">
+              {prods.filter((x) => x.name.trim()).length} product(s) · {prods.reduce((a, x) => a + (parseInt(x.qty) || 0), 0)} in stock in total
+            </p>
+          )}
+        </div>
+      )}
       <p className="nc-sec">Campaign photo &amp; files</p>
       <div className="nb-media">
         <div className="nb-cover">
@@ -292,6 +330,10 @@ export default function NewCampaignBasics() {
       </p>
       <style>{`
         .nb-types { margin-bottom: 9px; flex-wrap: wrap; }
+        .np-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 104px minmax(0, 1fr) auto; gap: 8px; margin-bottom: 8px; }
+        .np-row .ga-input { height: 40px; }
+        .np-sum { margin: 8px 0 0; }
+        @media (max-width: 760px) { .np-row { grid-template-columns: 1fr 1fr; } .np-row .ga-input:first-child, .np-link { grid-column: 1 / -1; } }
         .nv { margin: 6px 0 16px; padding: 16px; border-radius: 14px; border: 1px solid #dcd7fb; background: #faf9ff; }
         .nv .nc-sec { margin-top: 0; }
         .nv-l { display: block; margin: 14px 0 6px; }

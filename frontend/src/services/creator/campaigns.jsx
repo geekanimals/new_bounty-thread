@@ -199,6 +199,10 @@ export const signContract = (participation, { name, termsAck }) =>
 export const saveCampaignAddress = (payload) => api("upsert_address", { p_payload: payload, p_correlation: "ui-campaign" });
 /** Campaign ka delivery address pakka (api.confirm_campaign_address) */
 export const confirmAddress = (participation, addressId) => api("confirm_campaign_address", { p_participation: participation, p_address_id: addressId });
+/** Is campaign ke products (stock ke saath) + maine kya chuna (api.my_products) */
+export const getMyProducts = (participation) => api("my_products", { p_participation: participation });
+/** Products chuno / badlo (api.pick_products) — stock khatam ho to error aata hai */
+export const pickProducts = (participation, ids) => api("pick_products", { p_participation: participation, p_products: ids });
 /** Package mil gaya (api.creator_mark_received) */
 export const markReceived = (participation) => api("creator_mark_received", { p_participation: participation });
 /** Draft video bhejo (api.submit_campaign_video) */

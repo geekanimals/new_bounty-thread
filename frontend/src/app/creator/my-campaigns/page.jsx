@@ -23,6 +23,7 @@ const NEXT = {
   applied: "View status",
   selected: "View status",
   agreement: "Sign agreement",
+  products: "Select your products",
   address: "Confirm address",
   package: "Track package",
   draft: "Submit draft",
