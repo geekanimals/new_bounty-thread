@@ -107,7 +107,6 @@ export default function NewCampaignBasics() {
             ]}
           />
         )}
-        {!paid && <Field label="Products each creator can pick" k="perCreator" d={d} set={set} type="number" placeholder="1" />}
         <Field label="Start date" k="startDate" d={d} set={set} type="date" />
         <Field label="End date" k="endDate" d={d} set={set} type="date" />
         {!barter && (!visit || vPaid) && <Field label="Budget (₹)" k="budget" d={d} set={set} type="number" placeholder="e.g. 100000" />}
@@ -237,8 +236,26 @@ export default function NewCampaignBasics() {
         </div>
       )}
       {!paid && (
+        <label className="nb-tick" id="nc-multiProducts">
+          <input
+            type="checkbox"
+            checked={!!d.multiProducts}
+            onChange={(e) => {
+              set("multiProducts", e.target.checked);
+              if (e.target.checked && !prods.length) set("products", [newProduct()]);
+            }}
+          />
+          <span>
+            <b>🎁 Creators pick from multiple products</b> — add products with stock; after signing, each creator chooses. Unticked → the same product goes to everyone.
+          </span>
+        </label>
+      )}
+      {!paid && d.multiProducts && (
         <div className="nv" id="nc-products">
-          <p className="nc-sec">🎁 Products creators pick from (optional)</p>
+          <p className="nc-sec">🎁 Products creators pick from</p>
+          <div className="nc-grid">
+            <Field label="Products each creator can pick" k="perCreator" d={d} set={set} type="number" placeholder="1" />
+          </div>
           <p className="nb-hint">
             Add every product with its link and how many you have. After signing, each creator picks up to <b>{Math.max(1, parseInt(d.perCreator) || 1)}</b> — stock goes down as they pick, and a
             product with 0 left can&apos;t be picked. Even one product shows the pick step. Leave empty to send the same product to everyone (old way).

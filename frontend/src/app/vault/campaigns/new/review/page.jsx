@@ -18,7 +18,7 @@ export default function NewCampaignReview() {
   // har check / line → us step ka link, jis field mein kami hai us par cursor (?focus=)
   const eq = d.editId ? `edit=${d.editId}&` : "";
   const to = (step, f) => `/vault/campaigns/new/${step}?${eq}focus=${f}`;
-  const pickable = d.type === "Barter" || d.type === "Barter + Paid";
+  const pickable = (d.type === "Barter" || d.type === "Barter + Paid") && !!d.multiProducts;
   const prodList = pickable ? (Array.isArray(d.products) ? d.products : []).filter((x) => String(x.name || "").trim()) : [];
   const giftOnly = d.type === "Barter" && d.subtype === "pr_package" && parts.length === 0;
   const checks = [

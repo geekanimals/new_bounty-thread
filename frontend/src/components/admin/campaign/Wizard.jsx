@@ -78,6 +78,7 @@ export const DEFAULT_DRAFT = {
   productLink: "",
   products: [], // [{ key, name, link, qty, value }] — Barter / Barter + Paid: creators pick from these after signing
   perCreator: "1",
+  multiProducts: false, // tick box: creators pick from multiple products
   cover: "",
   waImage: "",
   waPhotoOn: false,
@@ -194,6 +195,7 @@ function draftFromRow(c) {
       ? ct.products.map((x) => ({ key: x.key || newProduct().key, name: x.name || "", link: x.link || "", qty: x.qty != null ? String(x.qty) : "", value: x.value != null ? String(x.value) : "" }))
       : [],
     perCreator: String(ct.products_per_creator ?? 1),
+    multiProducts: Array.isArray(ct.products) && ct.products.length > 0,
     cover: c.cover_url || "",
     waImage: c.wa_invite_image || "",
     waPhotoOn: !!c.wa_invite_photo_on,
@@ -464,7 +466,7 @@ export async function saveCampaign(d, { draft = false } = {}) {
   const start = d.startDate || (d._row && d._row.start_date) || null;
   if (start && end && end < start) throw new Error("End date must be after the start date.");
   // 🎁 products creators pick from (Barter / Barter + Paid only)
-  const pickable = t === "barter" || t === "barter_paid";
+  const pickable = (t === "barter" || t === "barter_paid") && !!d.multiProducts;
   const prodRows = (pickable && Array.isArray(d.products) ? d.products : [])
     .map((x) => ({ key: String(x.key || "").trim(), name: String(x.name || "").trim().slice(0, 200), link: String(x.link || "").trim(), qty: String(x.qty ?? "").trim(), value: String(x.value ?? "").trim() }))
     .filter((x) => x.name || x.link || x.qty);
