@@ -53,6 +53,11 @@ export default function NewCampaignReview() {
         <Link href={to("deliverables", "reels")} className="nr-line">
           {parts.join(" · ") || "No deliverables"} · {n("target")} creators · {n("due")} days due after {d.type === "Physical visit" ? "the visit" : "delivery"}
         </Link>
+        {d.type === "Monthly programme" && (
+          <Link href={to("basics", "mManaged")} className="nr-line">
+            📅 {d.mMonths || 3} month(s){Number(d.mRenew) > 0 ? ` + ${d.mRenew} on renewal` : ""} · ₹{d.mFee || "—"} per month · pay within {d.mPayDays || 15} days after each month · {Number(d.mProducts) > 0 ? `${d.mProducts} products / month` : "no products"} · {d.mManaged === "brand" ? "Brand works directly with the creator" : "Geek manages & follows up"} · {d.mRevisions || 2} change round(s), {d.mReviewDays || 5} days to review · {d.mNotice || 15} days notice{d.mProfile !== false ? ` · dedicated ${d.mPlatform || "Instagram"} profile` : ""}
+          </Link>
+        )}
         {d.type === "Physical visit" ? (
           <Link href={to("basics", "vMode")} className="nr-line">
             📍 {d.vMode === "experience" ? "Experience only (no payment)" : `Visit + payment · ${d.vPayMode === "full_after" ? "full payment after the campaign" : `${d.vAdvPct || 0}% advance + balance`}`} ·{" "}
@@ -66,7 +71,7 @@ export default function NewCampaignReview() {
         )}
         <Link href={to("basics", "startDate")} className="nr-line">
           Dates: {d.startDate || "—"} → {d.endDate || (d.deadline ? `${d.deadline} days from launch` : "—")}
-          {d.type !== "Barter" && !(d.type === "Physical visit" && d.vMode === "experience") && ` · Budget ₹${d.budget || "—"} · pay within ${d.payDue || 7} days`}
+          {d.type !== "Barter" && d.type !== "Monthly programme" && !(d.type === "Physical visit" && d.vMode === "experience") && ` · Budget ₹${d.budget || "—"} · pay within ${d.payDue || 7} days`}
         </Link>
         <Link href={to("eligibility", "locations")} className="nr-line">
           Eligibility:{" "}

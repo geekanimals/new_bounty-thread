@@ -9,6 +9,7 @@ import PayBox from "@/components/creator/PayBox";
 import ReviewProofs from "@/components/creator/ReviewProofs";
 import { useBackout, BackoutCard, BackoutAsk } from "@/components/creator/BackoutBox";
 import { MyRatings } from "@/components/shared/RateCard";
+import MonthlyTracker from "@/components/shared/Monthly";
 import { noteOf, fdate, DECLINED, codeFill, safeLink, compLine, respondToInvite, isBackedOut } from "@/services/creator";
 
 /** brief ki ek line (khaali ho to kuch nahi) */
@@ -194,6 +195,9 @@ export default function CampaignOverview() {
         {!declined && !boOn && <MyRatings pid={P} />}
 
         {!declined && !boOn && <PayBox t={t} />}
+
+        {/* 📅 Monthly programme — har mahine ke videos: draft bhejo, changes, post link, mahine ka hisaab */}
+        {!declined && !boOn && m._flow && m._flow.kind === "monthly" && <MonthlyTracker pid={P} door="creator" onChange={() => t.reload()} />}
 
         {!declined && !["invited", "applied", "eligible", "sent_to_brand"].includes(m.stage) && <ReviewProofs campaignId={m.campaign_id} />}
 

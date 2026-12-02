@@ -22,6 +22,7 @@ export default function CampaignTop({ c }) {
     { label: "Links & sales", href: `${base}/links` },
     { label: "Brief", href: `${base}/brief` },
     { label: "Activity", href: `${base}/activity`, count: c.status === "review" ? null : c.activity },
+    ...(c.monthly ? [{ label: "Monthly plan", href: `${base}/monthly` }] : []),
   ];
   const funnel = [
     { n: c.funnel.invited, label: "Invited" },

@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import WorkspaceHead from "@/components/admin/WorkspaceHead";
 import { rpc, useRpc, errText } from "@/lib/supabase";
+import { MonthlyBoard } from "@/components/shared/Monthly";
 import { useCampaign, useToast } from "@/components/admin/campaign/live";
 import { CreatorRow, CreatorHead, buildRows, runAction, useAsk, sendWhatsApp, rejectAsk, rejectionReasons, matchState, autoReject } from "@/components/admin/campaign/journey";
 import Backouts from "@/components/admin/campaign/Backouts";
@@ -640,6 +641,9 @@ export default function WorkspaceCreators() {
   return (
     <AdminShell>
       <WorkspaceHead id={id} campaign={camp} />
+
+      {/* 📅 Monthly programme — har creator ka chal raha mahina, drafts review, mahina close */}
+      {camp?.campaign_type === "monthly" && <MonthlyBoard campaignId={id} door="admin" />}
 
       <section className="ga-card wcr-card">
         <div className="wcr-head wcr-head--fold" onClick={() => setFold("j", !fold.j)} role="button" aria-expanded={!fold.j}>

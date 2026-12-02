@@ -6,7 +6,7 @@
  */
 
 /* ---------- labels (purane brand-portal.js TYPE / STATUS / STEPS / RS) ---------- */
-export const B_TYPE = { paid: "💰 Paid", barter: "🎁 Barter", barter_paid: "🎁 Barter + 💰 Paid", visit: "📍 Physical visit" };
+export const B_TYPE = { paid: "💰 Paid", barter: "🎁 Barter", barter_paid: "🎁 Barter + 💰 Paid", visit: "📍 Physical visit", monthly: "📅 Monthly programme" };
 export const B_TYPE_SHORT = { paid: "Paid", barter: "Barter", barter_paid: "Barter + Paid", visit: "Physical visit" };
 export const B_STATUS = { creator_discovery: "Live · taking creators", in_execution: "Live · in progress", completed: "Completed", draft: "Draft", paused: "Paused", closed: "Closed" };
 export const B_STEPS = [
@@ -182,6 +182,7 @@ export function bCampaignHead(d, now) {
     product: c.product || "Product to be confirmed",
     deliver: bLines(c.deliverables_text).join(" + ") || "Deliverables in the brief",
     budget: B_TYPE[c.campaign_type] || "",
+    monthly: c.campaign_type === "monthly",
     hero: bHero(c.campaign_id),
     creators: live.length,
     activity: ((d && d.timeline) || []).length,

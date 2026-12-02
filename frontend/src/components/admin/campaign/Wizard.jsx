@@ -19,12 +19,16 @@ export const STEPS = [
 ];
 
 const KEY = "geek_admin_new_campaign";
-export const TYPE_KEYS = { Barter: "barter", Paid: "paid", "Barter + Paid": "barter_paid", "Physical visit": "visit" };
-const TYPE_LABELS = { barter: "Barter", paid: "Paid", barter_paid: "Barter + Paid", visit: "Physical visit" };
+export const TYPE_KEYS = { Barter: "barter", Paid: "paid", "Barter + Paid": "barter_paid", "Physical visit": "visit", "Monthly programme": "monthly" };
+const TYPE_LABELS = { barter: "Barter", paid: "Paid", barter_paid: "Barter + Paid", visit: "Physical visit", monthly: "Monthly programme" };
 /* Physical visit — creator jagah par jaata hai (restaurant / hotel / club / store / event), product nahi jaata */
 export const VISIT_DEFAULT = { vMode: "paid", vReach: "local", vVenues: [{ name: "", address: "", map: "", city: "" }], vCovers: ["food"], vPlusOne: false, vFrom: "", vTo: "", vSlots: "", vNotes: "", vPayMode: "advance", vAdvPct: "50" };
+/* 📅 Monthly programme — creator kai mahine kaam karta hai: har mahine deliverables, monthly fee, (optional) products.
+   Sab variable: mahine, renew, kaun manage karega (Geek / brand direct), review din, revisions, notice … */
+export const MONTHLY_DEFAULT = { mMonths: "3", mRenew: "3", mManaged: "agency", mFee: "", mPayDays: "15", mProducts: "0", mProductValue: "", mRevisions: "2", mReviewDays: "5", mDeemedDays: "3", mNotice: "15", mProfile: true, mPlatform: "Instagram", mLength: "15–20 seconds", mFormat: "Vertical 9:16, at least 1080p" };
 export const DEFAULT_DRAFT = {
   ...VISIT_DEFAULT,
+  ...MONTHLY_DEFAULT,
   editId: "",
   brandId: "",
   subtype: "normal_barter",
@@ -117,6 +121,25 @@ function draftFromRow(c) {
           vNotes: ct.visit.notes || "",
           vPayMode: ct.visit.pay_mode || "advance",
           vAdvPct: ct.visit.advance_pct != null ? String(ct.visit.advance_pct) : "50",
+        }
+      : {}),
+    ...(ct.monthly && typeof ct.monthly === "object"
+      ? {
+          mMonths: String(ct.monthly.months ?? MONTHLY_DEFAULT.mMonths),
+          mRenew: String(ct.monthly.renew_months ?? 0),
+          mManaged: ct.monthly.managed_by === "brand" ? "brand" : "agency",
+          mFee: ct.monthly.fee_per_month != null ? String(ct.monthly.fee_per_month) : "",
+          mPayDays: String(ct.monthly.pay_due_days ?? MONTHLY_DEFAULT.mPayDays),
+          mProducts: String(ct.monthly.products_per_month ?? 0),
+          mProductValue: ct.monthly.product_value != null ? String(ct.monthly.product_value) : "",
+          mRevisions: String(ct.monthly.revision_rounds ?? MONTHLY_DEFAULT.mRevisions),
+          mReviewDays: String(ct.monthly.review_days ?? MONTHLY_DEFAULT.mReviewDays),
+          mDeemedDays: String(ct.monthly.deemed_days ?? MONTHLY_DEFAULT.mDeemedDays),
+          mNotice: String(ct.monthly.notice_days ?? MONTHLY_DEFAULT.mNotice),
+          mProfile: ct.monthly.dedicated_profile !== false,
+          mPlatform: ct.monthly.platform || MONTHLY_DEFAULT.mPlatform,
+          mLength: ct.monthly.video_length || "",
+          mFormat: ct.monthly.video_format || "",
         }
       : {}),
     name: c.name || "",
@@ -314,7 +337,7 @@ export function deliverableBriefs(d) {
 export async function saveCampaign(d, { draft = false } = {}) {
   const sb = sbFor("admin");
   const t = TYPE_KEYS[d.type] || "barter";
-  const st = t === "paid" || t === "visit" ? null : d.subtype || "normal_barter";
+  const st = t === "paid" || t === "visit" || t === "monthly" ? null : d.subtype || "normal_barter";
   // Physical visit: venue + map zaroori; experience mode = koi payment nahi
   let visit = null;
   if (t === "visit") {
@@ -340,6 +363,35 @@ export async function saveCampaign(d, { draft = false } = {}) {
   }
   const visitPaid = t === "visit" && visit.mode === "paid";
   const num = (v) => (String(v ?? "").trim() === "" || isNaN(Number(v)) ? null : Number(v));
+  // 📅 Monthly programme: sab variable — mahine, fee, products, review / revision / notice din, kaun manage karega
+  let monthly = null;
+  if (t === "monthly") {
+    const int = (v, lo, hi, def) => {
+      const n = parseInt(v);
+      return isNaN(n) ? def : Math.min(hi, Math.max(lo, n));
+    };
+    const fee = num(d.mFee);
+    if (fee == null || fee <= 0) throw new Error("Monthly programme: add the fee per month (₹).");
+    const months = int(d.mMonths, 1, 36, 3);
+    const prods = int(d.mProducts, 0, 500, 0);
+    monthly = {
+      months,
+      renew_months: int(d.mRenew, 0, 36, 0),
+      managed_by: d.mManaged === "brand" ? "brand" : "agency",
+      fee_per_month: fee,
+      pay_due_days: int(d.mPayDays, 1, 90, 15),
+      products_per_month: prods,
+      product_value: prods ? num(d.mProductValue) : null,
+      revision_rounds: int(d.mRevisions, 0, 10, 2),
+      review_days: int(d.mReviewDays, 1, 30, 5),
+      deemed_days: int(d.mDeemedDays, 0, 30, 3),
+      notice_days: int(d.mNotice, 0, 90, 15),
+      dedicated_profile: d.mProfile !== false,
+      platform: String(d.mPlatform || "Instagram").trim().slice(0, 40) || "Instagram",
+      video_length: String(d.mLength || "").trim().slice(0, 60) || null,
+      video_format: String(d.mFormat || "").trim().slice(0, 80) || null,
+    };
+  }
   if (!String(d.name).trim()) throw new Error("Add a campaign name.");
   if (!String(d.brand).trim()) throw new Error("Pick the brand (or type a new brand's name).");
   const counts = { reel: num(d.reels) || 0, story: num(d.stories) || 0, post: num(d.posts) || 0, carousel: num(d.carousels) || 0, google_review: num(d.googleReviews) || 0, district_review: num(d.districtReviews) || 0 };
@@ -414,17 +466,17 @@ export async function saveCampaign(d, { draft = false } = {}) {
     brand_id: d.brandId || null,
     campaign_type: t,
     barter_subtype: st,
-    type: t === "visit" ? (visitPaid ? "Paid Campaign" : "Mass Barter") : legacyTypeFor(t, st),
+    type: t === "visit" ? (visitPaid ? "Paid Campaign" : "Mass Barter") : t === "monthly" ? "Paid Campaign" : legacyTypeFor(t, st),
     objective: d.objective,
     status,
     budget: t === "barter" || (t === "visit" && !visitPaid) ? null : num(d.budget),
-    product_link: t === "paid" || t === "visit" ? null : plink || dest || (d._row && d._row.product_link) || null,
+    product_link: t === "paid" || t === "visit" || (t === "monthly" && !monthly.products_per_month) ? null : plink || dest || (d._row && d._row.product_link) || null,
     start_date: start,
     cover_url: cover || null,
     wa_invite_image: waImage || null,
     wa_invite_photo_on: !!(d.waPhotoOn && waImage),
     attachments: Array.isArray(d.files) ? d.files : [],
-    product_value: t === "paid" || t === "visit" ? null : num(d.value),
+    product_value: t === "paid" || t === "visit" ? null : t === "monthly" ? monthly.product_value : num(d.value),
     platforms: "Instagram",
     hashtags: [...tags.tags, ...tags.ments].join(" ") || null,
     deliverables: delivText,
@@ -434,13 +486,14 @@ export async function saveCampaign(d, { draft = false } = {}) {
     ideal_profile: { ...prev, ...ideal, ...(locs.length ? {} : { locations: prev.locations }) },
     contract_terms: {
       ...((d._row && d._row.contract_terms) || (d._prefill && d._prefill.contract_terms) || {}),
-      product: t === "paid" || t === "visit" ? null : String(d.reward || "").trim() || null,
-      product_value: t === "paid" || t === "visit" ? null : num(d.value),
+      product: t === "paid" || t === "visit" || (t === "monthly" && !monthly.products_per_month) ? null : String(d.reward || "").trim() || (t === "monthly" ? `${monthly.products_per_month} products every month` : null),
+      product_value: t === "paid" || t === "visit" ? null : t === "monthly" ? monthly.product_value : num(d.value),
       visit,
+      monthly,
       deliverables: delivText,
       ad_rights_months: Math.min(24, Math.max(0, parseInt(d.rights) || 0)),
       content_days: Math.min(60, Math.max(1, parseInt(d.due) || 7)),
-      pay_due_days: t === "barter" || (t === "visit" && !visitPaid) ? null : Math.min(90, Math.max(1, parseInt(d.payDue) || 7)),
+      pay_due_days: t === "barter" || (t === "visit" && !visitPaid) ? null : t === "monthly" ? monthly.pay_due_days : Math.min(90, Math.max(1, parseInt(d.payDue) || 7)),
     },
     video_brief: {
       ...((d._row && d._row.video_brief) || (d._prefill && d._prefill.video_brief) || {}),
@@ -684,16 +737,17 @@ export default function Wizard({ step, children, onNext, nextLabel = "Continue �
         <ol className="nc-steps" data-scroll>
           {STEPS.map((s, i) => (
             <li key={s.k} className={i === step ? "is-on" : i < step ? "is-done" : ""}>
-              {i < step ? (
-                <Link href={`/vault/campaigns/new/${s.k}${q}`}>
-                  <span className="nc-dot">✓</span>
-                  <span className="nc-steplabel">{s.label}</span>
-                </Link>
-              ) : (
-                <span className="nc-steplink">
+              {/* Koi bhi step — aage ya peeche — seedha khul jata hai (draft sessionStorage mein bachta hai) */}
+              {i === step ? (
+                <span className="nc-steplink" aria-current="step">
                   <span className="nc-dot">{i + 1}</span>
                   <span className="nc-steplabel">{s.label}</span>
                 </span>
+              ) : (
+                <Link href={`/vault/campaigns/new/${s.k}${q}`}>
+                  <span className="nc-dot">{i < step ? "✓" : i + 1}</span>
+                  <span className="nc-steplabel">{s.label}</span>
+                </Link>
               )}
             </li>
           ))}
@@ -744,6 +798,8 @@ export default function Wizard({ step, children, onNext, nextLabel = "Continue �
         .nc-steps li.is-on .nc-steplabel { color: #5a4bf2; }
         .nc-steps li.is-done .nc-dot { background: var(--ad-green-bg); color: var(--ad-green); }
         .nc-steps li.is-done a:hover .nc-steplabel { color: var(--ad-primary); }
+        .nc-steps li a:hover .nc-steplabel { color: var(--ad-primary); }
+        .nc-steps li a:hover .nc-dot { box-shadow: 0 0 0 2px rgba(90, 75, 242, 0.25); }
 
         .nc-body { display: flex; flex-direction: column; }
         .nc-sec { margin: 14px 0 12px; font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #8793a9; }

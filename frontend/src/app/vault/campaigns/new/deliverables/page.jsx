@@ -33,7 +33,7 @@ export default function NewCampaignDeliverables() {
   };
   return (
     <Wizard step={1} draft={{ d, set }}>
-      <p className="nc-sec">What each creator delivers</p>
+      <p className="nc-sec">{d.type === "Monthly programme" ? "What each creator delivers — every month" : "What each creator delivers"}</p>
       <div className="db-central">
         <b>📋 Central brief</b>
         {central ? <p>{central.length > 220 ? central.slice(0, 220) + "…" : central}</p> : <p className="db-muted">Not written yet — it goes in the next step (Terms &amp; creative). Every deliverable with “Follow the central brief” ticked uses it.</p>}
@@ -95,11 +95,11 @@ export default function NewCampaignDeliverables() {
       </div>
       <p className="nc-sec">{d.type === "Physical visit" ? "Content timing & rights" : "Commercial value"}</p>
       <div className="nc-grid">
-        {d.type !== "Physical visit" && <Field label="Product / reward" k="reward" d={d} set={set} placeholder="e.g. curated PR kit" />}
-        {d.type !== "Physical visit" && <Field label="Product value ₹" k="value" d={d} set={set} type="number" placeholder="e.g. 2000" />}
+        {d.type !== "Physical visit" && !(d.type === "Monthly programme" && !(Number(d.mProducts) > 0)) && <Field label={d.type === "Monthly programme" ? "Products every month (what they are)" : "Product / reward"} k="reward" d={d} set={set} placeholder="e.g. curated PR kit" />}
+        {d.type !== "Physical visit" && d.type !== "Monthly programme" && <Field label="Product value ₹" k="value" d={d} set={set} type="number" placeholder="e.g. 2000" />}
         <Field label={d.type === "Physical visit" ? "Content due after the visit (days)" : "Content due after delivery (days)"} k="due" d={d} set={set} type="number" />
         <Field label="Usage / ad rights (months)" k="rights" d={d} set={set} type="number" />
-        {d.type !== "Paid" && d.type !== "Physical visit" && <Field full label="Product link (optional)" k="productLink" d={d} set={set} type="url" placeholder="https://brand.example/product" />}
+        {d.type !== "Paid" && d.type !== "Physical visit" && !(d.type === "Monthly programme" && !(Number(d.mProducts) > 0)) && <Field full label="Product link (optional)" k="productLink" d={d} set={set} type="url" placeholder="https://brand.example/product" />}
       </div>
       <div className="nd-sum">
         <p className="nd-sum__t">Creator-facing summary</p>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Wizard, { Field, useDraft, useBrands, uploadCampaignFile } from "@/components/admin/campaign/Wizard";
 
-const TYPES = ["Barter", "Paid", "Barter + Paid", "Physical visit"];
+const TYPES = ["Barter", "Paid", "Barter + Paid", "Physical visit", "Monthly programme"];
 const COVERS = [["food", "Food / meal"], ["stay", "Stay (hotel / room)"], ["entry", "Entry / experience"], ["travel", "Travel"], ["service", "Service / treatment"]];
 
 /* Figma: New campaign — 1 Basics */
@@ -13,7 +13,8 @@ export default function NewCampaignBasics() {
   const [err, setErr] = useState("");
   const [up, setUp] = useState("");
   const visit = d.type === "Physical visit";
-  const paid = d.type === "Paid" || visit;
+  const monthly = d.type === "Monthly programme";
+  const paid = d.type === "Paid" || visit || monthly;
   const barter = d.type === "Barter";
   const vPaid = visit && d.vMode !== "experience";
   const venues = Array.isArray(d.vVenues) && d.vVenues.length ? d.vVenues : [{ name: "", address: "", map: "", city: "" }];
@@ -100,8 +101,46 @@ export default function NewCampaignBasics() {
         <Field label="Start date" k="startDate" d={d} set={set} type="date" />
         <Field label="End date" k="endDate" d={d} set={set} type="date" />
         {!barter && (!visit || vPaid) && <Field label="Budget (₹)" k="budget" d={d} set={set} type="number" placeholder="e.g. 100000" />}
-        {!barter && (!visit || vPaid) && <Field label="Pay creators within (days after the post)" k="payDue" d={d} set={set} type="number" placeholder="7" />}
+        {!barter && !monthly && (!visit || vPaid) && <Field label="Pay creators within (days after the post)" k="payDue" d={d} set={set} type="number" placeholder="7" />}
       </div>
+
+      {monthly && (
+        <div className="nv">
+          <p className="nc-sec">📅 Monthly programme — the creator works for a few months, with a set of deliverables every month</p>
+          <div className="nc-grid">
+            <Field
+              label="Who runs it day to day"
+              k="mManaged"
+              d={d}
+              set={set}
+              options={[
+                ["agency", "Geek manages — our team reviews drafts, approves and follows up (the brand watches)"],
+                ["brand", "Brand direct — the brand works with the creator itself: approves drafts, asks for changes, signs off each month"],
+              ]}
+            />
+            <Field label="How many months" k="mMonths" d={d} set={set} type="number" placeholder="3" />
+            <Field label="Auto-renew for (months, if the brand approves — 0 = no renewal)" k="mRenew" d={d} set={set} type="number" placeholder="3" />
+            <Field label="Fee per month (₹) *" k="mFee" d={d} set={set} type="number" placeholder="e.g. 20000" />
+            <Field label="Pay within (days after each month ends)" k="mPayDays" d={d} set={set} type="number" placeholder="15" />
+            <Field label="Products every month (0 = none)" k="mProducts" d={d} set={set} type="number" placeholder="12" />
+            {Number(d.mProducts) > 0 && <Field label="Products' total value per month (₹)" k="mProductValue" d={d} set={set} type="number" placeholder="5000" />}
+            <Field label="Video length" k="mLength" d={d} set={set} placeholder="e.g. 15–20 seconds" />
+            <Field label="Video format" k="mFormat" d={d} set={set} placeholder="e.g. Vertical 9:16, at least 1080p" />
+            <Field label="Rounds of changes included per video" k="mRevisions" d={d} set={set} type="number" placeholder="2" />
+            <Field label="Days to approve or reject a draft" k="mReviewDays" d={d} set={set} type="number" placeholder="5" />
+            <Field label="Days after a reminder before a draft counts as approved (0 = never)" k="mDeemedDays" d={d} set={set} type="number" placeholder="3" />
+            <Field label="Notice period to stop (days)" k="mNotice" d={d} set={set} type="number" placeholder="15" />
+          </div>
+          <label className="nb-tick">
+            <input type="checkbox" checked={d.mProfile !== false} onChange={(e) => set("mProfile", e.target.checked)} />
+            <span>
+              <b>Dedicated brand profile</b> — the brand makes a separate account and the creator runs it and posts there
+            </span>
+          </label>
+          {d.mProfile !== false && <div className="nc-grid"><Field label="Platform of the dedicated profile" k="mPlatform" d={d} set={set} options={["Instagram", "YouTube", "Facebook", "Moj / Josh", "Other"]} /></div>}
+          <p className="nb-hint">The deliverables on the next step are <b>per month</b> (e.g. 12 reels = 12 every month). Pay for a month = fee × videos completed ÷ videos due. Each creator&apos;s own fee can differ when they are approved.</p>
+        </div>
+      )}
 
       {visit && (
         <div className="nv">
