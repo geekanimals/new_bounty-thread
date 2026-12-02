@@ -13,6 +13,7 @@ export const CAMP_TYPES = [
   ["paid", "Paid"],
   ["barter_paid", "Barter + Paid"],
   ["visit", "Physical visit"],
+  ["monthly", "Monthly programme"],
 ];
 export const BARTER_SUBTYPES = [
   ["normal_barter", "Normal"],
@@ -42,6 +43,8 @@ export function campInBucket(c, b) {
   if (b === "barter") return campKind(c) === "barter" && !isCelebrityCamp(c);
   if (b === "barter_paid") return campKind(c) === "barter_paid";
   if (b === "visit") return campKind(c) === "visit";
+  if (b === "monthly") return campKind(c) === "monthly";
+  if (b === "pr_package") return ["barter", "barter_paid"].includes(campKind(c)) && c.barter_subtype === "pr_package";
   return true;
 }
 const todayISO = () => new Date().toISOString().slice(0, 10);
