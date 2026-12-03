@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
-import { PageHead, Stats } from "@/components/admin/ui";
+import { PageHead } from "@/components/admin/ui";
+import { CreatorStats, CreatorActivity } from "@/components/admin/creator/CreatorTop";
 import { useCreatorsList, creatorCounts, rowOf, matchQ, CARD_FILTERS, CARD_SORTS, filterOptions, csv, CSV_COLS, errText } from "@/components/admin/creator/live";
 import IgImg from "@/lib/igFresh";
 
@@ -48,28 +49,8 @@ export default function AdminCreatorCards({ snapshot = false }) {
         </Link>
       </PageHead>
 
-      <Stats
-        items={[
-          { value: N.total, label: "Creators", note: "Live · refreshes every 30s" },
-          { value: N.ig, label: "Instagram connected" },
-          { value: N.complete, label: "Profile complete" },
-          { value: N.incomplete, label: "Profile incomplete" },
-          { value: N.barter, label: "Open to barter" },
-        ]}
-      />
-      <div className="cc2-more">
-        {[
-          [String(N.rate), "Reel rate added"],
-          [String(N.applied), "Applied to campaigns"],
-          [String(N.approved), "Approved in campaigns"],
-          [String(N.multi), "2+ Instagram accounts"],
-        ].map(([n, l]) => (
-          <div key={l} className="cc2-stat">
-            <strong>{n}</strong>
-            <span>{l}</span>
-          </div>
-        ))}
-      </div>
+      <CreatorStats N={N} />
+      <CreatorActivity />
 
       <section className="ga-card cc2-card">
         <div className="cc2-top">

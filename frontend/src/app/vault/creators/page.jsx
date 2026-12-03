@@ -3,10 +3,44 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
-import { PageHead, Stats } from "@/components/admin/ui";
+import { PageHead } from "@/components/admin/ui";
+import { useRpc } from "@/lib/supabase";
+import { CreatorStats, CreatorActivity } from "@/components/admin/creator/CreatorTop";
 import { useCreatorsList, creatorCounts, rowOf, matchQ, csv, CSV_COLS, errText, CARD_FILTERS, CARD_SORTS, filterOptions, agoTxt } from "@/components/admin/creator/live";
 
 const PER = 24;
+const kN = (n) => (n == null || n === "" ? "—" : Number(n) >= 1e6 ? (Number(n) / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : Number(n) >= 1e3 ? (Number(n) / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : String(Math.round(Number(n))));
+const dShort = (t) => (t ? new Date(t).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" }) : "—");
+/* Table ke columns — def = default mein dikhe (jaise pehle the); baaki "Columns" se tick karke. m = Instagram metrics */
+const COLS = [
+  { k: "followers", l: "Followers", def: true, v: (c) => <b>{c.followers}</b> },
+  { k: "eng", l: "Engagement", def: true, v: (c) => c.eng },
+  { k: "reel", l: "Per reel", def: true, v: (c) => c.reel },
+  { k: "applied", l: "Applied / ✓", def: true, v: (c) => c.applied },
+  { k: "city", l: "City · category", def: true, v: (c) => (<>{c.city}<span className="cl-handle">{c.category}</span></>) },
+  { k: "profile", l: "Profile", def: true, v: (c) => <span className={`ga-badge ${c.complete ? "ga-badge--violet" : "ga-badge--orange"}`}>{c.complete ? "Complete" : c.score}</span> },
+  { k: "active", l: "Active", def: true, v: (c) => <span className="cl-handle">{agoTxt(c.raw.last_seen)}</span> },
+  { k: "avg_likes", l: "Avg likes", m: true, v: (c, m) => kN(m.avg_likes) },
+  { k: "avg_comments", l: "Avg comments", m: true, v: (c, m) => kN(m.avg_comments) },
+  { k: "avg_views", l: "Avg views (reels)", m: true, v: (c, m) => kN(m.avg_views) },
+  { k: "avg_reach", l: "Avg reach", m: true, v: (c, m) => kN(m.avg_reach) },
+  { k: "following", l: "Following", m: true, v: (c, m) => kN(m.following) },
+  { k: "posts", l: "Posts", m: true, v: (c, m) => kN(m.posts ?? c.raw.media_count) },
+  { k: "last_post", l: "Last post", m: true, v: (c, m) => dShort(m.last_post) },
+  { k: "ig_synced", l: "Instagram synced", v: (c) => dShort(c.raw.ig_synced_at) },
+  { k: "whatsapp", l: "WhatsApp", v: (c) => c.raw.whatsapp || "—" },
+  { k: "email", l: "Email", v: (c) => c.raw.email || "—" },
+  { k: "gender", l: "Gender", v: (c) => c.raw.gender || "—" },
+  { k: "age", l: "Age", v: (c) => c.raw.age || "—" },
+  { k: "languages", l: "Languages", v: (c) => (Array.isArray(c.raw.languages) ? c.raw.languages.join(", ") : c.raw.languages) || "—" },
+  { k: "cats", l: "All categories", v: (c) => (c.raw.categories || []).join(", ") || "—" },
+  { k: "barter", l: "Open to barter", v: (c) => (c.raw.accepts_barter ? "Yes" : "—") },
+  { k: "pets", l: "Pets", v: (c) => (c.raw.has_pet ? (Array.isArray(c.raw.pet_types) && c.raw.pet_types.length ? c.raw.pet_types.join(", ") : "Yes") : "—") },
+  { k: "joined", l: "Joined on", v: (c) => dShort(c.raw.joined_at) },
+  { k: "via", l: "Joined via", v: (c) => c.raw.joined_via || "—" },
+  { k: "signin", l: "Last sign-in", v: (c) => dShort(c.raw.last_sign_in_at) },
+];
+const DEF_COLS = COLS.filter((x) => x.def).map((x) => x.k);
 
 /* Creators (list) — admin_creators + admin_ig_accounts + admin_creator_facts (purane app jaisa, har 30 sec) */
 export default function AdminCreators() {
@@ -20,6 +54,32 @@ export default function AdminCreators() {
   const [more, setMore] = useState(false);
   const [page, setPage] = useState(0);
   const [toast, setToast] = useState("");
+  // kaun se columns dikhen (tick) — browser mein yaad rehta hai
+  const [cols, setCols] = useState(DEF_COLS);
+  const [colOpen, setColOpen] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const v = JSON.parse(localStorage.getItem("geek_acr_cols") || "null");
+        if (Array.isArray(v) && v.length) setCols(v.filter((k) => COLS.some((x) => x.k === k)));
+      } catch {
+        /* ignore */
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+  const setColsSave = (v) => {
+    setCols(v);
+    try {
+      localStorage.setItem("geek_acr_cols", JSON.stringify(v));
+    } catch {
+      /* ignore */
+    }
+  };
+  const vis = COLS.filter((x) => cols.includes(x.k));
+  const needM = vis.some((x) => x.m);
+  const met = useRpc("admin", "api.admin_creator_metrics", {}, { skip: !needM, refreshMs: 600000 });
+  const MET = met.data || {};
 
   // "Save view" se rakha filter wapas
   useEffect(() => {
@@ -67,7 +127,6 @@ export default function AdminCreators() {
   const shown = list.slice(0, (page + 1) * PER).map(rowOf);
   const moreN = Math.min(PER, list.length - shown.length);
   const total = list.length;
-  const pct = (n) => (N.total ? `${Math.round((100 * n) / N.total)}% of accounts` : "—");
 
   return (
     <AdminShell>
@@ -80,15 +139,8 @@ export default function AdminCreators() {
         </Link>
       </PageHead>
 
-      <Stats
-        items={[
-          { value: N.total, label: "Total registered", note: "Live · refreshes every 30s" },
-          { value: N.ig, label: "Instagram linked", note: pct(N.ig) },
-          { value: N.complete, label: "Profiles complete", note: "Optional details" },
-          { value: N.applied, label: "Applied", note: "At least one campaign" },
-          { value: N.approved, label: "Approved", note: "Across campaigns" },
-        ]}
-      />
+      <CreatorStats N={N} />
+      <CreatorActivity />
 
       <section className="ga-card cl-card">
         <div className="cl-top">
@@ -134,6 +186,31 @@ export default function AdminCreators() {
           >
             Save view
           </button>
+          <div className="cl-colwrap">
+            <button type="button" className={`cl-save ${colOpen ? "is-on" : ""}`} onClick={() => setColOpen(!colOpen)} aria-expanded={colOpen}>
+              ☷ Columns ({vis.length}) {colOpen ? "▴" : "▾"}
+            </button>
+            {colOpen && (
+              <div className="cl-cols" role="dialog" aria-label="Choose columns">
+                <p>
+                  Tick what to show in the table
+                  <button type="button" onClick={() => setColsSave(DEF_COLS)}>
+                    Reset
+                  </button>
+                </p>
+                <div className="cl-cols__g">
+                  {COLS.map((x) => (
+                    <label key={x.k} className={cols.includes(x.k) ? "is-on" : ""}>
+                      <input type="checkbox" checked={cols.includes(x.k)} onChange={(e) => setColsSave(e.target.checked ? COLS.filter((y) => y.k === x.k || cols.includes(y.k)).map((y) => y.k) : cols.filter((k) => k !== x.k))} />
+                      {x.l}
+                      {x.m ? <small>Instagram</small> : null}
+                    </label>
+                  ))}
+                </div>
+                {needM && met.loading && !met.data && <p className="cl-cols__n">Loading Instagram numbers…</p>}
+              </div>
+            )}
+          </div>
         </div>
 
         {(more || onN > 0) && (
@@ -174,13 +251,9 @@ export default function AdminCreators() {
             <thead>
               <tr>
                 <th>Creator</th>
-                <th>Followers</th>
-                <th>Engagement</th>
-                <th>Per reel</th>
-                <th>Applied / ✓</th>
-                <th>City · category</th>
-                <th>Profile</th>
-                <th>Active</th>
+                {vis.map((x) => (
+                  <th key={x.k}>{x.l}</th>
+                ))}
                 <th>Action</th>
               </tr>
             </thead>
@@ -197,20 +270,9 @@ export default function AdminCreators() {
                     </span>
                     <Contact c={c.raw} />
                   </td>
-                  <td>
-                    <b>{c.followers}</b>
-                  </td>
-                  <td>{c.eng}</td>
-                  <td>{c.reel}</td>
-                  <td>{c.applied}</td>
-                  <td>
-                    {c.city}
-                    <span className="cl-handle">{c.category}</span>
-                  </td>
-                  <td>
-                    <span className={`ga-badge ${c.complete ? "ga-badge--violet" : "ga-badge--orange"}`}>{c.complete ? "Complete" : c.score}</span>
-                  </td>
-                  <td className="cl-handle">{agoTxt(c.raw.last_seen)}</td>
+                  {vis.map((x) => (
+                    <td key={x.k}>{x.v(c, MET[c.id] || {})}</td>
+                  ))}
                   <td>
                     <Link href={`/vault/creators/${c.id}/profile`} className="cl-link">
                       View 360° →
@@ -220,7 +282,7 @@ export default function AdminCreators() {
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={9} className="cl-empty">
+                  <td colSpan={vis.length + 2} className="cl-empty">
                     {error ? (
                       <>
                         {errText(error)}{" "}
@@ -285,6 +347,17 @@ export default function AdminCreators() {
 
       <style>{`
         .cl-save.is-on { text-decoration: underline; }
+        .cl-colwrap { position: relative; }
+        .cl-cols { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(520px, 86vw); padding: 14px; border-radius: 14px; background: #fff; border: 1px solid var(--ad-line, #e6e8f0); box-shadow: 0 18px 40px -18px rgba(29, 35, 64, .35); }
+        .cl-cols p { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; font-size: 12.5px; font-weight: 700; color: #4b4f66; }
+        .cl-cols p button { border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 800; color: var(--ad-primary, #5a4bf2); cursor: pointer; }
+        .cl-cols__g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; max-height: 340px; overflow: auto; }
+        .cl-cols__g label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; font-size: 13px; color: #1d2340; cursor: pointer; }
+        .cl-cols__g label:hover { background: #f6f5ff; }
+        .cl-cols__g label.is-on { font-weight: 700; }
+        .cl-cols__g small { margin-left: auto; font-size: 10.5px; font-weight: 700; color: #b06ab3; }
+        .cl-cols__n { margin: 8px 0 0 !important; font-size: 12px !important; color: var(--ad-muted) !important; }
+        .cl-table td { white-space: nowrap; }
         .cl-fx { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding: 14px; border-radius: 14px; border: 1px dashed var(--ad-line-2, #dfe3ee); }
         .cl-f { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; color: var(--ad-muted); }
         .cl-f select { height: 36px; min-width: 130px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--ad-line); background: #fff; font-size: 12.5px; color: var(--ad-text); }
