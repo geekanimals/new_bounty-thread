@@ -74,6 +74,33 @@ const STUCK = [
   ["Invited", "Invited — not joined", "creator"],
 ];
 /* Simple patti: [naam, kaun se "atke" buckets isme aate hain] — type mein jo step nahi, wo chhup jaata hai */
+/* Excel / CSV — har step par sirf kaam ke columns (box ya patti ka naam → group). Jo group nahi, wahan sab columns */
+const DL_GROUP = {
+  Invited: "invited", Registered: "invited", "No Instagram": "invited", Instagram: "invited",
+  Applied: "screen", Matching: "screen", "Sent to brand": "screen", Rejected: "screen", "Ready to send": "screen", "On hold": "screen", "Not a match": "screen",
+  Approved: "approved", "Contract signed": "approved",
+  "Address confirmed": "address",
+  Shipped: "shipped", "Courier sent": "shipped",
+  Delivered: "delivered", "Courier delivered": "delivered", "No video yet": "delivered", "Video overdue": "delivered",
+  "Video submitted": "video", "Client approved": "video",
+  Posted: "posted",
+  "Visit booked": "visit", Visited: "visit", "Missed visit": "visit",
+  "Backout / return": "backout", Backout: "backout",
+  "Delivery issue": "issue",
+};
+const DL_COLS = {
+  invited: ["Name", "Instagram", "WhatsApp", "Email", "City", "Followers", "Joined Geek OS", "Invited on", "Next"],
+  screen: ["Name", "Instagram", "WhatsApp", "Email", "City", "Followers", "Step", "Brief match", "What doesn't match / missing", "*criteria"],
+  approved: ["Name", "Instagram", "WhatsApp", "Email", "City", "Product", "Contract signed on", "Next"],
+  address: ["Name", "Instagram", "Product", "Parcel name", "Parcel phone", "Address line 1", "Address line 2", "Landmark", "Address city", "State", "PIN code", "Full address", "Delivery note", "Courier", "Tracking no.", "Tracking link"],
+  shipped: ["Name", "Instagram", "WhatsApp", "Product", "Parcel name", "Parcel phone", "Full address", "PIN code", "Courier", "Tracking no.", "Tracking link", "Shipped on"],
+  delivered: ["Name", "Instagram", "WhatsApp", "Product", "Courier", "Tracking no.", "Delivered on", "Video overdue", "Next"],
+  video: ["Name", "Instagram", "WhatsApp", "Product", "Video link(s)", "Video sent on", "Next"],
+  posted: ["Name", "Instagram", "WhatsApp", "Followers", "Post link(s)", "Posted on", "Video link(s)", "UPI / bank", "Rating (avg)"],
+  visit: ["Name", "Instagram", "WhatsApp", "City", "Visit date", "Slot", "Visited on", "Video link(s)", "Next"],
+  backout: ["Name", "Instagram", "WhatsApp", "Product", "Backout / return", "Backout", "Courier", "Tracking no.", "Step"],
+  issue: ["Name", "Instagram", "WhatsApp", "Product", "Delivery issue", "Courier", "Tracking no.", "Tracking link", "Parcel phone", "Full address"],
+};
 const STEP_IC = { Invited: "✉️", Applied: "📝", Matching: "🔍", "Sent to brand": "📤", Approved: "✅", Rejected: "✖️", "Contract signed": "✍️", "Address confirmed": "📍", "Visit booked": "📅", Shipped: "🚚", Visited: "🏁", Delivered: "📦", "Video submitted": "🎬", "Client approved": "👍", Posted: "🌟" };
 const SIMPLE = [
   ["Invited", ["Invited", "Registered"]],
@@ -400,6 +427,7 @@ export default function WorkspaceCreators() {
   }, [all]);
 
   // ⬇ list jaisi filter hai waisi hi — Excel / CSV
+  const viewName = at === "*" ? "all" : at ? (SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0] : (BX[box] || BX[0]).l;
   const sheetRows = () => {
     const prod = kind === "barter" || kind === "barter_paid";
     const visit = kind === "visit";
@@ -443,6 +471,7 @@ export default function WorkspaceCreators() {
       ["Post link(s)", (e) => e.posts || ""],
       ["Posted on", (e) => dt(e.posted_at)],
     ];
+    PC.push(["Joined Geek OS", (e, x) => (x.registered ? "Yes" : "No")], ["Invited on", (e, x) => dt(x.dates && x.dates.invited)]);
     const head = ["Name", "Instagram", "WhatsApp", "Email", "City", "Followers", "Step", "Next", ...PC.map((c) => c[0]), "Brief match", "What doesn't match / missing", prod ? "Backout / return" : "Backout", ...(prod ? ["Delivery issue"] : []), "Video overdue", "Rating (avg)"];
     const xd = cex.data || {};
     const cr = xd.criteria || {};
@@ -468,7 +497,7 @@ export default function WorkspaceCreators() {
     };
     const or = (a, b) => (a === null || a === undefined || String(a).trim() === "" || a === "—" ? b || "" : a);
     const boTxt = (b) => (!b ? "" : `${b.status === "requested" ? "Backout asked" : b.status === "shipped" ? "Return on the way" : "Return pending"} · ${b.reason_note || b.reason_label || ""}`);
-    return [
+    const full = [
       head,
       ...rows.map((x) => {
         const m = x.pid ? (bmatch.data || {})[x.pid] : null;
@@ -485,8 +514,14 @@ export default function WorkspaceCreators() {
         })(), rt && rt.count ? `${rt.avg} (${rt.count})` : "", ...XC.map(([h, fn]) => or(String(fn(xe) ?? ""), XF[h] ? sv(sh, XF[h]) : ""))];
       }),
     ];
+    // sirf is step ke kaam ke columns (jo is campaign type mein hain); "All" / baaki view = sab columns
+    // address / note mein "Enter" ho to ek hi line (Excel / courier sheet mein row na toote)
+    const one = (v) => (typeof v === "string" ? v.replace(/\s*[\r\n]+\s*/g, ", ").trim() : v);
+    const want = DL_COLS[DL_GROUP[viewName]];
+    if (!want) return full.map((r) => r.map(one));
+    const idx = want.flatMap((h) => (h === "*criteria" ? XC.map((c) => head.indexOf(c[0])) : [head.indexOf(h)])).filter((k, n, a) => k >= 0 && a.indexOf(k) === n);
+    return full.map((r) => idx.map((k) => one(r[k])));
   };
-  const viewName = at === "*" ? "all" : at ? (SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0] : (BX[box] || BX[0]).l;
   const fname = (ext) => `${(camp?.name || "campaign").replace(/[^\w]+/g, "-")}-${viewName.toLowerCase().replace(/\s+/g, "-")}${fit !== "Brief match: all" ? "-" + fit.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : ""}.${ext}`;
   // CSV: Instagram = HYPERLINK formula (Excel / Google Sheets mein click se profile khule); handle sirf a-z 0-9 . _
   const dlCsv = () => {
