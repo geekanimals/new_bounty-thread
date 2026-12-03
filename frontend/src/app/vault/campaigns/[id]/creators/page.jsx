@@ -73,20 +73,24 @@ const STUCK = [
   ["Registered", "Joined — not applied", "creator"],
   ["Invited", "Invited — not joined", "creator"],
 ];
-const STUCK_ORDER = ["Invited", "Registered", "On hold", "Ready to send", "Not a match", "Sent to brand", "Rejected", "Approved", "Contract signed", "Address confirmed", "Visit booked", "Courier sent", "Visited", "Courier delivered", "Video submitted", "Client approved", "Posted"];
-/* type ke hisaab se naam: visit mein address nahi, paid mein courier nahi */
-const stuckLabel = (l, kind) => {
-  if (l === "Contract signed") return kind === "visit" ? "Contract — visit not booked" : kind === "paid" ? "Contract — no video yet" : "Contract — no address";
-  if (l === "Visit booked") return "Visit booked — not visited";
-  return (STUCK.find(([x]) => x === l) || [l, l])[1];
-};
-const STUCK_PHASES = [
-  ["Joining & screening", ["Invited", "Registered", "On hold", "Ready to send", "Not a match"]],
-  ["Brand decision", ["Sent to brand", "Rejected", "Approved"]],
-  ["Contract & delivery", ["Contract signed", "Address confirmed", "Visit booked", "Courier sent", "Visited", "Courier delivered"]],
-  ["Content & posting", ["Video submitted", "Client approved", "Posted"]],
+/* Simple patti: [naam, kaun se "atke" buckets isme aate hain] — type mein jo step nahi, wo chhup jaata hai */
+const SIMPLE = [
+  ["Invited", ["Invited", "Registered"]],
+  ["Applied", ["Ready to send"]],
+  ["Matching", ["On hold"]],
+  ["Sent to brand", ["Sent to brand"]],
+  ["Approved", ["Approved"]],
+  ["Rejected", ["Rejected", "Not a match"]],
+  ["Contract signed", ["Contract signed"]],
+  ["Address confirmed", ["Address confirmed"]],
+  ["Visit booked", ["Visit booked"]],
+  ["Shipped", ["Courier sent"]],
+  ["Visited", ["Visited"]],
+  ["Delivered", ["Courier delivered"]],
+  ["Video submitted", ["Video submitted"]],
+  ["Client approved", ["Client approved"]],
+  ["Posted", ["Posted"]],
 ];
-const STUCK_WHO = { creator: "creator’s turn", us: "our side", client: "brand’s turn", courier: "with courier", done: "done ✓", closed: "closed" };
 const WHO_TXT = { us: "our side", creator: "creator's turn", courier: "with the courier", client: "client's turn" };
 
 /* Har campaign type ke apne boxes: Paid mein courier nahi · Physical visit mein Visit booked → Visited */
@@ -316,7 +320,7 @@ export default function WorkspaceCreators() {
     const fl = FLOW.find((x) => x[0] === (BX[box] || BX[0]).l && BX.some((y) => y.l === x[1]));
     const nxt = fl ? BX.find((y) => y.l === fl[1]) : null;
     let r = all
-      .filter((c) => (at ? stuckOf(c) === at : (BX[box] || BX[0]).f(c, U)))
+      .filter((c) => (at === "*" ? true : at ? at.split("|").includes(stuckOf(c)) : (BX[box] || BX[0]).f(c, U)))
       .filter((c) => (at || !nxt || sub === "all" ? true : sub === "moved" ? nxt.f(c, U) : !nxt.f(c, U)))
       .filter((x) => `${x.name} ${x.handle} ${x.phone} ${x.city} ${x.x?.phone || x.i?.phone || ""}`.toLowerCase().includes(q.trim().toLowerCase()));
     if (who === "Creator’s turn") r = r.filter((x) => x.turnWho === "creator");
@@ -774,59 +778,35 @@ export default function WorkspaceCreators() {
 
       <section className="ga-card wcr-card wcr-list">
         <h2 className="ga-h2">
-          Creators · {at ? `${stuckN[at] || 0} at “${stuckLabel(at, kind)}”` : box === 0 ? n(0) : `${n(box)} ${(BX[box] || BX[0]).l.toLowerCase()}`}
+          Creators · {at === "*" ? `${all.length} · All (with rejected)` : at ? `${at.split("|").reduce((a, k) => a + (stuckN[k] || 0), 0)} · ${(SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0]}` : box === 0 ? n(0) : `${n(box)} ${(BX[box] || BX[0]).l.toLowerCase()}`}
           {sub !== "all" && (() => {
             const fl = FLOW.find((x) => x[0] === (BX[box] || BX[0]).l);
             return fl ? <span className="wcr-hsub"> → {rows.length} {sub === "moved" ? fl[2] : fl[3]}</span> : null;
           })()}
         </h2>
         <p className="wcr-sub">Tap a creator to open every step, chat and action.</p>
-        {/* ✨ journey — har step par ABHI kitne creators atke hain (har creator ek hi jagah); tap = sirf wahi creators */}
-        <div className="wjr" aria-label="Where creators are now">
-          <div className="wjr-top">
-            <b>Where creators are right now</b>
-            <span>Each creator is counted once — at the step they are stuck on. Tap a step to see only them.</span>
-            <button type="button" className={`wjr-all ${!at && box === 0 ? "is-on" : ""}`} onClick={() => (setAt(""), setBox(0), setFit("Brief match: all"))}>
-              ★ All active <strong>{n(0)}</strong>
-              {!loading && stuckN.Rejected ? <em>+ {stuckN.Rejected} rejected</em> : null}
-            </button>
-          </div>
-          <div className="wjr-grid">
-            {STUCK_PHASES.map(([ph, list]) => {
-              const steps = list.filter((l) => l === "Rejected" || l === "Not a match" || (STUCK.some(([x]) => x === l) && BX.some((b) => b.l === l)));
-              if (!steps.length) return null;
-              const phN = steps.reduce((a, l) => a + (stuckN[l] || 0), 0);
-              return (
-                <div key={ph} className="wjr-ph">
-                  <p className="wjr-ph__h">
-                    {ph} <span>{loading ? "…" : phN}</span>
-                  </p>
-                  {steps.map((l) => {
-                    const row = STUCK.find(([x]) => x === l);
-                    const label = stuckLabel(l, kind);
-                    const whoK = row ? row[2] : "closed";
-                    const bad = l === "Rejected" || l === "Not a match";
-                    const cnt = stuckN[l] || 0;
-                    return (
-                      <button
-                        key={l}
-                        type="button"
-                        className={`wjr-row ${bad ? "wjr-row--bad" : `wjr-row--${whoK}`} ${at === l ? "is-on" : ""} ${cnt ? "" : "is-zero"}`}
-                        onClick={() => (setAt(at === l ? "" : l), setBox(0), setFit("Brief match: all"))}
-                        aria-pressed={at === l}
-                      >
-                        <span className="wjr-c">{loading ? "…" : cnt}</span>
-                        <span className="wjr-t">
-                          <b>{label}</b>
-                          <small>{STUCK_WHO[whoK]}</small>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
+        {/* ✨ simple journey — har step par abhi kitne creators atke hain; tap = sirf wahi */}
+        <div className="wjr" aria-label="Creators at each step">
+          <button type="button" className={`wjr-pill wjr-pill--all ${at === "*" ? "is-on" : ""}`} onClick={() => (setAt(at === "*" ? "" : "*"), setBox(0), setFit("Brief match: all"))} aria-pressed={at === "*"}>
+            <strong>{loading ? "…" : all.length}</strong>
+            <span>All</span>
+          </button>
+          {SIMPLE.filter(([, ks]) => ks.some((k) => k === "Rejected" || k === "Not a match" || BX.some((b) => b.l === k))).map(([name, ks]) => {
+            const cnt = ks.reduce((a, k) => a + (stuckN[k] || 0), 0);
+            const key = ks.join("|");
+            return (
+              <button
+                key={name}
+                type="button"
+                className={`wjr-pill ${name === "Rejected" ? "wjr-pill--bad" : name === "Posted" ? "wjr-pill--good" : ""} ${at === key ? "is-on" : ""} ${cnt ? "" : "is-zero"}`}
+                onClick={() => (setAt(at === key ? "" : key), setBox(0), setFit("Brief match: all"))}
+                aria-pressed={at === key}
+              >
+                <strong>{loading ? "…" : cnt}</strong>
+                <span>{name}</span>
+              </button>
+            );
+          })}
         </div>
         <div className="wcr-folds">
           <button type="button" className={`wcr-fold ${fold.f ? "" : "is-on"}`} onClick={() => setFold("f", !fold.f)} aria-expanded={!fold.f}>
@@ -1099,36 +1079,18 @@ export default function WorkspaceCreators() {
       {toast && <div className="ga-toast">{toast}</div>}
 
       <style>{`
-        .wjr { margin: 14px 0 16px; padding: 16px; border-radius: 18px; background: linear-gradient(135deg, #f7f5ff 0%, #ffffff 55%, #f3fbf8 100%); border: 1px solid #e7e3fb; box-shadow: 0 8px 24px -18px rgba(74, 58, 200, .4); }
-        .wjr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; }
-        .wjr-top b { font-size: 14.5px; color: #1d2340; }
-        .wjr-top > span { flex: 1; min-width: 240px; font-size: 12.5px; color: #8a90a8; }
-        .wjr-all { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #ddd8fb; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: #4b3fc0; cursor: pointer; }
-        .wjr-all strong { font-size: 15px; color: #1d2340; }
-        .wjr-all em { font-style: normal; font-size: 12px; font-weight: 700; color: #c0392b; }
-        .wjr-all.is-on { background: linear-gradient(135deg, #7b6cf6, #5a4bf2); border-color: transparent; color: #fff; }
-        .wjr-all.is-on strong, .wjr-all.is-on em { color: #fff; }
-        .wjr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-        .wjr-ph { display: grid; align-content: start; gap: 6px; padding: 10px; border-radius: 14px; background: rgba(255, 255, 255, .75); border: 1px solid #eeebfb; }
-        .wjr-ph__h { display: flex; justify-content: space-between; margin: 0 2px 2px; font-size: 10.5px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #8a90a8; }
-        .wjr-ph__h span { color: #4b3fc0; }
-        .wjr-row { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 10px; padding: 7px 10px 7px 6px; border-radius: 11px; border: 1px solid transparent; background: #fff; text-align: left; font: inherit; cursor: pointer; transition: transform .12s, box-shadow .12s; }
-        .wjr-row:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -10px rgba(74, 58, 200, .5); }
-        .wjr-c { display: grid; place-items: center; height: 34px; border-radius: 10px; background: #f3f1ff; font-size: 17px; font-weight: 800; color: #4b3fc0; font-variant-numeric: tabular-nums; }
-        .wjr-t { display: grid; gap: 1px; min-width: 0; }
-        .wjr-t b { font-size: 13px; font-weight: 700; color: #1d2340; line-height: 1.25; }
-        .wjr-t small { font-size: 11.5px; font-weight: 600; color: #8a90a8; }
-        .wjr-row--creator .wjr-c { background: #fff3e2; color: #b86a00; }
-        .wjr-row--creator:not(.is-zero) small { color: #b86a00; }
-        .wjr-row--us .wjr-c { background: #f1eeff; color: #5a4bf2; }
-        .wjr-row--us:not(.is-zero) small { color: #5a4bf2; }
-        .wjr-row--client .wjr-c { background: #e8f1ff; color: #2f6fd1; }
-        .wjr-row--courier .wjr-c { background: #fde9f3; color: #c03a83; }
-        .wjr-row--done .wjr-c { background: #e3f6ec; color: #1c8a52; }
-        .wjr-row--bad .wjr-c { background: #fdebe8; color: #c0392b; }
-        .wjr-row.is-zero { opacity: .5; }
-        .wjr-row.is-zero:hover { transform: none; box-shadow: none; }
-        .wjr-row.is-on { border-color: #6257f1; box-shadow: 0 0 0 3px rgba(98, 87, 241, .15); opacity: 1; }
+        .wjr { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 16px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, #f7f5ff 0%, #ffffff 60%, #f3fbf8 100%); border: 1px solid #e7e3fb; }
+        .wjr-pill { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 6px; border-radius: 999px; border: 1px solid #e3dffa; background: #fff; font: inherit; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+        .wjr-pill:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -10px rgba(74, 58, 200, .55); }
+        .wjr-pill strong { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 7px; border-radius: 999px; background: #f1eeff; color: #4b3fc0; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .wjr-pill span { font-size: 13px; font-weight: 700; color: #1d2340; white-space: nowrap; }
+        .wjr-pill--bad strong { background: #fdebe8; color: #c0392b; }
+        .wjr-pill--good strong { background: #e3f6ec; color: #1c8a52; }
+        .wjr-pill.is-zero { opacity: .45; }
+        .wjr-pill.is-zero:hover { transform: none; box-shadow: none; }
+        .wjr-pill.is-on { border-color: transparent; background: linear-gradient(135deg, #7b6cf6, #5a4bf2); box-shadow: 0 6px 16px -8px rgba(74, 58, 200, .6); opacity: 1; }
+        .wjr-pill.is-on strong { background: rgba(255, 255, 255, .22); color: #fff; }
+        .wjr-pill.is-on span { color: #fff; }
         .wcr-dates { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .wcr-dates input { width: auto; min-width: 140px; }
         .wcr-dates span { font-size: 12.5px; color: var(--ad-muted); }
