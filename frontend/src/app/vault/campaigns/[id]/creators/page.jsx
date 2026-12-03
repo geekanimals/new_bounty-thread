@@ -875,24 +875,6 @@ export default function WorkspaceCreators() {
             <strong>{loading ? "…" : all.length}</strong>
             <span>All</span>
           </button>
-          {(() => {
-            const nMsg = all.filter((c) => ((U[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)] || {}).n || 0) > 0).length;
-            return (
-              <button
-                type="button"
-                className={`wjr-pill wjr-pill--msg ${at === "msg" ? "is-on" : ""} ${nMsg ? "has-new" : "is-zero"}`}
-                onClick={() => (setAt(at === "msg" ? "" : "msg"), setBox(0), setFit("Brief match: all"))}
-                aria-pressed={at === "msg"}
-                title="Creators who sent a message (a question / help) that nobody opened yet"
-              >
-                <strong>{unread.loading && !unread.data ? "…" : nMsg}</strong>
-                <span>
-                  <i aria-hidden="true">💬</i>
-                  Messages to reply
-                </span>
-              </button>
-            );
-          })()}
           {SIMPLE.filter(([, ks]) => ks.some((k) => k === "Rejected" || k === "Not a match" || BX.some((b) => b.l === k))).map(([name, ks]) => {
             const cnt = ks.reduce((a, k) => a + (stuckN[k] || 0), 0);
             const key = ks.join("|");
@@ -913,6 +895,24 @@ export default function WorkspaceCreators() {
             );
           })}
         </div>
+        {(() => {
+          const nMsg = all.filter((c) => ((U[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)] || {}).n || 0) > 0).length;
+          if (!nMsg && at !== "msg") return null;
+          return (
+            <div className={`wmsg ${at === "msg" ? "is-on" : ""}`}>
+              <span className="wmsg-ic" aria-hidden="true">💬</span>
+              <span className="wmsg-t">
+                <b>
+                  {nMsg} creator{nMsg === 1 ? "" : "s"} sent you a message
+                </b>
+                <small>A question or something they need — open the chat and reply. It clears once the chat is opened.</small>
+              </span>
+              <button type="button" className="wmsg-b" onClick={() => (setAt(at === "msg" ? "" : "msg"), setBox(0), setFit("Brief match: all"))}>
+                {at === "msg" ? "Show everyone" : "Show them →"}
+              </button>
+            </div>
+          );
+        })()}
         <div className="wcr-folds">
           <button type="button" className={`wcr-fold ${fold.f ? "" : "is-on"}`} onClick={() => setFold("f", !fold.f)} aria-expanded={!fold.f}>
             {fold.f ? "▾ Filters, search & actions" : "▴ Hide filters, search & actions"}
@@ -1193,8 +1193,15 @@ export default function WorkspaceCreators() {
         .wjr-pill:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -10px rgba(74, 58, 200, .55); }
         .wjr-pill strong { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 7px; border-radius: 999px; background: #f1eeff; color: #4b3fc0; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
         .wjr-pill span { font-size: 13px; font-weight: 700; color: #1d2340; white-space: nowrap; }
-        .wjr-pill--msg.has-new { border-color: #a7e9c0; background: #effcf4; }
-        .wjr-pill--msg.has-new strong { background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; }
+        .wmsg { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 12px 16px; border-radius: 16px; border: 1px solid #bfeccf; background: linear-gradient(135deg, #effcf4 0%, #ffffff 100%); }
+        .wmsg.is-on { border-color: #25d366; box-shadow: 0 0 0 3px rgba(37, 211, 102, .15); }
+        .wmsg-ic { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 12px; background: linear-gradient(135deg, #25d366, #128c7e); font-size: 18px; }
+        .wmsg-t { display: grid; gap: 2px; flex: 1; min-width: 0; }
+        .wmsg-t b { font-size: 14px; color: #14532d; }
+        .wmsg-t small { font-size: 12px; color: #5f7a68; }
+        .wmsg-b { flex-shrink: 0; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: #128c7e; color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+        .wmsg-b:hover { background: #0f7a6e; }
+        @media (max-width: 640px) { .wmsg { flex-wrap: wrap; } .wmsg-b { width: 100%; } }
         .wjr-pill--bad strong { background: #fdebe8; color: #c0392b; }
         .wjr-pill--good strong { background: #e3f6ec; color: #1c8a52; }
         .wjr-pill.is-zero { opacity: .45; }

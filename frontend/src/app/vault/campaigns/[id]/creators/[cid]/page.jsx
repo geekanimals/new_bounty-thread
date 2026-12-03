@@ -121,7 +121,7 @@ export default function WorkspaceCreator() {
   const msgs = useMemo(() => {
     // sirf WhatsApp (email yahan nahi) — jo kabhi gaya hi nahi (skipped / held) woh bhi nahi
     const own = (Array.isArray(h.messages) ? h.messages : [])
-      .filter((m) => (m.channel || "whatsapp") === "whatsapp" && !["skipped", "held"].includes(m.status))
+      .filter((m) => (m.channel || "whatsapp") === "whatsapp" && !["skipped", "held"].includes(m.status) && !/^\s*\[(unsupported|revoke|reaction|edit)\]\s*$/i.test(String(m.text || "")))
       .map((m) => ({ ...m, channel: m.channel || "whatsapp", text: isOtp(m) ? "🔒 Login code sent to the creator (hidden)" : unent(m.text) }));
     const vals = (a = {}) => ({
       name: firstName(a.creator_name || (x && x.name)),
@@ -154,7 +154,8 @@ export default function WorkspaceCreator() {
       });
     // Snapto chat mil gayi → WhatsApp wahi se (poori, dono taraf); drip "stopped" notes rehte hain
     if (Array.isArray(snap.list)) {
-      const wa = snap.list.map((m) => ({
+      // [unsupported] / [revoke] / [reaction] / [edit] — WhatsApp ki system entries, creator ka message nahi
+      const wa = snap.list.filter((m) => !/^\s*\[(unsupported|revoke|reaction|edit)\]\s*$/i.test(String(m.text || ""))).map((m) => ({
         at: m.at,
         dir: m.dir,
         channel: "whatsapp",

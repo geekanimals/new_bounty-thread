@@ -1201,8 +1201,8 @@ const JR_CSS = `
   .jr.jr--nocheck > .jr-jdates { grid-column: 2 / -1; }
   .jr--thin { display: flex !important; align-items: center; gap: 12px; padding: 8px 14px !important; min-height: 0 !important; cursor: pointer; }
   .jr--thin:hover { background: #fafaff; }
-  .jr-thin__msg { flex-shrink: 0; margin-left: auto; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px -6px rgba(18, 140, 126, .8); animation: jrPulse 2s ease-in-out infinite; }
-  .jr-thin__msg + .jr-thin__go { margin-left: 8px; }
+  .jr-thin__msg { flex-shrink: 0; margin-left: auto; margin-right: 4px; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px -6px rgba(18, 140, 126, .8); animation: jrPulse 2s ease-in-out infinite; }
+  .jr-thin__msg + .jr-thin__go { margin-left: 10px; }
   @keyframes jrPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, .45); } 50% { box-shadow: 0 0 0 6px rgba(37, 211, 102, 0); } }
   .jr--thin .jr-check { margin: 0; }
   .jr-av--sm { width: 30px !important; height: 30px !important; min-width: 30px; font-size: 12px; border-radius: 50%; }
