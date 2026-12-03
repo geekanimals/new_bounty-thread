@@ -47,7 +47,7 @@ export default function IgHandleBox({ onSaved, onConnect, onCancel }) {
     <form className="ihb" onSubmit={save} noValidate>
       <p className="ihb-h">📸 Add your Instagram to apply</p>
       <p className="ihb-sub">Brands need to see your Instagram. Connect it, or just type your handle.</p>
-      <button type="button" className="bx-btn bx-btn--dark bx-btn--lg bx-btn--block" onClick={onConnect}>
+      <button type="button" className="bx-btn bx-btn--dark bx-btn--lg bx-btn--block ihb-ig" onClick={onConnect}>
         Connect Instagram
       </button>
       <p className="ihb-or">or type it</p>
@@ -72,13 +72,21 @@ export default function IgHandleBox({ onSaved, onConnect, onCancel }) {
         </p>
       )}
       <style>{`
-        .ihb { text-align: left; }
-        .ihb-h { margin: 0; font-size: 17px; font-weight: 800; color: #0e2a33; }
-        .ihb-sub { margin: 4px 0 14px; font-size: 14px; color: #3e4b52; }
-        .ihb-or { margin: 12px 0 4px; text-align: center; font-size: 13px; font-weight: 600; color: #5b6770; }
-        .ihb-l { display: block; margin: 10px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #0e2a33; }
-        .ihb .bx-input.is-err { border-color: #e0392f; }
-        .ihb-cta { margin-top: 14px; }
+        /* Campaign page ke dark (bhoore) apply box mein dikhta hai — har rang yahin pakka, parent se kuch inherit nahi */
+        .ihb { text-align: left; color: #fbf3e2; }
+        .ihb p.ihb-h { margin: 0; font-size: 17px; font-weight: 800; color: #fbf3e2; }
+        .ihb p.ihb-sub { margin: 4px 0 14px; font-size: 14px; color: rgba(251,243,226,.85); }
+        .ihb p.ihb-or { margin: 12px 0 4px; text-align: center; font-size: 13px; font-weight: 600; color: rgba(251,243,226,.75); }
+        .ihb .ihb-l { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #fbf3e2; }
+        .ihb .bx-input { height: 48px; background: #fffdf6; border: 1px solid #e2d0a8; color: #14231a; -webkit-text-fill-color: #14231a; caret-color: #c0702a; font-size: 16px; font-weight: 600; }
+        .ihb .bx-input::placeholder { color: #9a8f78; -webkit-text-fill-color: #9a8f78; font-weight: 500; opacity: 1; }
+        .ihb .bx-input:focus { border-color: #e8b04a; box-shadow: 0 0 0 3px rgba(232,176,74,.35); }
+        .ihb .bx-input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #fffdf6 inset; -webkit-text-fill-color: #14231a; }
+        .ihb .bx-input.is-err { border-color: #ff8b6b; box-shadow: 0 0 0 3px rgba(255,139,107,.3); }
+        .ihb p.bx-err { margin: 6px 0 0; font-size: 12.5px; font-weight: 600; color: #ffb4a3; }
+        .ihb .bx-btn.ihb-ig { background: #fffdf6; color: #0b2530; border: 0; }
+        .ihb .bx-btn.ihb-ig:hover { background: #fff; }
+        .ihb-cta { margin-top: 16px; }
       `}</style>
     </form>
   );
