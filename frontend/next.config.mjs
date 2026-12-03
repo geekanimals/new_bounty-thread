@@ -25,12 +25,12 @@ const SUPABASE = (process.env.NEXT_PUBLIC_SUPABASE_URL || "https://edibibytqfrrx
 const SUPABASE_WS = SUPABASE.replace(/^https:/, "wss:");
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://cdn.jsdelivr.net`, // wasm: ffmpeg (browser mein); unsafe-eval sirf localhost dev mein (React dev ko chahiye) — live par kabhi nahi
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://cdn.jsdelivr.net https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms`, // wasm: ffmpeg (browser mein); unsafe-eval sirf localhost dev mein (React dev ko chahiye) — live par kabhi nahi
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "media-src 'self' blob: https:",
-  `connect-src 'self' ${SUPABASE} ${SUPABASE_WS} https://docs.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net`,
+  `connect-src 'self' ${SUPABASE} ${SUPABASE_WS} https://docs.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com`, // GA4 + Clarity
   "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://docs.google.com https://drive.google.com",
   "worker-src 'self' blob:",
   "object-src 'none'",

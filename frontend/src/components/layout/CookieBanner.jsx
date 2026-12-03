@@ -29,6 +29,12 @@ export default function CookieBanner() {
     } catch {
       /* storage band ho to bhi banner band karo */
     }
+    // Analytics (GA4 + Clarity) ko batao — "all" par hi poora tracking
+    try {
+      window.dispatchEvent(new CustomEvent("geek:consent", { detail: value }));
+    } catch {
+      /* ignore */
+    }
     setShow(false);
   };
 

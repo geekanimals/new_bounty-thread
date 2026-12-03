@@ -284,6 +284,12 @@ export async function getConsent() {
 export function saveConsent(v) {
   ls.set(CONSENT_KEY, v);
   track("consent", { choice: v }, "consent");
+  // Analytics (GA4 + Clarity) ko batao — "all" par hi poora tracking
+  try {
+    window.dispatchEvent(new CustomEvent("geek:consent", { detail: v }));
+  } catch {
+    /* ignore */
+  }
 }
 
 /* =====================================================================
