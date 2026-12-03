@@ -10,7 +10,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import BountyShell, { ConnectInstagramSheet } from "@/components/creator/BountyShell";
 import { RumiTip } from "@/components/creator/OnboardShell";
-import { useSession, useJoinGate, useOpenCampaigns, useCovers, coverOf, typeKey, kindOf, compLine, compSub, delivLine, whoList, fdate, applyTo, myApplyProfiles, codeFill, safeLink, errText, pendingApply, clearPendingApply, markStayOn, noteSource, rememberApply } from "@/services/creator";
+import { useSession, useJoinGate, useOpenCampaigns, useCovers, coverOf, typeKey, kindOf, compLine, compSub, delivLine, whoList, fdate, applyTo, myApplyProfiles, codeFill, safeLink, errText, pendingApply, clearPendingApply, markStayOn, noteSource, rememberApply, feeOf, feeMyOffer, money } from "@/services/creator";
+import FeeDeal from "@/components/creator/FeeDeal";
 import { TYPE_LABEL, journeyFor, deadlineFrom, getSidekick } from "@/components/creator/data";
 import { ArrowLeft, Gift, Film, Calendar, ShieldCheck, Megaphone, Lock, FileText, ChevronDown } from "@/components/ui/Icons";
 
@@ -75,7 +76,55 @@ export default function CampaignBrief() {
     noteSource(x.campaign_id);
     reload();
   };
-  const startApply = async () => {
+  // 💰 "creator quotes" campaign: apply se pehle apni fee — apply hote hi team ko jaati hai (baat-cheet My campaigns / yahin)
+  const [askQuote, setAskQuote] = useState(false);
+  const [quote, setQuote] = useState("");
+  const qKey = x ? `bx_quote_${x.campaign_id}` : "";
+  const fee = feeOf(x);
+  const quoteMode = !!(fee && fee.mode === "quote");
+  const pendingQuote = () => {
+    try {
+      return qKey ? window.sessionStorage.getItem(qKey) : null;
+    } catch {
+      return null;
+    }
+  };
+  const submitQuote = (e) => {
+    e.preventDefault();
+    const v = Math.round(Number(String(quote || s.rates?.reel || "").replace(/[^\d]/g, "")));
+    if (!(v > 0)) return setErr("Enter your fee in ₹.");
+    if (fee.min && v < Number(fee.min)) return setErr(`The fee for this campaign is ${money(fee.min)}${fee.max ? ` – ${money(fee.max)}` : " or more"}.`);
+    if (fee.max && v > Number(fee.max)) return setErr(`The fee for this campaign is ${fee.min ? `${money(fee.min)} – ` : "up to "}${money(fee.max)}.`);
+    try {
+      window.sessionStorage.setItem(qKey, String(v));
+    } catch {
+      /* ignore */
+    }
+    setErr("");
+    setAskQuote(false);
+    startApply(true);
+  };
+  // apply ho gaya + quote abhi bheja nahi → bhejo (ek baar)
+  const quoteSent = useRef(false);
+  const [qTick, setQTick] = useState(0); // quote jaate hi fee box dobara load
+  useEffect(() => {
+    const pid = x && x.my_participation_id;
+    const q = pendingQuote();
+    if (!pid || !q || quoteSent.current) return;
+    quoteSent.current = true;
+    feeMyOffer(pid, Number(q)).then((r) => {
+      if (!r.error)
+        try {
+          window.sessionStorage.removeItem(qKey);
+        } catch {
+          /* ignore */
+        }
+      setQTick((n) => n + 1);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [x && x.my_participation_id]);
+  const startApply = async (quoted) => {
+    if (quoteMode && quoted !== true && !pendingQuote()) return setAskQuote(true);
     setBusy(true);
     setErr("");
     const profs = await myApplyProfiles();
@@ -283,6 +332,7 @@ export default function CampaignBrief() {
                 ) : (
                   <div className="cb-done">✓ {stage && stage !== "applied" ? STAGE[stage] || "Applied" : `Applied — under review${appliedAs ? " · @" + appliedAs : ""}`}</div>
                 )}
+                {quoteMode && x.my_participation_id && (qTick > 0 || !pendingQuote()) && <FeeDeal key={`${x.my_participation_id}:${qTick}`} pid={x.my_participation_id} dark suggest={s.rates?.reel || ""} />}
                 <p>
                   {x.my_participation_id ? (
                     <Link href={`/creator/my-campaigns/${x.my_participation_id}`}>Track it in My campaigns →</Link>
@@ -296,6 +346,36 @@ export default function CampaignBrief() {
                 <div className="cb-done cb-done--off">🔒 Applications closed</div>
                 <p>The brand has picked its creators. <Link href="/creator/discover">Find campaigns that fit you →</Link></p>
               </>
+            ) : askQuote ? (
+              <form className="cb-quote" onSubmit={submitQuote} noValidate>
+                <p className="cb-quote__h">💰 What fee do you want?</p>
+                <p className="cb-quote__sub">
+                  One fee for all the deliverables ({delivLine(x)}).{" "}
+                  {fee.min || fee.max ? `This campaign pays ${fee.min ? money(fee.min) : "any amount"} – ${fee.max ? money(fee.max) : "any amount"}. ` : ""}
+                  The team may reply with an offer — you&apos;ll see it in My campaigns.
+                </p>
+                <label className="cb-quote__l" htmlFor="cb-quote-in">
+                  Your fee (₹)
+                </label>
+                <input
+                  id="cb-quote-in"
+                  className="bx-input cb-quote__in"
+                  inputMode="numeric"
+                  autoFocus
+                  placeholder={s.rates?.reel ? String(s.rates.reel) : "e.g. 5000"}
+                  value={quote}
+                  onChange={(e) => (setQuote(e.target.value.replace(/[^\d]/g, "").slice(0, 8)), setErr(""))}
+                />
+                {s.rates?.reel && !quote && <p className="cb-quote__hint">Your rate card says {money(s.rates.reel)} per reel — tap Apply to use it, or type a new fee.</p>}
+                <button type="submit" className="bx-btn bx-btn--sky bx-btn--lg bx-btn--block cb-quote__cta" disabled={busy}>
+                  Apply with this fee →
+                </button>
+                <p>
+                  <button type="button" className="cb-linkbtn" onClick={() => setAskQuote(false)}>
+                    Cancel
+                  </button>
+                </p>
+              </form>
             ) : pick ? (
               <>
                 <div className="cb-pick" role="radiogroup" aria-label="Apply with">
@@ -523,6 +603,14 @@ export default function CampaignBrief() {
         .cb-journey span { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 auto 5px; border-radius: 50%; border: 1px solid var(--bx-line); background: #fffaf0; font-size: 14px; }
 
         .cb-right { display: grid; gap: 14px; position: sticky; top: 90px; }
+        .cb-quote { text-align: left; color: #fbf3e2; }
+        .cb-quote p.cb-quote__h { margin: 0; font-size: 17px; font-weight: 800; color: #fbf3e2; }
+        .cb-quote p.cb-quote__sub { margin: 4px 0 10px; font-size: 13.5px; line-height: 1.45; color: rgba(251,243,226,.85); }
+        .cb-quote .cb-quote__l { display: block; margin: 6px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #fbf3e2; }
+        .cb-quote .cb-quote__in { height: 48px; background: #fffdf6; border: 1px solid #e2d0a8; color: #14231a; -webkit-text-fill-color: #14231a; font-size: 18px; font-weight: 700; }
+        .cb-quote .cb-quote__in::placeholder { color: #9a8f78; -webkit-text-fill-color: #9a8f78; font-weight: 500; }
+        .cb-quote p.cb-quote__hint { margin: 6px 0 0; font-size: 12px; color: rgba(251,243,226,.8); }
+        .cb-quote .cb-quote__cta { margin-top: 14px; }
         .cb-cta { margin-top: 74px; padding: 14px 14px 12px; border-radius: 14px; background: #3d2f22; color: var(--bx-cream); text-align: center; }
         .cb-cta .bx-btn { height: 56px; font-family: var(--bx-jak); font-size: 19px; font-weight: 800; letter-spacing: -0.1px; color: #0b2530; }
         .cb-cta p { margin: 12px 0 0; font-size: 12px; font-weight: 500; color: #fbf3e2; line-height: 1.5; }

@@ -74,6 +74,12 @@ export const DEFAULT_DRAFT = {
   endDate: "",
   budget: "",
   payDue: "7",
+  // 💰 Paid / Barter + Paid: creator fee — "fixed" (sab ki ek fee) ya "quote" (creator maangta hai, team negotiate karti hai)
+  feeMode: "fixed",
+  feeFixed: "",
+  feeAdvance: "0",
+  feeMin: "",
+  feeMax: "",
   other: "",
   productLink: "",
   products: [], // [{ key, name, link, qty, value }] — Barter / Barter + Paid: creators pick from these after signing
@@ -190,6 +196,12 @@ function draftFromRow(c) {
     endDate: c.end_date || "",
     budget: c.budget != null ? String(c.budget) : "",
     payDue: String(ct.pay_due_days ?? 7),
+    // purane campaigns mein setting nahi thi → "manual" (team har creator ki fee khud set karti hai)
+    feeMode: ct.fee_mode || "manual",
+    feeFixed: ct.fee_per_creator != null ? String(ct.fee_per_creator) : "",
+    feeAdvance: String(ct.fee_advance_pct ?? 0),
+    feeMin: ct.fee_min != null ? String(ct.fee_min) : "",
+    feeMax: ct.fee_max != null ? String(ct.fee_max) : "",
     productLink: c.product_link || "",
     products: Array.isArray(ct.products)
       ? ct.products.map((x) => ({ key: x.key || newProduct().key, name: x.name || "", link: x.link || "", qty: x.qty != null ? String(x.qty) : "", value: x.value != null ? String(x.value) : "" }))
@@ -479,6 +491,13 @@ export async function saveCampaign(d, { draft = false } = {}) {
   }
   const products = prodRows.map((x) => ({ key: x.key, name: x.name, link: x.link || null, qty: parseInt(x.qty, 10), value: x.value ? Number(x.value) : null }));
   const perCreator = Math.min(50, Math.max(1, parseInt(d.perCreator) || 1));
+  // 💰 creator fee (Paid / Barter + Paid)
+  const feeOn = t === "paid" || t === "barter_paid";
+  const feeMode = feeOn ? (["fixed", "quote", "manual"].includes(d.feeMode) ? d.feeMode : "fixed") : null;
+  const feeFixed = num(d.feeFixed), feeMin = num(d.feeMin), feeMax = num(d.feeMax);
+  const feeAdv = Math.min(100, Math.max(0, parseInt(d.feeAdvance) || 0));
+  if (feeMode === "fixed" && !(feeFixed > 0)) throw new Error("Add the fee every creator gets (₹), or choose “Creator quotes their fee”.");
+  if (feeMode === "quote" && feeMin != null && feeMax != null && feeMax < feeMin) throw new Error("Fee range: the most must be more than the least.");
   const plink = String(d.productLink || "").trim();
   if (plink && !/^https?:\/\//i.test(plink)) throw new Error("The product link must start with https://");
   const cover = String(d.cover || "").trim();
@@ -526,6 +545,11 @@ export async function saveCampaign(d, { draft = false } = {}) {
       ad_rights_months: Math.min(24, Math.max(0, parseInt(d.rights) || 0)),
       content_days: Math.min(60, Math.max(1, parseInt(d.due) || 7)),
       pay_due_days: t === "barter" || (t === "visit" && !visitPaid) ? null : t === "monthly" ? monthly.pay_due_days : Math.min(90, Math.max(1, parseInt(d.payDue) || 7)),
+      fee_mode: feeMode,
+      fee_per_creator: feeMode === "fixed" ? Math.round(feeFixed) : null,
+      fee_advance_pct: feeMode === "fixed" ? feeAdv : null,
+      fee_min: feeMode === "quote" && feeMin != null ? Math.round(feeMin) : null,
+      fee_max: feeMode === "quote" && feeMax != null ? Math.round(feeMax) : null,
     },
     video_brief: {
       ...((d._row && d._row.video_brief) || (d._prefill && d._prefill.video_brief) || {}),

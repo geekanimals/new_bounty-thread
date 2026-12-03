@@ -203,6 +203,13 @@ export const confirmAddress = (participation, addressId) => api("confirm_campaig
 export const getMyProducts = (participation) => api("my_products", { p_participation: participation });
 /** Products chuno / badlo (api.pick_products) — stock khatam ho to error aata hai */
 export const pickProducts = (participation, ids) => api("pick_products", { p_participation: participation, p_products: ids });
+/* 💰 Fee ki baat-cheet (Paid / Barter + Paid, "creator quotes" campaign) */
+/** poori baat-cheet: { mode, min, max, status: none|open|creator_agreed|final, amount, last_side, offers[] } */
+export const getFeeThread = (participation) => api("fee_thread", { p_participation: participation });
+/** apni fee maango / counter-offer */
+export const feeMyOffer = (participation, amount, note) => api("fee_my_offer", { p_participation: participation, p_amount: amount, p_note: note || null });
+/** team ka offer maan liya */
+export const feeMyAccept = (participation) => api("fee_my_accept", { p_participation: participation });
 /** Package mil gaya (api.creator_mark_received) */
 export const markReceived = (participation) => api("creator_mark_received", { p_participation: participation });
 /** Draft video bhejo (api.submit_campaign_video) */

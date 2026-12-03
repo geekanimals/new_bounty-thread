@@ -113,6 +113,43 @@ export default function NewCampaignBasics() {
         {!barter && !monthly && (!visit || vPaid) && <Field label="Pay creators within (days after the post)" k="payDue" d={d} set={set} type="number" placeholder="7" />}
       </div>
 
+      {(d.type === "Paid" || d.type === "Barter + Paid") && (
+        <div className="nv" id="nc-fee">
+          <p className="nc-sec">💰 Creator fee — one price for all the deliverables</p>
+          <div className="ga-tabs nb-types" role="radiogroup" aria-label="How the creator fee is decided">
+            {[
+              ["fixed", "🔒 Fixed fee for every creator"],
+              ["quote", "💬 Creator quotes their fee"],
+            ].map(([k, l]) => (
+              <button key={k} type="button" role="radio" aria-checked={(d.feeMode || "fixed") === k} className={`ga-tab ${(d.feeMode || "fixed") === k ? "is-on" : ""}`} onClick={() => set("feeMode", k)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {d.feeMode === "manual" && (
+            <p className="nb-hint">This campaign was made before this setting — each creator&apos;s fee is set by hand in 💰 Payments. Pick one above to change it.</p>
+          )}
+          {(d.feeMode || "fixed") === "fixed" && (
+            <>
+              <div className="nc-grid">
+                <Field label="Fee per creator (₹) *" k="feeFixed" d={d} set={set} type="number" placeholder="e.g. 5000" />
+                <Field label="Advance before the video (%)" k="feeAdvance" d={d} set={set} type="number" placeholder="0" />
+              </div>
+              <p className="nb-hint">Creators see this fee before they apply. It is set for each creator as soon as they are approved, and the agreement goes out. You can still change one creator&apos;s fee in 💰 Payments.</p>
+            </>
+          )}
+          {d.feeMode === "quote" && (
+            <>
+              <div className="nc-grid">
+                <Field label="Lowest fee a creator can ask (₹, optional)" k="feeMin" d={d} set={set} type="number" placeholder="e.g. 2000" />
+                <Field label="Highest fee a creator can ask (₹, optional)" k="feeMax" d={d} set={set} type="number" placeholder="e.g. 8000" />
+              </div>
+              <p className="nb-hint">Each creator types the fee they want when they apply. In 💰 Payments you can accept it or send a counter-offer; the creator accepts or counters. The fee becomes final only when the creator has agreed and you press Finalise — then the agreement goes out.</p>
+            </>
+          )}
+        </div>
+      )}
+
       {monthly && (
         <div className="nv">
           <p className="nc-sec">📅 Monthly programme — the creator works for a few months, with a set of deliverables every month</p>

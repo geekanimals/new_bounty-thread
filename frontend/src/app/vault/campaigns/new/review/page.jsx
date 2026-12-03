@@ -21,18 +21,28 @@ export default function NewCampaignReview() {
   const pickable = (d.type === "Barter" || d.type === "Barter + Paid") && !!d.multiProducts;
   const prodList = pickable ? (Array.isArray(d.products) ? d.products : []).filter((x) => String(x.name || "").trim()) : [];
   const giftOnly = d.type === "Barter" && d.subtype === "pr_package" && parts.length === 0;
+  const inrS = (v) => "₹" + Number(v).toLocaleString("en-IN");
+  const feeLine =
+    (d.feeMode || "fixed") === "fixed"
+      ? `🔒 fixed fee ${Number(d.feeFixed) > 0 ? inrS(d.feeFixed) : "₹—"} per creator${Number(d.feeAdvance) > 0 ? ` (${d.feeAdvance}% advance)` : ""}`
+      : d.feeMode === "quote"
+      ? `💬 creators quote their fee${Number(d.feeMin) > 0 || Number(d.feeMax) > 0 ? ` (${Number(d.feeMin) > 0 ? inrS(d.feeMin) : "any"} – ${Number(d.feeMax) > 0 ? inrS(d.feeMax) : "any"})` : ""} · you negotiate and finalise`
+      : "each creator's fee is set in Payments";
   const checks = [
     { t: "Campaign name and brand", ok: !!(d.name.trim() && d.brand.trim()), href: to("basics", !d.name.trim() ? "name" : "brand"), fix: !d.name.trim() ? "Add the campaign name" : "Add the brand" },
     giftOnly
       ? { t: "PR package — pure gift (no content asked; the creator is done once the package arrives)", ok: true, href: to("deliverables", "reels"), fix: "" }
       : { t: "Deliverables defined", ok: parts.length > 0, href: to("deliverables", "reels"), fix: "Add how many reels / stories / posts" },
     d.type === "Paid"
-      ? { t: "Payment terms (each creator's fee is set when they are approved)", ok: !String(d.payDue ?? "").trim() || Number(d.payDue) > 0, href: to("basics", "payDue"), fix: "Add in how many days creators are paid" }
+      ? { t: "Payment terms (when creators are paid)", ok: !String(d.payDue ?? "").trim() || Number(d.payDue) > 0, href: to("basics", "payDue"), fix: "Add in how many days creators are paid" }
       : d.type === "Physical visit"
       ? { t: "Place to visit", ok: (d.vVenues || []).some((v) => String(v.name || "").trim() && String(v.address || "").trim()), href: to("basics", "vMode"), fix: "Add the place name and address" }
       : prodList.length
       ? { t: "Products to pick from", ok: prodList.every((x) => /^\d+$/.test(String(x.qty ?? "").trim())), href: to("basics", "products"), fix: "Add the stock for every product" }
       : { t: "Product / payment terms", ok: !!(d.reward.trim() && d.value), href: to("deliverables", !d.reward.trim() ? "reward" : "value"), fix: !d.reward.trim() ? "Add the product / reward" : "Add the product value ₹" },
+    ...(d.type === "Paid" || d.type === "Barter + Paid"
+      ? [{ t: "Creator fee", ok: (d.feeMode || "fixed") !== "fixed" || Number(d.feeFixed) > 0, href: to("basics", "feeFixed"), fix: "Add the fee every creator gets" }]
+      : []),
     { t: "Creative brief", ok: !!d.brief.trim(), href: to("terms", "brief"), fix: "Write what creators should shoot" },
     { t: "Tracking destination, if enabled", ok: !d.tracking || !!d.url.trim(), href: to("eligibility", d.tracking ? "url" : "tracking"), fix: "Add the shop link" },
   ];
@@ -80,11 +90,11 @@ export default function NewCampaignReview() {
           </Link>
         ) : d.type === "Paid" ? (
           <Link href={to("basics", "payDue")} className="nr-line">
-            💸 Paid · no product, nothing is shipped · each creator&apos;s fee is set when they are approved · pay within {d.payDue || 7} days after the post · {n("rights")} month(s) usage rights
+            💸 Paid · no product, nothing is shipped · {feeLine} · pay within {d.payDue || 7} days after the post · {n("rights")} month(s) usage rights
           </Link>
         ) : (
           <Link href={to("deliverables", "reward")} className="nr-line">
-            {d.reward.trim() || (prodList.length ? "Product: the creator's pick" : "Reward not specified")}{prodList.length ? "" : ` · ₹${d.value || "—"}`} · {n("rights")} month(s) usage rights
+            {d.reward.trim() || (prodList.length ? "Product: the creator's pick" : "Reward not specified")}{prodList.length ? "" : ` · ₹${d.value || "—"}`}{d.type === "Barter + Paid" ? ` · 💸 ${feeLine}` : ""} · {n("rights")} month(s) usage rights
           </Link>
         )}
         <Link href={to("basics", "startDate")} className="nr-line">

@@ -121,7 +121,10 @@ export function noteOf(c) {
       return "With the brand — you're on the final list";
     case "brand_confirmed":
     case "accepted":
-      return "You're selected! Your contract is being prepared";
+      // "creator quotes" campaign: fee final hone tak contract nahi aata
+      return c._flow && c._flow.fee_mode === "quote" && !(c._flow.payment && c._flow.payment.amount != null)
+        ? "You're selected! Agree your fee below — then your contract comes"
+        : "You're selected! Your contract is being prepared";
     case "contract_sent":
       return "Sign your contract";
     case "contract_signed":
@@ -221,10 +224,29 @@ export const typeKey = (c) => ({ paid: "paid", barter: "barter", barter_paid: "h
 export const isCeleb = (c) => c && c.barter_subtype === "celebrity_story";
 
 /** reward line — purane compLine jaisa */
+/** 💰 Paid / Barter + Paid ki fee — Discover (c.fee) ya My campaigns (c._flow) se: { mode: fixed|quote, amount, min, max } */
+export function feeOf(c) {
+  if (!c) return null;
+  if (c.fee && c.fee.mode) return c.fee;
+  const f = c._flow;
+  if (f && (f.fee_mode === "fixed" || f.fee_mode === "quote")) return { mode: f.fee_mode, amount: f.fee, min: f.fee_min, max: f.fee_max };
+  return null;
+}
+/** "₹5,000" (fixed) · "Quote your fee" / "Quote ₹2,000–₹8,000" (quote) · null */
+export function feeText(c) {
+  const f = feeOf(c);
+  if (!f) return null;
+  if (f.mode === "fixed") return f.amount ? money(f.amount) : null;
+  if (f.min && f.max) return `Quote ${money(f.min)}–${money(f.max)}`;
+  if (f.min) return `Quote from ${money(f.min)}`;
+  if (f.max) return `Quote up to ${money(f.max)}`;
+  return "Quote your fee";
+}
 export function compLine(c) {
   const k = kindOrBarter(c);
-  if (k === "paid") return c.product_value ? money(c.product_value) : "Paid";
-  if (k === "barter_paid") return (c.product_value ? money(c.product_value) + " + " : "") + (c.product || "product");
+  const fee = feeText(c);
+  if (k === "paid") return fee || (c.product_value ? money(c.product_value) : "Paid");
+  if (k === "barter_paid") return fee ? `${c.product || "Product"} + ${fee}` : (c.product_value ? money(c.product_value) + " + " : "") + (c.product || "product");
   if (k === "visit") return c.visit && c.visit.mode === "experience" ? "Free experience" : "Visit + payment";
   return c.product_value ? "Products worth " + money(c.product_value) : c.product || "Product";
 }
@@ -235,7 +257,13 @@ const visitSub = (v) => {
   const pay = v.mode === "experience" ? "No payment" : v.pay_mode !== "full_after" && v.advance_pct ? `${v.advance_pct}% advance, rest after posting` : "Paid after posting";
   return `📍 ${[cov ? cov.charAt(0).toUpperCase() + cov.slice(1) + " covered" : "", pay].filter(Boolean).join(" · ")}`;
 };
-export const compSub = (c) => (kindOf(c) === "visit" ? visitSub(c.visit) : { paid: "Payment", barter_paid: "Payment + product" }[kindOf(c)] || "Product");
+export const compSub = (c) => {
+  const k = kindOf(c);
+  if (k === "visit") return visitSub(c.visit);
+  const f = feeOf(c);
+  if (f && (k === "paid" || k === "barter_paid")) return f.mode === "fixed" ? (k === "paid" ? "Your fee for all deliverables" : "Product + your fee") : "You quote your fee when you apply";
+  return { paid: "Payment", barter_paid: "Payment + product" }[k] || "Product";
+};
 export const delivLine = (c) => (c.deliverables_text ? String(c.deliverables_text).split(/\n|;/)[0].slice(0, 40) : c.platforms ? String(c.platforms).split(",")[0] : "1 Reel");
 
 /** "Who can apply" lines: guest = who_can_apply (text), login = eligibility.criteria[].need */

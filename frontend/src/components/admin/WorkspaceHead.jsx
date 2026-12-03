@@ -32,7 +32,7 @@ export default function WorkspaceHead({ id, title, sub, actions, campaign }) {
     ? { id, name: row.name || "Campaign", brand: row.brand || "", type, status: campStatusPick(row.status) }
     : { id, name: live.loading ? "Loading campaign…" : "Campaign not found", brand: "", type: "", status: "" };
   const seg = pathname.split("/")[4] || "overview";
-  const active = WS_TABS.find((t) => t.k === seg || (t.also || []).includes(seg))?.k;
+  const active = seg === "payments" && row && ["paid", "barter_paid", "visit", "monthly"].includes(row.campaign_type) ? "payments" : WS_TABS.find((t) => t.k === seg || (t.also || []).includes(seg))?.k;
   return (
     <>
       <PageHead
@@ -56,7 +56,10 @@ export default function WorkspaceHead({ id, title, sub, actions, campaign }) {
         )}
       </PageHead>
       <nav className="wh-tabs" aria-label="Campaign workspace" data-scroll>
-        {WS_TABS.map((t) => (
+        {(row && ["paid", "barter_paid", "visit", "monthly"].includes(row.campaign_type)
+          ? [...WS_TABS.slice(0, 4), { k: "payments", label: "💰 Payments" }, ...WS_TABS.slice(4)]
+          : WS_TABS
+        ).map((t) => (
           <Link key={t.k} href={`/vault/campaigns/${c.id}/${t.k}`} className={`ga-tab ${active === t.k ? "is-on" : ""}`}>
             {t.label}
           </Link>

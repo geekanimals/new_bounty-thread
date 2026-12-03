@@ -64,6 +64,63 @@ const payoutLine = (p) => {
 };
 const dueSum = (r) => ((r.payment || {}).payouts || []).filter((o) => ["due", "failed"].includes(o.status)).reduce((a, o) => a + (+o.amount || 0), 0);
 
+/* 💬 "Creator quotes" campaign — fee ki baat-cheet: creator ki maang dekho, counter-offer bhejo, creator ke agree ke baad FINAL */
+function FeeNegotiate({ pid, deal, onDone, show }) {
+  const [amt, setAmt] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const d = deal || {};
+  const canFinal = d.status === "creator_agreed" || (d.status === "open" && d.last_side === "creator");
+  const call = async (fn, args, ok) => {
+    setBusy(true);
+    const { error: e } = await rpc("admin", fn, args);
+    setBusy(false);
+    show(e ? errText(e) : ok);
+    if (!e) {
+      setAmt("");
+      setNote("");
+      onDone();
+    }
+  };
+  const line = !deal
+    ? "The creator hasn't quoted a fee yet."
+    : d.status === "final"
+    ? `✓ Final: ${inr(d.amount)}`
+    : d.status === "creator_agreed"
+    ? `The creator accepted your offer of ${inr(d.amount)} — press Finalise to confirm it.`
+    : d.last_side === "creator"
+    ? `The creator asks ${inr(d.amount)}${d.first_quote && d.first_quote !== d.amount ? ` (first ask ${inr(d.first_quote)})` : ""}.`
+    : `You offered ${inr(d.amount)} — waiting for the creator to accept or counter.`;
+  return (
+    <div className="py-neg">
+      <p className="py-ct">💬 Fee negotiation</p>
+      <p>{line}</p>
+      {d.status !== "final" && (
+        <>
+          <div className="py-neg__row">
+            <input className="ga-input py-neg__in" inputMode="numeric" placeholder="Your offer ₹" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d]/g, "").slice(0, 8))} />
+            <input className="ga-input py-neg__note" placeholder="Note (optional)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+            <button type="button" className="py-mini" disabled={busy || !(Number(amt) > 0)} onClick={() => call("api.admin_fee_offer", { p_participation: pid, p_amount: Number(amt), p_note: note || null }, "Offer sent ✓")}>
+              Send counter-offer
+            </button>
+          </div>
+          {deal && (
+            <button
+              type="button"
+              className="py-mini is-pri"
+              disabled={busy || !canFinal}
+              title={canFinal ? "" : "The creator has to agree first"}
+              onClick={() => call("api.admin_fee_finalise", { p_participation: pid }, `Fee final: ${inr(d.amount)} ✓ — the agreement goes out`)}
+            >
+              ✓ Finalise {inr(d.amount)}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function CampaignPayments() {
   const { id } = useParams();
   const [toast, show] = useToast();
@@ -82,6 +139,9 @@ export default function CampaignPayments() {
   const feeRef = useRef(null);
   const [fees, setFees] = useState(null); // { rows, cols, result, err }
   const camp = useCampaign(id && id !== "sample" ? id : null);
+  const fd = useRpc("admin", "api.campaign_fee_deals", { p_campaign: id }, { skip: !id || id === "sample" });
+  const quoteMode = !!(fd.data && fd.data.flow && fd.data.flow.mode === "quote");
+  const dealOf = (r) => (fd.data && fd.data.deals && fd.data.deals[r.participation_id]) || null;
   const kind = camp.c ? camp.c.campaign_type || "" : "";
   const noPay = !!camp.c && !["paid", "barter_paid", "visit"].includes(kind);
 
@@ -188,6 +248,17 @@ export default function CampaignPayments() {
             <p>
               Paid <b>{inr(p.paid_total || 0)}</b> · left <b>{inr(left)}</b>
             </p>
+          )}
+          {quoteMode && (
+            <FeeNegotiate
+              pid={r.participation_id}
+              deal={dealOf(r)}
+              show={show}
+              onDone={() => {
+                fd.reload(true);
+                reload(true);
+              }}
+            />
           )}
           <div className="py-btns">
             {B(p.amount == null ? "💰 Set fee & terms" : "✏️ Fee & terms", () => setModal({ row: r, kind: "fee" }), { pri: p.amount == null })}
@@ -539,7 +610,14 @@ export default function CampaignPayments() {
                       </button>
                       {p.on_hold && p.hold_reason ? <div className="py-sub">⏸ {p.hold_reason}</div> : null}
                     </td>
-                    <td>{inr(p.amount)}</td>
+                    <td>
+                      {inr(p.amount)}
+                      {quoteMode && p.amount == null && dealOf(r) && (
+                        <div className="py-sub">
+                          💬 {inr(dealOf(r).amount)} {dealOf(r).status === "creator_agreed" ? "agreed — finalise" : dealOf(r).last_side === "creator" ? "asked" : "offered"}
+                        </div>
+                      )}
+                    </td>
                     <td>{p.amount == null ? "—" : `${+p.advance_pct || 0}%`}</td>
                     <td>{p.amount == null ? "—" : inr(p.paid_total || 0)}</td>
                     <td>{p.amount == null ? "—" : inr(dueSum(r))}</td>
@@ -749,6 +827,11 @@ export default function CampaignPayments() {
         .py-mini:disabled { opacity: .55; cursor: default; }
         .py-out { padding: 6px 0; border-bottom: 1px dashed var(--ad-line); }
         .py-out:last-of-type { border-bottom: 0; }
+        .py-neg { margin: 8px 0; padding: 10px; border-radius: 10px; background: #f6f4ff; border: 1px solid #e3defd; }
+        .py-neg p { margin: 0 0 6px; }
+        .py-neg__row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+        .py-neg__in { width: 120px; height: 30px; }
+        .py-neg__note { flex: 1 1 140px; height: 30px; }
         @media (max-width: 1100px) { .py-det { grid-template-columns: 1fr; } }
         .py-acts { display: inline-flex; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
         .py-t td:last-child { white-space: nowrap; }

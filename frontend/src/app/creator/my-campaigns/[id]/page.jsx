@@ -6,6 +6,7 @@ import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
 import TrackerFrame, { useTracker, TrackerWait, currentPath } from "@/components/creator/TrackerSteps";
 import PayBox from "@/components/creator/PayBox";
+import FeeDeal from "@/components/creator/FeeDeal";
 import ReviewProofs from "@/components/creator/ReviewProofs";
 import { useBackout, BackoutCard, BackoutAsk } from "@/components/creator/BackoutBox";
 import { MyRatings } from "@/components/shared/RateCard";
@@ -171,7 +172,11 @@ export default function CampaignOverview() {
         <>
           <span className="ts-ic ts-ic--gold">🎉</span>
           <h2>You’re selected!</h2>
-          <p>Your contract is being prepared — it will appear here in a moment.</p>
+          <p>
+            {m._flow && m._flow.fee_mode === "quote" && !(m._flow.payment && m._flow.payment.amount != null)
+              ? "Agree your fee with the team below — your contract comes as soon as it is final."
+              : "Your contract is being prepared — it will appear here in a moment."}
+          </p>
         </>
       );
     return (
@@ -193,6 +198,9 @@ export default function CampaignOverview() {
         {card()}
 
         {!declined && !boOn && <MyRatings pid={P} />}
+
+        {/* 💰 "creator quotes" campaign — fee ki baat-cheet (final hone tak) */}
+        {!declined && !boOn && m._flow && m._flow.fee_mode === "quote" && <FeeDeal pid={P} onChange={() => t.reload()} />}
 
         {!declined && !boOn && <PayBox t={t} />}
 
