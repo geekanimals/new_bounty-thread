@@ -55,6 +55,8 @@ export default function WorkspaceCreator() {
   // Snapto WhatsApp drips (jo asal mein jaate hain) — hub mein nahi aate
   const drips = useRpc("admin", "api.creator_drip_log", isP ? { p_participation: rid, p_invite: null } : { p_participation: null, p_invite: rid }, { skip: !on, refreshMs: 60000 });
   const pauses = useRpc("admin", "api.admin_msg_pauses", {}, { skip: !on });
+  // WhatsApp template ka poora text (Snapto kabhi sirf bhari hui values deta hai — "BKB") — chat mein asli message dikhane ke liye
+  const tplT = useRpc("admin", "api.wa_template_texts", {}, { skip: !on });
   const bmatch = useRpc("admin", "api.campaign_brief_match", { p_campaign: id }, { skip: !on || !isP });
   const rsum = useRpc("admin", "api.campaign_rating_summary", { p_campaign: id }, { skip: !on });
   const cexd = useRpc("admin", "api.campaign_creator_extras", { p_campaign: id }, { skip: !on, refreshMs: 120000 });
@@ -117,6 +119,24 @@ export default function WorkspaceCreator() {
         .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
     return t;
   };
+  // template body + values → parts (values highlight). Snapto ne poora text diya ho to waisa hi
+  const tplParts = (name, text) => {
+    const T = (tplT.data || {})[name];
+    if (!T || !T.body) return null;
+    const stat = T.body.split(/\{\{\d+\}\}/).map((x) => x.trim()).sort((a, b) => b.length - a.length)[0] || "";
+    if (stat && String(text || "").includes(stat.slice(0, 40))) return null; // already the full message
+    const vals = String(text || "").split(" · ");
+    const out = [];
+    let last = 0;
+    T.body.replace(/\{\{(\d+)\}\}/g, (mt, n, at) => {
+      if (at > last) out.push({ t: T.body.slice(last, at) });
+      out.push({ t: vals[Number(n) - 1] || "…", v: true });
+      last = at + mt.length;
+      return mt;
+    });
+    if (last < T.body.length) out.push({ t: T.body.slice(last) });
+    return { parts: out, buttons: [T.link, ...(Array.isArray(T.quick) ? T.quick : [])].filter(Boolean), header: T.header || "" };
+  };
   const isOtp = (m) => /otp|login|verif|passcode|password/i.test(`${m.tpl || ""} ${m.template_key || ""} ${m.key || ""}`);
   const msgs = useMemo(() => {
     // sirf WhatsApp (email yahan nahi) — jo kabhi gaya hi nahi (skipped / held) woh bhi nahi
@@ -155,24 +175,29 @@ export default function WorkspaceCreator() {
     // Snapto chat mil gayi → WhatsApp wahi se (poori, dono taraf); drip "stopped" notes rehte hain
     if (Array.isArray(snap.list)) {
       // [unsupported] / [revoke] / [reaction] / [edit] — WhatsApp ki system entries, creator ka message nahi
-      const wa = snap.list.filter((m) => !/^\s*\[(unsupported|revoke|reaction|edit)\]\s*$/i.test(String(m.text || ""))).map((m) => ({
+      const wa = snap.list.filter((m) => !/^\s*\[(unsupported|revoke|reaction|edit)\]\s*$/i.test(String(m.text || ""))).map((m) => {
+        const otp = isOtp({ tpl: m.template });
+        const full = !otp && m.dir === "out" && m.template ? tplParts(m.template, unent(m.text)) : null;
+        return {
         at: m.at,
         dir: m.dir,
         channel: "whatsapp",
-        text: isOtp({ tpl: m.template }) ? "🔒 Login code sent to the creator (hidden)" : unent(m.text),
-        header: unent(m.header),
+        text: otp ? "🔒 Login code sent to the creator (hidden)" : unent(m.text),
+        parts: full ? full.parts : null,
+        header: unent(m.header) || (full ? full.header : ""),
         footer: unent(m.footer),
-        buttons: Array.isArray(m.buttons) ? m.buttons.map(unent) : m.buttons,
+        buttons: Array.isArray(m.buttons) && m.buttons.length ? m.buttons.map(unent) : full ? full.buttons : m.buttons,
         tpl: m.template,
         status: m.status,
         error: m.error,
         auto: m.dir === "out" && (m.kind === "template" || m.bot),
         snap: true,
-      }));
+        };
+      });
       return [...wa, ...dr.filter((d) => d.sys)].sort((a, b) => String(a.at).localeCompare(String(b.at)));
     }
     return [...own, ...dr].sort((a, b) => String(a.at).localeCompare(String(b.at)));
-  }, [h.messages, drips.data, x, camp, snap.list]);
+  }, [h.messages, drips.data, x, camp, snap.list, tplT.data]); // eslint-disable-line react-hooks/exhaustive-deps
   // WhatsApp ka 24 ghante wala window — sirf tab type karke bhej sakte hain jab creator ne pichhle 24 h mein msg kiya ho
   const lastIn = msgs.filter((m) => m.dir === "in" && m.at).reduce((a, m) => (String(m.at) > String(a || "") ? m.at : a), null);
   const winMs = lastIn ? new Date(lastIn).getTime() + 24 * 3600 * 1000 - now : -1;
