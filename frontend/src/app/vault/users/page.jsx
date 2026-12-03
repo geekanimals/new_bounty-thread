@@ -71,9 +71,9 @@ export default function AllUsers() {
       .filter((u) => !t || [u.name, u.ig_username, u.whatsapp, u.email, u.org_name, u.last_city, u.last_region, u.role].filter(Boolean).join(" ").toLowerCase().includes(t))
       .sort(U_SORTS[sort][1]);
   }, [all, f, q]);
-  const pages = Math.max(1, Math.ceil(rows.length / PER));
-  const pg = Math.min(page, pages - 1);
-  const shown = rows.slice(pg * PER, pg * PER + PER);
+  // Load more: page = kitni baar "Load more" dabaya (filter / search badalte hi 0)
+  const shown = rows.slice(0, (page + 1) * PER);
+  const moreN = Math.min(PER, rows.length - shown.length);
 
   const remove = async () => {
     const u = del;
@@ -189,16 +189,15 @@ export default function AllUsers() {
         />
         <div className="au-foot">
           <p>
-            Showing {rows.length ? pg * PER + 1 : 0}–{pg * PER + shown.length} of {fmtNum(rows.length)}
+            Showing {fmtNum(shown.length)} of {fmtNum(rows.length)}
           </p>
-          <div>
-            <button type="button" className="sk-link au-pg" disabled={pg === 0} onClick={() => setPage(pg - 1)}>
-              ← Prev
-            </button>
-            <button type="button" className="sk-link au-pg" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}>
-              Next →
-            </button>
-          </div>
+          {moreN > 0 && (
+            <div>
+              <button type="button" className="sk-link au-pg" onClick={() => setPage(page + 1)}>
+                Load more ({moreN}) ↓
+              </button>
+            </div>
+          )}
         </div>
       </Panel>
 

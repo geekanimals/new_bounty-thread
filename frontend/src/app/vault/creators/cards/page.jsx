@@ -33,9 +33,9 @@ export default function AdminCreatorCards({ snapshot = false }) {
       .sort(CARD_SORTS[sort] || CARD_SORTS["Newest first"]);
   }, [all, q, sort, f]);
   const active = q || Object.values(f).some((v) => v && v !== "Any");
-  const pages = Math.max(1, Math.ceil(list.length / PER));
-  const pg = Math.min(page, pages - 1);
-  const shown = list.slice(pg * PER, pg * PER + PER).map(rowOf);
+  // Load more: page = kitni baar "Load more" dabaya (filter / search badalte hi 0)
+  const shown = list.slice(0, (page + 1) * PER).map(rowOf);
+  const moreN = Math.min(PER, list.length - shown.length);
 
   return (
     <AdminShell>
@@ -147,17 +147,16 @@ export default function AdminCreatorCards({ snapshot = false }) {
             </p>
           )}
         </div>
-        {pages > 1 && (
+        {list.length > 0 && (
           <div className="cc2-pager">
-            <button type="button" className="ga-btn ga-btn--ghost ga-btn--sm" disabled={!pg} onClick={() => setPage(pg - 1)}>
-              ← Prev
-            </button>
             <span>
-              Page {pg + 1} of {pages} · {list.length} creators
+              Showing {shown.length} of {list.length} creators
             </span>
-            <button type="button" className="ga-btn ga-btn--ghost ga-btn--sm" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}>
-              Next →
-            </button>
+            {moreN > 0 && (
+              <button type="button" className="ga-btn ga-btn--ghost ga-btn--sm" onClick={() => setPage(page + 1)}>
+                Load more ({moreN}) ↓
+              </button>
+            )}
           </div>
         )}
       </section>

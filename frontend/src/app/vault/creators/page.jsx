@@ -63,9 +63,9 @@ export default function AdminCreators() {
     setF((o) => ({ ...o, [k]: v }));
     setPage(0);
   };
-  const pages = Math.max(1, Math.ceil(list.length / PER));
-  const p = Math.min(page, pages - 1);
-  const shown = list.slice(p * PER, p * PER + PER).map(rowOf);
+  // Load more: page = kitni baar "Load more" dabaya (filter / search badalte hi 0)
+  const shown = list.slice(0, (page + 1) * PER).map(rowOf);
+  const moreN = Math.min(PER, list.length - shown.length);
   const total = list.length;
   const pct = (n) => (N.total ? `${Math.round((100 * n) / N.total)}% of accounts` : "—");
 
@@ -269,16 +269,15 @@ export default function AdminCreators() {
 
         <div className="cl-foot">
           <p>
-            Showing {shown.length ? p * PER + 1 : 0}–{p * PER + shown.length} of {total}
+            Showing {shown.length} of {total}
           </p>
-          <div>
-            <button type="button" onClick={() => setPage(Math.max(0, p - 1))} disabled={p === 0}>
-              ← Prev
-            </button>
-            <button type="button" onClick={() => setPage(Math.min(pages - 1, p + 1))} disabled={p >= pages - 1}>
-              Next →
-            </button>
-          </div>
+          {moreN > 0 && (
+            <div>
+              <button type="button" className="cl-more" onClick={() => setPage(page + 1)}>
+                Load more ({moreN}) ↓
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
