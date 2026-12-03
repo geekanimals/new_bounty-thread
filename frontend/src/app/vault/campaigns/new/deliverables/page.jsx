@@ -99,11 +99,12 @@ export default function NewCampaignDeliverables() {
       <div className="nc-grid">
         <Field full label="Anything else each creator does (optional)" k="other" d={d} set={set} placeholder="e.g. tag the store location" />
       </div>
-      <p className="nc-sec">{d.type === "Physical visit" ? "Content timing & rights" : "Commercial value"}</p>
+      {/* Paid: sirf video + payment — koi product / courier nahi (har creator ki fee approve karte waqt) */}
+      <p className="nc-sec">{d.type === "Physical visit" || d.type === "Paid" ? "Content timing & rights" : "Commercial value"}</p>
       <div className="nc-grid">
-        {d.type !== "Physical visit" && !(d.type === "Monthly programme" && !(Number(d.mProducts) > 0)) && <Field label={d.type === "Monthly programme" ? "Products every month (what they are)" : "Product / reward"} k="reward" d={d} set={set} placeholder="e.g. curated PR kit" />}
-        {d.type !== "Physical visit" && d.type !== "Monthly programme" && <Field label="Product value ₹" k="value" d={d} set={set} type="number" placeholder="e.g. 2000" />}
-        <Field label={d.type === "Physical visit" ? "Content due after the visit (days)" : "Content due after delivery (days)"} k="due" d={d} set={set} type="number" />
+        {d.type !== "Physical visit" && d.type !== "Paid" && !(d.type === "Monthly programme" && !(Number(d.mProducts) > 0)) && <Field label={d.type === "Monthly programme" ? "Products every month (what they are)" : "Product / reward"} k="reward" d={d} set={set} placeholder="e.g. curated PR kit" />}
+        {d.type !== "Physical visit" && d.type !== "Monthly programme" && d.type !== "Paid" && <Field label="Product value ₹" k="value" d={d} set={set} type="number" placeholder="e.g. 2000" />}
+        <Field label={d.type === "Physical visit" ? "Content due after the visit (days)" : d.type === "Paid" ? "Video due after the brief (days)" : "Content due after delivery (days)"} k="due" d={d} set={set} type="number" />
         <Field label="Usage / ad rights (months)" k="rights" d={d} set={set} type="number" />
         {d.type !== "Paid" && d.type !== "Physical visit" && !(d.type === "Monthly programme" && !(Number(d.mProducts) > 0)) && <Field full label="Product link (optional)" k="productLink" d={d} set={set} type="url" placeholder="https://brand.example/product" />}
       </div>

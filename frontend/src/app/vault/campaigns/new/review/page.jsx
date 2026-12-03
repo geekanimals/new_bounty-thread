@@ -26,7 +26,9 @@ export default function NewCampaignReview() {
     giftOnly
       ? { t: "PR package — pure gift (no content asked; the creator is done once the package arrives)", ok: true, href: to("deliverables", "reels"), fix: "" }
       : { t: "Deliverables defined", ok: parts.length > 0, href: to("deliverables", "reels"), fix: "Add how many reels / stories / posts" },
-    d.type === "Physical visit"
+    d.type === "Paid"
+      ? { t: "Payment terms (each creator's fee is set when they are approved)", ok: !String(d.payDue ?? "").trim() || Number(d.payDue) > 0, href: to("basics", "payDue"), fix: "Add in how many days creators are paid" }
+      : d.type === "Physical visit"
       ? { t: "Place to visit", ok: (d.vVenues || []).some((v) => String(v.name || "").trim() && String(v.address || "").trim()), href: to("basics", "vMode"), fix: "Add the place name and address" }
       : prodList.length
       ? { t: "Products to pick from", ok: prodList.every((x) => /^\d+$/.test(String(x.qty ?? "").trim())), href: to("basics", "products"), fix: "Add the stock for every product" }
@@ -58,7 +60,7 @@ export default function NewCampaignReview() {
           <b>{d.name.trim() || "Untitled campaign"}</b>· {d.brand.trim() || "No brand yet"} · {d.type}
         </Link>
         <Link href={to("deliverables", "reels")} className="nr-line">
-          {parts.join(" · ") || (giftOnly ? "No content — pure gift" : "No deliverables")} · {n("target")} creators · {n("due")} days due after {d.type === "Physical visit" ? "the visit" : "delivery"}
+          {parts.join(" · ") || (giftOnly ? "No content — pure gift" : "No deliverables")} · {n("target")} creators · {n("due")} days due after {d.type === "Physical visit" ? "the visit" : d.type === "Paid" ? "the brief" : "delivery"}
         </Link>
         {d.type === "Monthly programme" && (
           <Link href={to("basics", "mManaged")} className="nr-line">
@@ -75,6 +77,10 @@ export default function NewCampaignReview() {
             📍 {d.vMode === "experience" ? "Experience only (no payment)" : `Visit + payment · ${d.vPayMode === "full_after" ? "full payment after the campaign" : `${d.vAdvPct || 0}% advance + balance`}`} ·{" "}
             {(d.vVenues || []).filter((v) => v.name).map((v) => v.name + (v.city ? ` (${v.city})` : "")).join(", ") || "No place added"} ·{" "}
             {{ local: "local creators only", travel_covered: "travel + stay paid", travel_own: "anyone, own cost" }[d.vReach] || ""} · {n("rights")} month(s) usage rights
+          </Link>
+        ) : d.type === "Paid" ? (
+          <Link href={to("basics", "payDue")} className="nr-line">
+            💸 Paid · no product, nothing is shipped · each creator&apos;s fee is set when they are approved · pay within {d.payDue || 7} days after the post · {n("rights")} month(s) usage rights
           </Link>
         ) : (
           <Link href={to("deliverables", "reward")} className="nr-line">
