@@ -74,6 +74,7 @@ const STUCK = [
   ["Invited", "Invited — not joined", "creator"],
 ];
 /* Simple patti: [naam, kaun se "atke" buckets isme aate hain] — type mein jo step nahi, wo chhup jaata hai */
+const STEP_IC = { Invited: "✉️", Applied: "📝", Matching: "🔍", "Sent to brand": "📤", Approved: "✅", Rejected: "✖️", "Contract signed": "✍️", "Address confirmed": "📍", "Visit booked": "📅", Shipped: "🚚", Visited: "🏁", Delivered: "📦", "Video submitted": "🎬", "Client approved": "👍", Posted: "🌟" };
 const SIMPLE = [
   ["Invited", ["Invited", "Registered"]],
   ["Applied", ["Ready to send"]],
@@ -157,6 +158,8 @@ export default function WorkspaceCreators() {
   // ⏰ video overdue — team ne mark kiya (sheet / creator page) ya apne aap (delivery ke 3+ din / due date nikli)
   // 🐾 brief details + 📦 delivered date (Excel / CSV mein)
   const cex = useRpc("admin", "api.campaign_creator_extras", { p_campaign: id }, { skip: !on, refreshMs: 300000 });
+  // ⬇ Excel / CSV ke liye parcel ka sab kuch: poora address + number, product, courier, tracking, contract, video, post
+  const xrows = useRpc("admin", "api.campaign_export_rows", { p_campaign: id }, { skip: !on, refreshMs: 300000 });
   const vos = useRpc("admin", "api.campaign_video_overdue", { p_campaign: id }, { skip: !on, refreshMs: 60000 });
   const voOf = useMemo(() => {
     const m = {};
@@ -399,14 +402,54 @@ export default function WorkspaceCreators() {
   // ⬇ list jaisi filter hai waisi hi — Excel / CSV
   const sheetRows = () => {
     const prod = kind === "barter" || kind === "barter_paid";
-    const head = ["Name", "Instagram", "WhatsApp", "Email", "City", "Followers", "Step", "Brief match", "What doesn't match / missing", "Next", prod ? "Backout / return" : "Backout", ...(prod ? ["Delivery issue"] : []), "Video overdue", "Rating (avg)"];
+    const visit = kind === "visit";
+    const EX = xrows.data || {};
+    const dt = (v) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "");
+    const vOf = (x) => (x.pid && V.p[x.pid]) || (x.iid && V.i[x.iid]) || null;
+    // har step se download mein sab kuch — parcel / tracking / content (jo is campaign type mein hota hai)
+    const PC = [
+      ...(prod
+        ? [
+            ["Product", (e) => e.product || ""],
+            ["Parcel name", (e, x) => e.ship_name || x.name || ""],
+            ["Parcel phone", (e, x) => sheetPhone(e.ship_phone || x.x?.phone || x.i?.phone || "")],
+            ["Address line 1", (e) => e.line1 || ""],
+            ["Address line 2", (e) => e.line2 || ""],
+            ["Landmark", (e) => e.landmark || ""],
+            ["Address city", (e) => e.city || ""],
+            ["State", (e) => e.state || ""],
+            ["PIN code", (e) => e.pin || ""],
+            ["Full address", (e) => [e.line1, e.line2, e.landmark, e.city, e.state, e.pin].filter(Boolean).join(", ")],
+            ["Delivery note", (e) => e.note || ""],
+            ["Courier", (e) => e.courier || ""],
+            ["Tracking no.", (e) => e.tracking || ""],
+            ["Tracking link", (e) => e.tracking_url || ""],
+            ["Shipment", (e) => ({ pending: "Waiting for courier", shipped: "Shipped", delivered: "Delivered", failed: "Delivery failed" })[e.ship_status] || e.ship_status || ""],
+            ["Shipped on", (e) => dt(e.shipped_at)],
+            ["Delivered on", (e, x) => dt(e.delivered_at || ((cex.data || {}).rows || {})[x.kind === "p" ? "p:" + x.pid : "i:" + x.iid]?.delivered_at)],
+          ]
+        : []),
+      ...(visit
+        ? [
+            ["Visit date", (e, x) => dt(vOf(x)?.visit_on)],
+            ["Slot", (e, x) => vOf(x)?.slot || ""],
+            ["Visited on", (e, x) => dt(vOf(x)?.visited_at)],
+          ]
+        : []),
+      ["Contract signed on", (e) => dt(e.signed_at)],
+      ...(payCamp ? [["UPI / bank", (e, x) => (x.payTo ? x.payTo.upi || x.payTo.bank || "" : "")]] : []),
+      ["Video link(s)", (e) => e.videos || ""],
+      ["Video sent on", (e) => dt(e.video_at)],
+      ["Post link(s)", (e) => e.posts || ""],
+      ["Posted on", (e) => dt(e.posted_at)],
+    ];
+    const head = ["Name", "Instagram", "WhatsApp", "Email", "City", "Followers", "Step", "Next", ...PC.map((c) => c[0]), "Brief match", "What doesn't match / missing", prod ? "Backout / return" : "Backout", ...(prod ? ["Delivery issue"] : []), "Video overdue", "Rating (avg)"];
     const xd = cex.data || {};
     const cr = xd.criteria || {};
     const xr = xd.rows || {};
     const xk = (x) => (x.kind === "p" ? "p:" + x.pid : "i:" + x.iid);
     const pv = (e, k) => ((e && e.pets) || []).map((p) => (p && p[k]) || "").join(", ");
     const XC = [
-      ...(prod ? [["Delivered on", (e) => (e && e.delivered_at ? new Date(e.delivered_at).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }) : "")]] : []),
       ...(cr.gender ? [["Gender", (e) => (e && e.gender) || ""]] : []),
       ...(cr.age ? [["Age", (e) => (e && (e.age || e.dob)) || ""]] : []),
       ...(cr.marital ? [["Marital status", (e) => (e && e.marital) || ""]] : []),
@@ -435,14 +478,16 @@ export default function WorkspaceCreators() {
         const sh = sOf(x);
         const xe = xr[xk(x)] || {};
         const XF = { Gender: "gender", Age: "age", "Marital status": "marital", Categories: "categories" };
-        return [or(x.name, sv(sh, "name")), or(x.handle, sv(sh, "handle")), sheetPhone(or(x.x?.phone || x.i?.phone, sv(sh, "phone"))), or(x.x?.email || x.x?.creator?.email || x.i?.email, sv(sh, "email")), or(x.city === "—" ? "" : x.city, sv(sh, "city")), or(x.followersN, sv(sh, "followers")), `${x.no ? `${x.no}/13 · ` : ""}${x.stepNote || ""}`, ms ? ms.label.replace(/^\S+\s/, "") : "Not checked", ms && ms.k !== "ok" ? autoReject(m).text.replace(/^This campaign needs /, "") : "", x.next || "", boTxt(boOf[x.id]), ...(prod ? [di ? `${di.label}${di.note ? " — " + di.note : ""}` : ""] : []), (() => {
+        const ex = EX[xk(x)] || {};
+        return [or(x.name, sv(sh, "name")), or(x.handle, sv(sh, "handle")), sheetPhone(or(x.x?.phone || x.i?.phone, sv(sh, "phone"))), or(x.x?.email || x.x?.creator?.email || x.i?.email, sv(sh, "email")), or(x.city === "—" ? "" : x.city, sv(sh, "city")), or(x.followersN, sv(sh, "followers")), `${x.no ? `${x.no}/13 · ` : ""}${x.stepNote || ""}`, x.next || "", ...PC.map(([, fn]) => fn(ex, x)), ms ? ms.label.replace(/^\S+\s/, "") : "Not checked", ms && ms.k !== "ok" ? autoReject(m).text.replace(/^This campaign needs /, "") : "", boTxt(boOf[x.id]), ...(prod ? [di ? `${di.label}${di.note ? " — " + di.note : ""}` : ""] : []), (() => {
           const lo = lateOf(x);
           return lo ? (lo.auto ? "Yes (3+ days / due date passed)" : `Yes — marked${lo.note ? ": " + lo.note : ""}`) : "";
         })(), rt && rt.count ? `${rt.avg} (${rt.count})` : "", ...XC.map(([h, fn]) => or(String(fn(xe) ?? ""), XF[h] ? sv(sh, XF[h]) : ""))];
       }),
     ];
   };
-  const fname = (ext) => `${(camp?.name || "campaign").replace(/[^\w]+/g, "-")}-${(BX[box] || BX[0]).l.toLowerCase().replace(/\s+/g, "-")}${fit !== "Brief match: all" ? "-" + fit.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : ""}.${ext}`;
+  const viewName = at === "*" ? "all" : at ? (SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0] : (BX[box] || BX[0]).l;
+  const fname = (ext) => `${(camp?.name || "campaign").replace(/[^\w]+/g, "-")}-${viewName.toLowerCase().replace(/\s+/g, "-")}${fit !== "Brief match: all" ? "-" + fit.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() : ""}.${ext}`;
   // CSV: Instagram = HYPERLINK formula (Excel / Google Sheets mein click se profile khule); handle sirf a-z 0-9 . _
   const dlCsv = () => {
     if (!rows.length) return setToast("Nothing in this view");
@@ -460,7 +505,7 @@ export default function WorkspaceCreators() {
       const X = window.XLSX;
       const aoa = sheetRows();
       const ws = igLinks(X.utils.aoa_to_sheet(aoa), aoa);
-      ws["!cols"] = [22, 20, 16, 24, 14, 10, 22, 16, 50, 26].map((w) => ({ wch: w }));
+      ws["!cols"] = aoa[0].map((h) => ({ wch: /address|link|match|missing/i.test(h) ? 40 : /name|product|step|next/i.test(h) ? 24 : 16 }));
       const wb = X.utils.book_new();
       X.utils.book_append_sheet(wb, ws, "Creators");
       X.writeFile(wb, fname("xlsx"));
@@ -787,6 +832,10 @@ export default function WorkspaceCreators() {
         <p className="wcr-sub">Tap a creator to open every step, chat and action.</p>
         {/* ✨ simple journey — har step par abhi kitne creators atke hain; tap = sirf wahi */}
         <div className="wjr" aria-label="Creators at each step">
+          <p className="wjr-h">
+            <b>Creator journey</b>
+            <span>how many creators are at each step right now · tap one to see them · Excel / CSV downloads exactly that step</span>
+          </p>
           <button type="button" className={`wjr-pill wjr-pill--all ${at === "*" ? "is-on" : ""}`} onClick={() => (setAt(at === "*" ? "" : "*"), setBox(0), setFit("Brief match: all"))} aria-pressed={at === "*"}>
             <strong>{loading ? "…" : all.length}</strong>
             <span>All</span>
@@ -803,7 +852,10 @@ export default function WorkspaceCreators() {
                 aria-pressed={at === key}
               >
                 <strong>{loading ? "…" : cnt}</strong>
-                <span>{name}</span>
+                <span>
+                  <i aria-hidden="true">{STEP_IC[name] || "•"}</i>
+                  {name}
+                </span>
               </button>
             );
           })}
@@ -1079,8 +1131,12 @@ export default function WorkspaceCreators() {
       {toast && <div className="ga-toast">{toast}</div>}
 
       <style>{`
-        .wjr { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 16px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, #f7f5ff 0%, #ffffff 60%, #f3fbf8 100%); border: 1px solid #e7e3fb; }
-        .wjr-pill { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 6px; border-radius: 999px; border: 1px solid #e3dffa; background: #fff; font: inherit; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+        .wjr { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 16px; padding: 16px 18px 18px; border-radius: 20px; background: radial-gradient(120% 140% at 0% 0%, #efeaff 0%, #ffffff 46%, #effaf5 100%); border: 1px solid #e4defb; box-shadow: 0 1px 0 #fff inset, 0 14px 30px -24px rgba(74, 58, 200, .55); }
+        .wjr-h { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 4px; }
+        .wjr-h b { font-size: 14px; letter-spacing: .2px; color: #1d2340; }
+        .wjr-h span { font-size: 12px; color: #8a90a8; }
+        .wjr-pill span i { margin-right: 6px; font-style: normal; font-size: 13px; }
+        .wjr-pill { display: inline-flex; align-items: center; gap: 9px; height: 42px; padding: 0 16px 0 6px; border-radius: 999px; border: 1px solid #e3dffa; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 6px -4px rgba(29, 35, 64, .25); font: inherit; cursor: pointer; transition: transform .12s, box-shadow .12s; }
         .wjr-pill:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -10px rgba(74, 58, 200, .55); }
         .wjr-pill strong { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 7px; border-radius: 999px; background: #f1eeff; color: #4b3fc0; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
         .wjr-pill span { font-size: 13px; font-weight: 700; color: #1d2340; white-space: nowrap; }
