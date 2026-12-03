@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useSession, errText, reloadProfile, loadCreator, getNotifyPrefs, startWaLink, verifyWaLink, startEmailOtp, verifyEmailOtp } from "@/services/creator";
+import { useSession, errText, reloadProfile, loadCreator, getNotifyPrefs, startWaLink, verifyWaLink, startEmailOtp, verifyEmailOtp, usePrefill } from "@/services/creator";
+import { PrefillTag, PrefillTip } from "@/components/creator/Prefill";
 import { Check } from "@/components/ui/Icons";
 
 /** 6 dabbe wala code input (WhatsApp + email dono mein) */
@@ -177,6 +178,25 @@ export default function Contact() {
     }
   }, [s.backupEmail]);
 
+  // Bulk sheet wali email (hamare paas pehle se) — box mein pehle se; verify code ke baad hi save hoti hai
+  const pf = usePrefill();
+  const [pfMail, setPfMail] = useState(false);
+  const pfDone = useRef(false);
+  useEffect(() => {
+    if (pfDone.current || !pf || !s.ready) return;
+    // creator ka data isi commit mein set ho raha ho sakta hai — agle tick par lagao (state ke upar)
+    const t = setTimeout(() => {
+      pfDone.current = true;
+      if (s.backupEmail || !pf.email) return;
+      setEmail((x) => {
+        if (x.trim()) return x;
+        setTimeout(() => setPfMail(true), 0);
+        return pf.email;
+      });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pf, s.ready, s.backupEmail]);
+
   const okEmail = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email.trim());
 
   // email-otp edge function (purane profile.js jaisa): start → code → verify (server tabhi save karta hai)
@@ -227,7 +247,7 @@ export default function Contact() {
 
           <div>
             <label className="pf-label" htmlFor="ct-mail">
-              Backup email (account recovery) * <small>Private</small>
+              Backup email (account recovery) * <small>Private</small> <PrefillTag show={pfMail && step !== "done"} />
             </label>
             {step === "done" ? (
               <>
@@ -249,13 +269,17 @@ export default function Contact() {
                     placeholder="you@gmail.com"
                     value={email}
                     disabled={step === "code"}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setPfMail(false);
+                    }}
                   />
                   <button type="button" className="pf-btn" onClick={sendCode} disabled={step === "code" || busy}>
                     {busy && step !== "code" ? "Sending…" : "Verify"}
                   </button>
                 </div>
                 <p className="pf-hint">We'll email you a 6-digit code to confirm.</p>
+                <PrefillTip show={pfMail && step === "enter"} text="We've filled in the email you shared with us earlier. If it's correct, tap Verify. If not, change it first." />
               </>
             )}
 

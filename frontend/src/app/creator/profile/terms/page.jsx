@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useCreator, saveSection, reloadProfile, ackTerms, termsOf, termsPatch, ratesOf, saveRate, barterNotesOf } from "@/services/creator";
+import { useCreator, saveSection, reloadProfile, ackTerms, termsOf, termsPatch, ratesOf, saveRate, barterNotesOf, usePrefill } from "@/services/creator";
+import { PrefillTip } from "@/components/creator/Prefill";
 
 const RATE_TYPE = { reel: "IG Reel", story: "IG Story", post: "IG Static Post" };
 import { COLLAB_TYPES } from "@/components/creator/data";
@@ -36,6 +37,24 @@ export default function Terms() {
     setBp({ scope: cp.barter_preference || "", cats: (cp.preferred_categories || []).join(", "), excl: (cp.excluded_categories || []).join(", "), travel: !!cp.travel_ready, notes: barterNotesOf(cp) });
     if (c.meta?.bx_terms_ack) setTick(true);
   }, [c]);
+
+  // Bulk sheet mein "barter ok?" = Yes tha — sirf jab abhi kuch nahi chuna; save neeche ke button par hi
+  const pf = usePrefill();
+  const [pfOn, setPfOn] = useState(false);
+  const pfDone = useRef(false);
+  useEffect(() => {
+    if (pfDone.current || !pf || !loaded.current) return;
+    const t = setTimeout(() => {
+      pfDone.current = true;
+      if (pf.barter !== true || termsOf(c.profile?.commercial_preference || {}).length) return;
+      setCollab((x) => {
+        if (x.length) return x;
+        setTimeout(() => setPfOn(true), 0);
+        return ["barter"];
+      });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pf, c]);
 
   const flip = (id) => setCollab(collab.includes(id) ? collab.filter((x) => x !== id) : [...collab, id]);
   const num = (k) => (e) => setRates({ ...rates, [k]: e.target.value.replace(/\D/g, "").slice(0, 7) });
@@ -104,6 +123,8 @@ export default function Terms() {
             );
           })}
         </div>
+
+        <PrefillTip show={pfOn} text="We know you’re open to barter collaborations from the details you shared with us earlier, so we’ve selected it. You can change this anytime." />
 
         <p className="tr-label">
           Your rates <small>optional · shown only to brands you apply to</small>

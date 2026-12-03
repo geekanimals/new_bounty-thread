@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import OnboardShell from "@/components/creator/OnboardShell";
-import { useCreator, updateMeta, saveSection, markOnbDone, displayName, pendingApply } from "@/services/creator";
+import { useCreator, updateMeta, saveSection, markOnbDone, displayName, pendingApply, usePrefill, pfName, pfHandle } from "@/services/creator";
+import { PrefillTag, PrefillTip } from "@/components/creator/Prefill";
 
 /** /creator/onboarding/details — Setup 4 (Instagram nahi): handle, naam, city, followers */
 export default function SetupDetails() {
@@ -21,8 +22,34 @@ export default function SetupDetails() {
     loaded.current = true;
     const md = c.meta?.bx_manual || {};
     const pro = c.profile?.professional || {};
-    setF({ handle: md.ig_handle || (pro.ig_handle_self ? "@" + pro.ig_handle_self : ""), name: displayName(c), city: md.city || pro.city_coarse || "", followers: md.followers ? String(md.followers) : "" });
+    setF((x) => ({
+      handle: md.ig_handle || (pro.ig_handle_self ? "@" + pro.ig_handle_self : "") || x.handle,
+      name: displayName(c) || x.name,
+      city: md.city || pro.city_coarse || x.city,
+      followers: md.followers ? String(md.followers) : x.followers,
+    }));
   }, [c]);
+  // Bulk sheet ka data (hamare paas pehle se) — sirf khaali fields mein; creator edit kar sakta hai, save "Finish" par hi
+  const pf = usePrefill();
+  const [fromPf, setFromPf] = useState({});
+  const pfDone = useRef(false);
+  useEffect(() => {
+    if (pfDone.current || !pf || !loaded.current) return;
+    pfDone.current = true;
+    const h = pfHandle(pf.handle);
+    const cand = { handle: h ? "@" + h : "", name: pfName(pf.name).full, city: pf.city || "", followers: pf.followers ? String(pf.followers) : "" };
+    setF((x) => {
+      const nx = { ...x }, got = {};
+      Object.keys(cand).forEach((k) => {
+        if (!String(x[k] || "").trim() && cand[k]) {
+          nx[k] = cand[k];
+          got[k] = true;
+        }
+      });
+      setTimeout(() => setFromPf(got), 0);
+      return nx;
+    });
+  }, [pf, c]);
   const done = () => {
     markOnbDone();
     const pend = pendingApply();
@@ -31,6 +58,7 @@ export default function SetupDetails() {
 
   const set = (k, v) => {
     setF({ ...f, [k]: v });
+    if (fromPf[k]) setFromPf({ ...fromPf, [k]: false });
     setErrs({ ...errs, [k]: "" });
   };
 
@@ -71,6 +99,7 @@ export default function SetupDetails() {
     <div className="dt-field">
       <label className="dt-label" htmlFor={`dt-${k}`}>
         {label}
+        <PrefillTag show={!!fromPf[k]} />
       </label>
       <input id={`dt-${k}`} className={`bx-input dt-input ${errs[k] ? "is-err" : ""}`} placeholder={ph} value={f[k]} onChange={(e) => set(k, e.target.value)} {...extra} />
       {errs[k] && <p className="bx-err">{errs[k]}</p>}
@@ -87,6 +116,7 @@ export default function SetupDetails() {
         {field("name", "Full name", "Your name", { autoComplete: "name" })}
         {field("city", "City (optional)", "e.g. Bengaluru")}
         {field("followers", "Followers (approx., optional)", "e.g. 12,000", { inputMode: "numeric" })}
+        <PrefillTip show={Object.values(fromPf).some(Boolean)} text="We've filled in the details you shared with us earlier. If everything looks right, tap Finish. If anything is wrong, you can edit it here." />
         <p className="dt-note">
           Shown to brands as “self-reported” until you connect Instagram. Some campaigns need a verified account.
         </p>

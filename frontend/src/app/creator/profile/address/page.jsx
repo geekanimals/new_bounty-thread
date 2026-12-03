@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useSession, useCreator, geoLookup, saveAddress, setDefaultAddress, deleteAddress, INDIA_STATES, canonState, phone10 } from "@/services/creator";
+import { useSession, useCreator, geoLookup, saveAddress, setDefaultAddress, deleteAddress, INDIA_STATES, canonState, phone10, usePrefill, pfName } from "@/services/creator";
+import { PrefillTag, PrefillTip } from "@/components/creator/Prefill";
 import { Check, Pin, Trash, Edit } from "@/components/ui/Icons";
 
 
@@ -58,11 +59,50 @@ export default function Address() {
     if ((c.profile.addresses || []).length) setMakeDefault(false);
   }, [c, s.name, s.phone, s.city]);
 
+  // Bulk sheet ka address (hamare paas pehle se) — sirf jab koi saved address nahi; save "Save address" par hi
+  const pf = usePrefill();
+  const [fromPf, setFromPf] = useState({});
+  const pfDone = useRef(false);
+  useEffect(() => {
+    if (pfDone.current || !pf || !filled.current) return;
+    // creator ka data isi commit mein set ho raha ho sakta hai — agle tick par lagao (state ke upar)
+    const t = setTimeout(() => {
+      pfDone.current = true;
+      const a = pf.address;
+      if (!a || !a.line1 || (c.profile?.addresses || []).length) return;
+      const parts = String(a.line1).split(",").map((x) => x.trim()).filter(Boolean);
+      const cand = {
+        flat: parts.length > 1 ? parts[0] : String(a.line1).trim(),
+        area: parts.length > 1 ? parts.slice(1).join(", ") : "",
+        city: a.city || pf.city || "",
+        state: canonState(a.state || pf.state) || "",
+        pin: String(a.postal_code || "").replace(/\D/g, "").slice(0, 6),
+        name: pfName(pf.name).full,
+      };
+      const got = {};
+      setF((x) => {
+        const nx = { ...x };
+        Object.keys(cand).forEach((k) => {
+          if (cand[k] && (!String(x[k] || "").trim() || (k === "city" && x[k] === s.city))) {
+            nx[k] = cand[k];
+            got[k] = true;
+          }
+        });
+        setTimeout(() => setFromPf({ ...got }), 0);
+        return nx;
+      });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pf, c, s.city]);
+
   const flash = (t) => {
     setToast(t);
     setTimeout(() => setToast(""), 2400);
   };
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const set = (k) => (e) => {
+    setF({ ...f, [k]: e.target.value });
+    if (fromPf[k]) setFromPf({ ...fromPf, [k]: false });
+  };
   // PIN: 6 digit hote hi city/state (geo-lookup "pincode" — India Post)
   const setPin = async (e) => {
     const pin = e.target.value.replace(/\D/g, "").slice(0, 6);
@@ -139,6 +179,7 @@ export default function Address() {
       await saveAddress(payload);
       flash(editId ? "Address updated" : "Address saved");
       setF({ ...EMPTY, name: s.name || "", phone: phone10(s.phone), city: s.city || "" });
+      setFromPf({});
       setEditId(null);
       setTried(false);
       setSearch("");
@@ -166,6 +207,7 @@ export default function Address() {
     }
   };
   const edit = (a) => {
+    setFromPf({});
     setF({ ...EMPTY, ...a });
     setEditId(a.id);
     document.getElementById("ga-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -240,7 +282,7 @@ export default function Address() {
           <div className="ga-grid">
             <div className="ga-pinbox">
               <label className="ga-label" htmlFor="ga-pin">
-                PIN code <i>*</i>
+                PIN code <i>*</i> <PrefillTag show={!!fromPf.pin} />
               </label>
               <input id="ga-pin" className="pf-input ga-in ga-pin" inputMode="numeric" placeholder="6-digit PIN — fills city & state" value={f.pin} onChange={setPin} />
               {bad("pin") && <p className="bx-err">Enter a 6-digit PIN.</p>}
@@ -248,14 +290,14 @@ export default function Address() {
             <div className="ga-blank" />
             <div>
               <label className="ga-label" htmlFor="ga-city">
-                Town/City <i>*</i>
+                Town/City <i>*</i> <PrefillTag show={!!fromPf.city} />
               </label>
               <input id="ga-city" className="pf-input ga-in" value={f.city} onChange={set("city")} />
               {bad("city") && <p className="bx-err">Required.</p>}
             </div>
             <div>
               <label className="ga-label" htmlFor="ga-state">
-                State <i>*</i>
+                State <i>*</i> <PrefillTag show={!!fromPf.state} />
               </label>
               <select id="ga-state" className="pf-input ga-in" value={f.state} onChange={set("state")}>
                 <option value="">Choose a state</option>
@@ -267,14 +309,14 @@ export default function Address() {
             </div>
             <div className="ga-full">
               <label className="ga-label" htmlFor="ga-flat">
-                Flat, House no., Building, Apartment <i>*</i>
+                Flat, House no., Building, Apartment <i>*</i> <PrefillTag show={!!fromPf.flat} />
               </label>
               <input id="ga-flat" className="pf-input ga-in" placeholder="E.g. B-204, Green Park Society" value={f.flat} onChange={set("flat")} />
               {bad("flat") && <p className="bx-err">Required.</p>}
             </div>
             <div className="ga-full">
               <label className="ga-label" htmlFor="ga-area">
-                Area, Street, Sector, Village <i>*</i>
+                Area, Street, Sector, Village <i>*</i> <PrefillTag show={!!fromPf.area} />
               </label>
               <input id="ga-area" className="pf-input ga-in" placeholder="Start typing — pick from the list" value={f.area} onChange={set("area")} />
               {bad("area") && <p className="bx-err">Required.</p>}
@@ -333,6 +375,7 @@ export default function Address() {
                 className="ga-cancel"
                 onClick={() => {
                   setF(EMPTY);
+                  setFromPf({});
                   setEditId(null);
                   setTried(false);
                 }}
@@ -344,6 +387,10 @@ export default function Address() {
               {busy ? "Saving…" : editId ? "Update address" : "Save address"}
             </button>
           </div>
+          <PrefillTip
+            show={Object.values(fromPf).some(Boolean)}
+            text="We've filled in the address you shared with us earlier. If it's correct, tap Save address. If anything is wrong, just edit it first."
+          />
           <p className="ga-foot">Your full address is private, used only for campaign logistics you approve — never shown in search or to brands.</p>
         </form>
       </section>

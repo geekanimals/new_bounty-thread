@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import OnboardShell, { RumiTip } from "@/components/creator/OnboardShell";
-import { useCreator, saveSection } from "@/services/creator";
+import { useCreator, saveSection, usePrefill, pfCats } from "@/services/creator";
+import { PrefillTip } from "@/components/creator/Prefill";
 import { CATEGORIES, FORMATS, LANGUAGES, getSidekick } from "@/components/creator/data";
 import { Check } from "@/components/ui/Icons";
 
@@ -41,6 +42,26 @@ export default function SetupContent() {
     setLangs(L);
     setExtraLangs(L.filter((l) => !LANGUAGES.includes(l)));
   }, [c]);
+
+  // Bulk sheet ki category (hamare paas pehle se) — sirf jab abhi koi category nahi chuni; save "Continue" par hi
+  const pf = usePrefill();
+  const [pfOn, setPfOn] = useState(false);
+  const pfDone = useRef(false);
+  useEffect(() => {
+    if (pfDone.current || !pf || !loaded.current) return;
+    // creator ka data isi commit mein set ho raha ho sakta hai — agle tick par lagao (state ke upar)
+    const t = setTimeout(() => {
+      pfDone.current = true;
+      const ids = pfCats(pf.categories, MAX);
+      if (!ids.length) return;
+      setCats((x) => {
+        if (x.length) return x;
+        setTimeout(() => setPfOn(true), 0);
+        return ids;
+      });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pf, c]);
 
   const toggleCat = (id) => {
     if (cats.includes(id)) return setCats(cats.filter((c) => c !== id));
@@ -128,6 +149,7 @@ export default function SetupContent() {
           ))}
         </div>
         {warn && <p className="sc-warn">{warn}</p>}
+        <PrefillTip show={pfOn} text="We've picked your categories from the details you shared with us earlier. If they look right, go to the next step. If not, tap to change them." />
 
         {addCat === null ? (
           <button type="button" className="sc-add" onClick={() => setAddCat("")}>

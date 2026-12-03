@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import OnboardShell, { RumiTip } from "@/components/creator/OnboardShell";
-import { useCreator, getCreator, saveSection, reloadProfile, ackTerms, termsOf, termsPatch, ratesOf, markOnbDone, needsManualDetails, saveRate, pendingApply } from "@/services/creator";
+import { useCreator, getCreator, saveSection, reloadProfile, ackTerms, termsOf, termsPatch, ratesOf, markOnbDone, needsManualDetails, saveRate, pendingApply, usePrefill } from "@/services/creator";
+import { PrefillTip } from "@/components/creator/Prefill";
 import { COLLAB_TYPES, getSidekick } from "@/components/creator/data";
 
 const PRODUCT_VALUES = ["Any", "₹500+", "₹1,000+", "₹2,000+", "₹5,000+"];
@@ -34,6 +35,24 @@ export default function SetupTerms() {
     setRates({ reel: r["IG Reel"] ? String(r["IG Reel"]) : "", story: r["IG Story"] ? String(r["IG Story"]) : "", post: r["IG Static Post"] ? String(r["IG Static Post"]) : "", product: pvLabel(cp.min_product_value) });
     if (c.meta?.bx_terms_ack) setAgree(true);
   }, [c]);
+
+  // Bulk sheet mein "barter ok?" = Yes tha — sirf jab abhi kuch nahi chuna; save neeche ke button par hi
+  const pf = usePrefill();
+  const [pfOn, setPfOn] = useState(false);
+  const pfDone = useRef(false);
+  useEffect(() => {
+    if (pfDone.current || !pf || !loaded.current) return;
+    const t = setTimeout(() => {
+      pfDone.current = true;
+      if (pf.barter !== true || termsOf(c.profile?.commercial_preference || {}).length) return;
+      setTypes((x) => {
+        if (x.length) return x;
+        setTimeout(() => setPfOn(true), 0);
+        return ["barter"];
+      });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pf, c]);
 
   const toggle = (id) => setTypes(types.includes(id) ? types.filter((t) => t !== id) : [...types, id]);
   const rate = (k, v) => setRates({ ...rates, [k]: v.replace(/\D/g, "").slice(0, 7) });
@@ -94,6 +113,8 @@ export default function SetupTerms() {
             );
           })}
         </div>
+
+        <PrefillTip show={pfOn} text="We know you’re open to barter collaborations from the details you shared with us earlier, so we’ve selected it. You can change this anytime." />
 
         <p className="tm-label">Your expectations</p>
         {[

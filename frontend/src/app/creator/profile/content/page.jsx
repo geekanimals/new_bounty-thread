@@ -5,7 +5,8 @@ import FieldFocus from "@/components/creator/FieldFocus";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
 import { CATEGORIES, LANGUAGES } from "@/components/creator/data";
-import { useCreator, saveSection, displayName, setAvailability, setTravel, getAvailability, getTravel } from "@/services/creator";
+import { useCreator, saveSection, displayName, setAvailability, setTravel, getAvailability, getTravel, usePrefill, pfCats } from "@/services/creator";
+import { PrefillTag, PrefillTip } from "@/components/creator/Prefill";
 import { Check } from "@/components/ui/Icons";
 
 // Figma: "Professional" card ke content types (formats isi mein save hote hain)
@@ -65,6 +66,32 @@ export default function YourContent() {
       }
     });
   }, [c]);
+
+  // Bulk sheet ka data (hamare paas pehle se) — sirf khaali categories / city mein; save "Save" par hi
+  const pf = usePrefill();
+  const [fromPf, setFromPf] = useState({});
+  const pfDone = useRef(false);
+  useEffect(() => {
+    if (pfDone.current || !pf || !loaded.current) return;
+    // creator ka data isi commit mein set ho raha ho sakta hai — agle tick par lagao (state ke upar)
+    const t = setTimeout(() => {
+      pfDone.current = true;
+      // saved profile se dekho (state isi commit mein abhi set ho rahi ho sakti hai)
+      const sp = (c.profile && c.profile.professional) || {};
+      const got = {};
+      const ids = pfCats(pf.categories, 3);
+      if (ids.length && !(sp.categories || []).length) {
+        got.cats = true;
+        setCats(ids);
+      }
+      if (pf.city && !(sp.city_coarse || c.meta?.bx_manual?.city)) {
+        got.city = true;
+        setCity(pf.city);
+      }
+      setFromPf(got);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pf, c]);
 
   const flash = (t) => {
     setToast(t);
@@ -207,13 +234,24 @@ export default function YourContent() {
           </button>
         )}
 
-        <label className="yc-label" htmlFor="yc-city">City</label>
-        <input id="yc-city" className="pf-input yc-city" value={city} onChange={(e) => setCity(e.target.value)} />
+        <label className="yc-label" htmlFor="yc-city">
+          City <PrefillTag show={!!fromPf.city} />
+        </label>
+        <input
+          id="yc-city"
+          className="pf-input yc-city"
+          value={city}
+          onChange={(e) => {
+            setCity(e.target.value);
+            if (fromPf.city) setFromPf({ ...fromPf, city: false });
+          }}
+        />
 
         <button type="button" className="yc-save" onClick={save} disabled={!cats.length || busy}>
           {busy ? "Saving…" : "Save"}
         </button>
         {!cats.length && <p className="pf-hint">Pick at least 1 category.</p>}
+        <PrefillTip show={!!(fromPf.cats || fromPf.city)} text="We've filled in your categories and city from the details you shared with us earlier. If they look right, tap Save. If not, change them first." />
       </section>
 
       {/* Professional — Figma ka doosra card */}

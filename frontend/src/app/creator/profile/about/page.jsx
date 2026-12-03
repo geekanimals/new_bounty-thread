@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import FieldFocus from "@/components/creator/FieldFocus";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useCreator, saveSection, getMyPets, addPet, deletePet, PET_TYPES } from "@/services/creator";
+import { useCreator, saveSection, getMyPets, addPet, deletePet, PET_TYPES, usePrefill, pfName, pfGender, pfPet } from "@/services/creator";
+import { PrefillTag, PrefillTip } from "@/components/creator/Prefill";
 
 // Screen ke words ↔ database values (purane profile.js jaisa)
 const GENDER = { Male: "male", Female: "female", "Non-binary": "non_binary", "Prefer not to say": "prefer_not_to_say" };
@@ -46,6 +47,52 @@ export default function AboutYou() {
     loadPets();
   }, [c]);
   useEffect(() => setToday(new Date().toISOString().slice(0, 10)), []);
+  // Bulk sheet ka data (hamare paas pehle se) — sirf khaali fields mein. Save: field badlo (auto-save) ya "This is correct"
+  const pf = usePrefill();
+  const [fromPf, setFromPf] = useState({});
+  const [pfBusy, setPfBusy] = useState(false);
+  const [pfSaved, setPfSaved] = useState(false);
+  const pfDone = useRef(false);
+  useEffect(() => {
+    if (pfDone.current || !pf || !loaded.current) return;
+    // creator ka data isi commit mein set ho raha ho sakta hai — agle tick par lagao (state ke upar)
+    const t = setTimeout(() => {
+      pfDone.current = true;
+      const p = (c.profile && c.profile.personal) || {};
+      const nm = pfName(pf.name);
+      const pet = pfPet(pf.pets);
+      const cand = {};
+      if (!p.first_name && nm.first) cand.first = nm.first;
+      if (!p.last_name && nm.last) cand.last = nm.last;
+      if (!p.gender && pfGender(pf.gender)) cand.gender = pfGender(pf.gender);
+      if (p.has_pet == null && pet) cand.pets = "Yes";
+      if (!Object.keys(cand).length && !pet) return;
+      setF((x) => ({ ...x, ...cand }));
+      if (pet) setNp((x) => (x.name ? x : { ...x, name: pet.name, type: pet.type }));
+      setFromPf({ ...Object.fromEntries(Object.keys(cand).map((k) => [k, true])), pet: !!pet });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pf, c]);
+  // "This is correct" — pehle se bhare sab fields ek saath save (+ sheet wala pet, agar abhi koi pet nahi)
+  const confirmPf = async () => {
+    setPfBusy(true);
+    try {
+      const patch = {};
+      ["first", "last", "gender", "pets"].forEach((k) => fromPf[k] && Object.assign(patch, patchOf(k, f[k])));
+      if (Object.keys(patch).length) await saveSection("personal", patch);
+      if (fromPf.pet && f.pets === "Yes" && !pets.length && np.name.trim() && np.type) {
+        await addPet(np.name.trim(), np.type, np.dob || null);
+        setNp({ name: "", type: "", dob: "" });
+        await loadPets();
+      }
+      setPfSaved(true);
+      setFromPf({});
+      flash("Saved");
+    } catch (e) {
+      flash("Couldn't save: " + (e.message || e));
+    }
+    setPfBusy(false);
+  };
 
   // Figma mein Save button nahi — har badlav turant save (auto-save)
   // har field ka patch (api.save_profile_section "personal")
@@ -78,6 +125,7 @@ export default function AboutYou() {
   const set = (k) => (e) => {
     const v = e.target.value;
     setF({ ...f, [k]: v });
+    if (fromPf[k]) setFromPf({ ...fromPf, [k]: false });
     // naam type ho raha hai — rukne par save; baaki turant
     clearTimeout(window.__abSave);
     if (k === "first" || k === "last") window.__abSave = setTimeout(() => save(k, v), 700);
@@ -96,16 +144,16 @@ export default function AboutYou() {
         <h1 className="pf-h">Personal details</h1>
         <div className="pf-grid">
           <div>
-            <label className="pf-label" htmlFor="ab-first">First name</label>
+            <label className="pf-label" htmlFor="ab-first">First name <PrefillTag show={!!fromPf.first} /></label>
             <input id="ab-first" className="pf-input" value={f.first} onChange={set("first")} />
           </div>
           <div>
-            <label className="pf-label" htmlFor="ab-last">Last name</label>
+            <label className="pf-label" htmlFor="ab-last">Last name <PrefillTag show={!!fromPf.last} /></label>
             <input id="ab-last" className="pf-input" value={f.last} onChange={set("last")} />
           </div>
           <div>
             <label className="pf-label" htmlFor="ab-gender">
-              Gender * <small>Private</small>
+              Gender * <small>Private</small> <PrefillTag show={!!fromPf.gender} />
             </label>
             <select id="ab-gender" className="pf-input" value={f.gender} onChange={set("gender")}>
               <option value="">Select…</option>
@@ -135,7 +183,7 @@ export default function AboutYou() {
           </div>
           <div>
             <label className="pf-label" htmlFor="ab-pets">
-              Do you have pets? * <small>Private</small>
+              Do you have pets? * <small>Private</small> <PrefillTag show={!!fromPf.pets} />
             </label>
             <select id="ab-pets" className="pf-input" value={f.pets} onChange={set("pets")}>
               <option value="">Select…</option>
@@ -227,6 +275,13 @@ export default function AboutYou() {
             </div>
           </div>
         )}
+        <PrefillTip
+          show={pfSaved || Object.values(fromPf).some(Boolean)}
+          onConfirm={confirmPf}
+          busy={pfBusy}
+          done={pfSaved}
+          text="We've filled in some details you shared with us earlier. If they look right, tap “This is correct”. If anything is wrong, just edit it."
+        />
         <p className="pf-note">
           * Required. “Prefer not to say” is a valid answer. Private — used only to personalise campaigns (birthday / anniversary gifting, pet brands), never shown to brands.
         </p>
