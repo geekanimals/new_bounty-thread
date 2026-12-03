@@ -932,6 +932,19 @@ export function CreatorRow({ c, href, checked, onCheck, onAction, onReject, onCh
         <b className="jr-thin__n">{c.name}</b>
         <span className="jr-thin__h">{igh ? "@" + igh : "No Instagram"}</span>
         <span className="jr-thin__p">{c.phone ? fullPhone(c) : "No WhatsApp"}</span>
+        {unread > 0 && (
+          <button
+            type="button"
+            className="jr-thin__msg"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onChat) onChat();
+            }}
+            title="The creator sent a message — open the chat and reply"
+          >
+            💬 {unread} new message{unread > 1 ? "s" : ""} · reply
+          </button>
+        )}
         <span className="jr-thin__go" aria-hidden="true">▾</span>
         <style>{JR_CSS}</style>
       </div>
@@ -1188,6 +1201,9 @@ const JR_CSS = `
   .jr.jr--nocheck > .jr-jdates { grid-column: 2 / -1; }
   .jr--thin { display: flex !important; align-items: center; gap: 12px; padding: 8px 14px !important; min-height: 0 !important; cursor: pointer; }
   .jr--thin:hover { background: #fafaff; }
+  .jr-thin__msg { flex-shrink: 0; margin-left: auto; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px -6px rgba(18, 140, 126, .8); animation: jrPulse 2s ease-in-out infinite; }
+  .jr-thin__msg + .jr-thin__go { margin-left: 8px; }
+  @keyframes jrPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, .45); } 50% { box-shadow: 0 0 0 6px rgba(37, 211, 102, 0); } }
   .jr--thin .jr-check { margin: 0; }
   .jr-av--sm { width: 30px !important; height: 30px !important; min-width: 30px; font-size: 12px; border-radius: 50%; }
   .jr-thin__n { min-width: 0; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #1b1d3a; }

@@ -350,7 +350,7 @@ export default function WorkspaceCreators() {
     const fl = FLOW.find((x) => x[0] === (BX[box] || BX[0]).l && BX.some((y) => y.l === x[1]));
     const nxt = fl ? BX.find((y) => y.l === fl[1]) : null;
     let r = all
-      .filter((c) => (at === "*" ? true : at ? at.split("|").includes(stuckOf(c)) : (BX[box] || BX[0]).f(c, U)))
+      .filter((c) => (at === "*" ? true : at === "msg" ? ((U[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)] || {}).n || 0) > 0 : at ? at.split("|").includes(stuckOf(c)) : (BX[box] || BX[0]).f(c, U)))
       .filter((c) => (at || !nxt || sub === "all" ? true : sub === "moved" ? nxt.f(c, U) : !nxt.f(c, U)))
       .filter((x) => `${x.name} ${x.handle} ${x.phone} ${x.city} ${x.x?.phone || x.i?.phone || ""}`.toLowerCase().includes(q.trim().toLowerCase()));
     if (who === "Creator’s turn") r = r.filter((x) => x.turnWho === "creator");
@@ -427,7 +427,7 @@ export default function WorkspaceCreators() {
   }, [all]);
 
   // ⬇ list jaisi filter hai waisi hi — Excel / CSV
-  const viewName = at === "*" ? "all" : at ? (SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0] : (BX[box] || BX[0]).l;
+  const viewName = at === "*" ? "all" : at === "msg" ? "messages" : at ? (SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0] : (BX[box] || BX[0]).l;
   const sheetRows = () => {
     const prod = kind === "barter" || kind === "barter_paid";
     const visit = kind === "visit";
@@ -858,7 +858,7 @@ export default function WorkspaceCreators() {
 
       <section className="ga-card wcr-card wcr-list">
         <h2 className="ga-h2">
-          Creators · {at === "*" ? `${all.length} · All (with rejected)` : at ? `${at.split("|").reduce((a, k) => a + (stuckN[k] || 0), 0)} · ${(SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0]}` : box === 0 ? n(0) : `${n(box)} ${(BX[box] || BX[0]).l.toLowerCase()}`}
+          Creators · {at === "*" ? `${all.length} · All (with rejected)` : at === "msg" ? `${rows.length} · sent a message — reply` : at ? `${at.split("|").reduce((a, k) => a + (stuckN[k] || 0), 0)} · ${(SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0]}` : box === 0 ? n(0) : `${n(box)} ${(BX[box] || BX[0]).l.toLowerCase()}`}
           {sub !== "all" && (() => {
             const fl = FLOW.find((x) => x[0] === (BX[box] || BX[0]).l);
             return fl ? <span className="wcr-hsub"> → {rows.length} {sub === "moved" ? fl[2] : fl[3]}</span> : null;
@@ -875,6 +875,24 @@ export default function WorkspaceCreators() {
             <strong>{loading ? "…" : all.length}</strong>
             <span>All</span>
           </button>
+          {(() => {
+            const nMsg = all.filter((c) => ((U[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)] || {}).n || 0) > 0).length;
+            return (
+              <button
+                type="button"
+                className={`wjr-pill wjr-pill--msg ${at === "msg" ? "is-on" : ""} ${nMsg ? "has-new" : "is-zero"}`}
+                onClick={() => (setAt(at === "msg" ? "" : "msg"), setBox(0), setFit("Brief match: all"))}
+                aria-pressed={at === "msg"}
+                title="Creators who sent a message (a question / help) that nobody opened yet"
+              >
+                <strong>{unread.loading && !unread.data ? "…" : nMsg}</strong>
+                <span>
+                  <i aria-hidden="true">💬</i>
+                  Messages to reply
+                </span>
+              </button>
+            );
+          })()}
           {SIMPLE.filter(([, ks]) => ks.some((k) => k === "Rejected" || k === "Not a match" || BX.some((b) => b.l === k))).map(([name, ks]) => {
             const cnt = ks.reduce((a, k) => a + (stuckN[k] || 0), 0);
             const key = ks.join("|");
@@ -1175,6 +1193,8 @@ export default function WorkspaceCreators() {
         .wjr-pill:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -10px rgba(74, 58, 200, .55); }
         .wjr-pill strong { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 7px; border-radius: 999px; background: #f1eeff; color: #4b3fc0; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
         .wjr-pill span { font-size: 13px; font-weight: 700; color: #1d2340; white-space: nowrap; }
+        .wjr-pill--msg.has-new { border-color: #a7e9c0; background: #effcf4; }
+        .wjr-pill--msg.has-new strong { background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; }
         .wjr-pill--bad strong { background: #fdebe8; color: #c0392b; }
         .wjr-pill--good strong { background: #e3f6ec; color: #1c8a52; }
         .wjr-pill.is-zero { opacity: .45; }

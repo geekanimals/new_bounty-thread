@@ -103,11 +103,26 @@ export default function WorkspaceCreator() {
   }, [on, phone]);
   // Ek timeline: Snapto WhatsApp drips + team / creator WhatsApp + email. Jo kabhi gaya hi nahi (skipped / held —
   // purana WhatsApp template band hai, ya channel OFF) woh nahi dikhta.
+  // Snapto kabhi text do baar encode karke deta hai (Ching&amp;#39;s) — saaf karo; login / OTP code kabhi mat dikhao
+  const unent = (v) => {
+    if (typeof v !== "string") return v;
+    let t = v;
+    for (let k = 0; k < 2; k++)
+      t = t
+        .replace(/&amp;/g, "&")
+        .replace(/&#39;|&#x27;|&apos;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+    return t;
+  };
+  const isOtp = (m) => /otp|login|verif|passcode|password/i.test(`${m.tpl || ""} ${m.template_key || ""} ${m.key || ""}`);
   const msgs = useMemo(() => {
     // sirf WhatsApp (email yahan nahi) — jo kabhi gaya hi nahi (skipped / held) woh bhi nahi
     const own = (Array.isArray(h.messages) ? h.messages : [])
       .filter((m) => (m.channel || "whatsapp") === "whatsapp" && !["skipped", "held"].includes(m.status))
-      .map((m) => ({ ...m, channel: m.channel || "whatsapp" }));
+      .map((m) => ({ ...m, channel: m.channel || "whatsapp", text: isOtp(m) ? "🔒 Login code sent to the creator (hidden)" : unent(m.text) }));
     const vals = (a = {}) => ({
       name: firstName(a.creator_name || (x && x.name)),
       campaign: a.campaign_name || camp?.name || "your campaign",
@@ -143,10 +158,10 @@ export default function WorkspaceCreator() {
         at: m.at,
         dir: m.dir,
         channel: "whatsapp",
-        text: m.text,
-        header: m.header,
-        footer: m.footer,
-        buttons: m.buttons,
+        text: isOtp({ tpl: m.template }) ? "🔒 Login code sent to the creator (hidden)" : unent(m.text),
+        header: unent(m.header),
+        footer: unent(m.footer),
+        buttons: Array.isArray(m.buttons) ? m.buttons.map(unent) : m.buttons,
         tpl: m.template,
         status: m.status,
         error: m.error,
