@@ -104,14 +104,25 @@ export default function Analytics() {
     if (on.current === null) on.current = liveHost();
     if (!on.current) return;
     window.dataLayer = window.dataLayer || [];
+    const first = !window.__geekGa; // dev (StrictMode) mein effect do baar chalta hai — gtag setup sirf ek baar
+    window.__geekGa = true;
     if (!window.gtag)
       window.gtag = function () {
         window.dataLayer.push(arguments);
       };
     const st = consentOf(pathname) === "all" ? "granted" : "denied";
-    window.gtag("consent", "default", { analytics_storage: st, ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
-    window.gtag("js", new Date());
-    window.gtag("config", GA_ID, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
+    if (first) {
+      // pehla page_view gtag config khud bhejta hai (Google tag ise rokne nahi deta) — isliye area / user pehle set, URL saaf;
+      // aage ke har route change par page_view hum bhejte hain (GA stream mein "history events" band hai — double nahi)
+      const area = areaOf(pathname);
+      const uid = userOf(area);
+      window.gtag("consent", "default", { analytics_storage: area === "team" ? "granted" : st, ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+      window.gtag("js", new Date());
+      window.gtag("set", "user_properties", { app_area: area, logged_in: uid ? "yes" : "no" });
+      window.gtag("set", { user_id: uid || null });
+      window.gtag("config", GA_ID, { page_location: cleanUrl(), app_area: area, allow_google_signals: false, allow_ad_personalization_signals: false });
+      lastSent.current = pathname + "?" + (search ? search.toString() : "");
+    }
     if (!document.getElementById("ga4-js")) {
       const sc = document.createElement("script");
       sc.id = "ga4-js";
@@ -120,6 +131,17 @@ export default function Analytics() {
       document.head.appendChild(sc);
     }
     if (st === "granted") loadClarity();
+    if (first && window.clarity) {
+      try {
+        const area = areaOf(pathname);
+        const uid = userOf(area);
+        if (uid) window.clarity("identify", uid, undefined, pathname);
+        window.clarity("set", "app_area", area);
+        window.clarity("set", "logged_in", uid ? "yes" : "no");
+      } catch {
+        /* ignore */
+      }
+    }
     // cookie choice badli (CookieBanner / creator panel ka consent box)
     const onConsent = (e) => {
       const g = e && e.detail === "all" ? "granted" : "denied";
@@ -151,14 +173,15 @@ export default function Analytics() {
     if (!on.current) return;
     const key = pathname + "?" + qs;
     if (lastSent.current === key) return;
-    lastSent.current = key;
     const area = areaOf(pathname);
     const t = setTimeout(() => {
+      if (lastSent.current === key) return;
+      lastSent.current = key; // timeout chalne par hi — StrictMode ka cleanup page_view na kha jaye
       const uid = userOf(area);
       // vault (team panel) mein consent hamesha "all"
       if (area === "team") window.gtag("consent", "update", { analytics_storage: "granted" });
       window.gtag("set", "user_properties", { app_area: area, logged_in: uid ? "yes" : "no" });
-      window.gtag("config", GA_ID, { send_page_view: false, user_id: uid || undefined });
+      window.gtag("set", { user_id: uid || null });
       window.gtag("event", "page_view", { page_location: cleanUrl(), page_path: pathname, page_title: document.title, app_area: area });
       if (area === "team" || consentOf(pathname) === "all") loadClarity();
       if (window.clarity) {
