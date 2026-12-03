@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import WorkspaceHead from "@/components/admin/WorkspaceHead";
-import { rpc, useRpc, errText } from "@/lib/supabase";
+import { rpc, useRpc, errText, invoke } from "@/lib/supabase";
 import { MonthlyBoard } from "@/components/shared/Monthly";
 import ProductStock from "@/components/shared/ProductStock";
 import { useCampaign, useToast } from "@/components/admin/campaign/live";
@@ -74,6 +74,21 @@ const STUCK = [
   ["Invited", "Invited — not joined", "creator"],
 ];
 /* Simple patti: [naam, kaun se "atke" buckets isme aate hain] — type mein jo step nahi, wo chhup jaata hai */
+/* creator ka asli message? (system entries / button tap / "ok" / form-link bot nahi) — backend wa_is_query jaisa */
+const REAL_SKIP = new Set(["", "ok", "okay", "okk", "okie", "k", "done", "sure", "yes", "yess", "no", "thanks", "thank you", "thankyou", "ty", "not interested", "interested", "filled", "available", "noted", "fine", "haan", "ha", "ji", "hmm", "yes interested", "details"]);
+const isRealMsg = (t) => {
+  const s = String(t || "").trim();
+  if (!s || /^\[[a-z_ ]+\]/i.test(s) || /^Reacted\b/.test(s) || /(forms\.gle|docs\.google\.com\/forms)/i.test(s)) return false;
+  return !REAL_SKIP.has(s.replace(/[^a-zA-Z ]/g, "").trim().toLowerCase());
+};
+/* Snapto ki live chat → reply pending? creator ke asli message jo hamari team ke aakhri typed reply ke BAAD aaye */
+function pendingFrom(list) {
+  const msgs = Array.isArray(list) ? list : [];
+  const lastTeam = msgs.filter((m) => m.dir === "out" && !m.bot && m.kind !== "template").reduce((a, m) => (String(m.at) > a ? String(m.at) : a), "");
+  const waiting = msgs.filter((m) => m.dir === "in" && String(m.at) > lastTeam && isRealMsg(m.text));
+  return waiting.length ? { n: waiting.length, text: waiting[waiting.length - 1].text, at: waiting[waiting.length - 1].at } : null;
+}
+
 /* Excel / CSV — har step par sirf kaam ke columns (box ya patti ka naam → group). Jo group nahi, wahan sab columns */
 const DL_GROUP = {
   Invited: "invited", Registered: "invited", "No Instagram": "invited", Instagram: "invited",
@@ -323,6 +338,36 @@ export default function WorkspaceCreators() {
     });
   }, [bt.data, people.data, prog.data, camp, extras.data, payCamp, PAY, bmatch.data]);
   const U = useMemo(() => unread.data || {}, [unread.data]);
+  // 💬 reply pending — Snapto ki asli chat se live check (sirf jinke pichhle 14 din mein asli message aaye)
+  const inr = useRpc("admin", "api.campaign_inbound_recent", { p_campaign: id }, { skip: !on, refreshMs: 300000 });
+  const [liveSt, setLive] = useState({ map: {}, done: 0, sig: "" });
+  const liveSig = useMemo(() => Object.entries(inr.data || {}).map(([k, v]) => k + v.last).join("|"), [inr.data]);
+  useEffect(() => {
+    const d = inr.data || {};
+    const keys = Object.keys(d);
+    if (!keys.length) return undefined;
+    let alive = true;
+    const map = {};
+    let done = 0;
+    const queue = keys.slice();
+    const work = async () => {
+      while (alive && queue.length) {
+        const k = queue.shift();
+        const { data } = await invoke("admin", "snapto-chat", { phone: d[k].phone }).catch(() => ({ data: null }));
+        const pd = data && Array.isArray(data.messages) ? pendingFrom(data.messages) : null;
+        if (pd) map[k] = pd;
+        done += 1;
+        if (alive) setLive({ map: { ...map }, done, sig: liveSig });
+      }
+    };
+    Promise.all([work(), work(), work(), work()]);
+    return () => {
+      alive = false;
+    };
+  }, [inr.data, liveSig]);
+  // purana (pichhle data ka) result na dikhe
+  const LIVE = useMemo(() => (liveSt.sig === liveSig ? liveSt.map : {}), [liveSt, liveSig]);
+  const live = { map: LIVE, done: liveSt.sig === liveSig ? liveSt.done : 0, total: Object.keys(inr.data || {}).length };
   const counts = BX.map((b) => all.filter((c) => b.f(c, U)).length);
   // har creator ka "abhi kahan atka hai" (ek hi step) — patti isi se banti hai
   const [at, setAt] = useState("");
@@ -350,7 +395,7 @@ export default function WorkspaceCreators() {
     const fl = FLOW.find((x) => x[0] === (BX[box] || BX[0]).l && BX.some((y) => y.l === x[1]));
     const nxt = fl ? BX.find((y) => y.l === fl[1]) : null;
     let r = all
-      .filter((c) => (at === "*" ? true : at === "msg" ? ((U[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)] || {}).n || 0) > 0 : at ? at.split("|").includes(stuckOf(c)) : (BX[box] || BX[0]).f(c, U)))
+      .filter((c) => (at === "*" ? true : at === "msg" ? !!LIVE[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)] : at ? at.split("|").includes(stuckOf(c)) : (BX[box] || BX[0]).f(c, U)))
       .filter((c) => (at || !nxt || sub === "all" ? true : sub === "moved" ? nxt.f(c, U) : !nxt.f(c, U)))
       .filter((x) => `${x.name} ${x.handle} ${x.phone} ${x.city} ${x.x?.phone || x.i?.phone || ""}`.toLowerCase().includes(q.trim().toLowerCase()));
     if (who === "Creator’s turn") r = r.filter((x) => x.turnWho === "creator");
@@ -400,7 +445,7 @@ export default function WorkspaceCreators() {
     if (sort === "Followers: low → high") r.sort((a, b) => a.followersN - b.followersN);
     if (sort === "Most views") r.sort((a, b) => views(b) - views(a));
     return r;
-  }, [all, box, sub, q, sort, who, size, posted, fit, bmatch.data, U, BX, dBy, dWhen, dFrom, dTo, at, stuckOf]);
+  }, [all, box, sub, q, sort, who, size, posted, fit, bmatch.data, U, BX, dBy, dWhen, dFrom, dTo, at, stuckOf, LIVE]);
 
   // ek jagah filters: kya koi filter laga hai + sab saaf karo
   const sentIdx = BX.findIndex((b) => b.l === "Sent to brand");
@@ -896,16 +941,21 @@ export default function WorkspaceCreators() {
           })}
         </div>
         {(() => {
-          const nMsg = all.filter((c) => ((U[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)] || {}).n || 0) > 0).length;
-          if (!nMsg && at !== "msg") return null;
+          const nMsg = all.filter((c) => !!LIVE[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)]).length;
+          const checking = live.total > 0 && live.done < live.total;
+          if (!nMsg && !checking && at !== "msg") return null;
           return (
             <div className={`wmsg ${at === "msg" ? "is-on" : ""}`}>
               <span className="wmsg-ic" aria-hidden="true">💬</span>
               <span className="wmsg-t">
                 <b>
-                  {nMsg} creator{nMsg === 1 ? "" : "s"} sent you a message
+                  {nMsg} creator{nMsg === 1 ? "" : "s"} waiting for your reply
                 </b>
-                <small>A question or something they need — open the chat and reply. It clears once the chat is opened.</small>
+                <small>
+                  {checking
+                    ? `Checking their WhatsApp chats in Snapto… ${live.done} of ${live.total}`
+                    : "From the live Snapto chat — they wrote to us and nobody from the team has replied yet. It clears once you reply."}
+                </small>
               </span>
               <button type="button" className="wmsg-b" onClick={() => (setAt(at === "msg" ? "" : "msg"), setBox(0), setFit("Brief match: all"))}>
                 {at === "msg" ? "Show everyone" : "Show them →"}
@@ -1152,7 +1202,8 @@ export default function WorkspaceCreators() {
               busy={busy === x.id}
               onChat={() => router.push(`/vault/campaigns/${c.id}/creators/${x.id}?chat=1`)}
               stats={(mstats.data || {})[keyOf(x.id)]}
-              unread={(U[keyOf(x.id)] || {}).n || 0}
+              unread={(LIVE[keyOf(x.id)] || {}).n || 0}
+              unreadText={(LIVE[keyOf(x.id)] || {}).text || ""}
               match={x.pid ? (bmatch.data || {})[x.pid] : null}
               thin
               thinOpen={fold.all}

@@ -912,7 +912,7 @@ function journeyDates(c, deliveredAt = null) {
   ];
 }
 
-export function CreatorRow({ c, href, checked, onCheck, onAction, onReject, onChat, open, busy, stats, match, unread = 0, rating = null, backout = null, issue = null, overdue = null, delivered = null, datesOpen, thin = false, thinOpen = false, thinVer = 0 }) {
+export function CreatorRow({ c, href, checked, onCheck, onAction, onReject, onChat, open, busy, stats, match, unread = 0, unreadText = "", rating = null, backout = null, issue = null, overdue = null, delivered = null, datesOpen, thin = false, thinOpen = false, thinVer = 0 }) {
   const [showMatch, setShowMatch] = useState(false);
   // dates wali patti: datesOpen na diya ho to hamesha (purana); diya ho to page ka "sab" + is row ka apna ▴/▾
   const [dOv, setDOv] = useState({ g: null, v: true });
@@ -940,9 +940,9 @@ export function CreatorRow({ c, href, checked, onCheck, onAction, onReject, onCh
               e.stopPropagation();
               if (onChat) onChat();
             }}
-            title="The creator sent a message — open the chat and reply"
+            title={unreadText ? `“${unreadText}” — open the chat and reply` : "Waiting for your reply — open the chat"}
           >
-            💬 {unread} new message{unread > 1 ? "s" : ""} · reply
+            💬 {unreadText ? `“${unreadText.length > 28 ? unreadText.slice(0, 28) + "…" : unreadText}”` : `${unread} new`} · reply
           </button>
         )}
         <span className="jr-thin__go" aria-hidden="true">▾</span>
@@ -1201,7 +1201,7 @@ const JR_CSS = `
   .jr.jr--nocheck > .jr-jdates { grid-column: 2 / -1; }
   .jr--thin { display: flex !important; align-items: center; gap: 12px; padding: 8px 14px !important; min-height: 0 !important; cursor: pointer; }
   .jr--thin:hover { background: #fafaff; }
-  .jr-thin__msg { flex-shrink: 0; margin-left: auto; margin-right: 4px; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px -6px rgba(18, 140, 126, .8); animation: jrPulse 2s ease-in-out infinite; }
+  .jr-thin__msg { flex-shrink: 1; min-width: 0; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; margin-right: 4px; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px -6px rgba(18, 140, 126, .8); animation: jrPulse 2s ease-in-out infinite; }
   .jr-thin__msg + .jr-thin__go { margin-left: 10px; }
   @keyframes jrPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, .45); } 50% { box-shadow: 0 0 0 6px rgba(37, 211, 102, 0); } }
   .jr--thin .jr-check { margin: 0; }
