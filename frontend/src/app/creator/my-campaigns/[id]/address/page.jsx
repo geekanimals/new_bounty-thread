@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import BountyShell from "@/components/creator/BountyShell";
 import TrackerFrame, { useTracker, TrackerWait, StepMismatch } from "@/components/creator/TrackerSteps";
 import { getMyProfile, confirmAddress, geoLookup, saveCampaignAddress, INDIA_STATES, canonState, phone10 } from "@/services/creator";
@@ -63,7 +64,14 @@ export default function AddressStep() {
     setErr("");
   }, [editing, who]);
 
-  if (!t.m)
+  // Product chunna baaki hai (multiple-product campaign) — WhatsApp ke address link se aaye to seedha "Select your products"
+  const router = useRouter();
+  const pickFirst = !!(t.m && t.step === "products" && t.m.stage === "contract_signed");
+  useEffect(() => {
+    if (pickFirst) router.replace(`${t.base}/products`);
+  }, [pickFirst, router, t.base]);
+
+  if (!t.m || pickFirst)
     return (
       <BountyShell>
         <TrackerWait t={t} />
