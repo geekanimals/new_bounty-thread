@@ -477,6 +477,12 @@ export default function BulkUploadCheck() {
       Object.entries(x).forEach(([k, v]) => (typeof v === "number" ? (m[k] = (m[k] || 0) + v) : m[k] == null && (m[k] = v)));
       return m;
     }, {});
+    // Invited step: Geek par pehle se jo creators hain unhe bhi campaign invite (naye ko invite apne aap jaata hai)
+    const invRows = loud.filter((x) => x.invite && x.phone).map((x) => ({ phone: x.phone }));
+    if (invRows.length) {
+      const iv = await rpc("admin", "api.bulk_campaign_invite", { p_campaign: id, p_rows: invRows });
+      notes.push(iv.error ? `✉️ Campaign invite not sent to creators already on Geek OS: ${errText(iv.error)}` : `✉️ Campaign invite sent to ${(iv.data && iv.data.sent) || 0} creator${((iv.data && iv.data.sent) || 0) !== 1 ? "s" : ""} already on Geek OS (new ones get it with their sign-up link)`);
+    }
     if (flagRows.length && (await doFlags()) && flagNote) notes.push(flagNote);
     await doExtras();
     if (extraNote) notes.push(extraNote);

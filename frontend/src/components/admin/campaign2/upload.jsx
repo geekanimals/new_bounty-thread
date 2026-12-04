@@ -98,6 +98,8 @@ export function profileOf(get) {
 // [key, label, what happens, message] — purane BK_STATUSES
 const BASE_ST = [
   ["registered", "Applied", "Added, waiting for screening", "no message", ""],
+  // 4 Dec 2026: Invited — Applied jaisa hi step, par sabko (naye + Geek par pehle se) campaign invite template jaata hai
+  ["invited", "Invited", "Added — everyone gets the campaign invite on WhatsApp", "Campaign invite", ""],
   ["screened", "Screened", "Checked against the brand’s criteria", "no message", ""],
   ["sent_to_brand", "Sent to brand", "On the brand’s final list", "no message", ""],
   ["approved", "Approved", "Brand said yes → the contract goes out", "Campaign invite (only creators not on Geek yet)", ""],
@@ -157,7 +159,9 @@ function journeyStatusesFor(kind) {
   if (kind === "barter_paid") return BASE_ST.map((s) => (s[0] === "approved" ? [s[0], s[1], "Brand said yes → the contract goes out as soon as their fee is set", s[3], fee] : s[0] === "contract_signed" ? [s[0], s[1], "Next: the creator confirms the address and adds bank / UPI", s[3], ""] : s));
   return BASE_ST;
 }
-export const stRank = (k) => Math.max(0, BASE_ST.findIndex((x) => x[0] === k)) + 1;
+// Invited = Applied jaisa (rank 1) — baaki steps ka rank waisa hi
+const RANK_ST = BASE_ST.filter((x) => x[0] !== "invited");
+export const stRank = (k) => (k === "invited" ? 1 : Math.max(0, RANK_ST.findIndex((x) => x[0] === k)) + 1);
 const spOf = (k) => (k === "backout" ? SPECIAL_ST.backout : Object.values(SPECIAL_ST).find((x) => x[0] === k));
 export const stLabel = (k) => (isSpecial(k) ? spOf(k)[1] : (BASE_ST.find((x) => x[0] === k) || BASE_ST[0])[1]);
 export const stMsg = (k) => (isSpecial(k) ? spOf(k)[3] : (BASE_ST.find((x) => x[0] === k) || BASE_ST[0])[3]);
@@ -168,7 +172,7 @@ export const bkKindOf = (c) => {
 };
 // paid campaign mein address / courier steps nahi
 export const dispStatus = (kind, k) => (noShip(kind) ? (k === "address_confirmed" ? "contract_signed" : ["courier_sent", "courier_delivered", "courier_received"].includes(k) ? "video_brief_sent" : k) : k);
-export const serverStatus = (kind, k) => (noShip(kind) && k === "video_brief_sent" ? "contract_signed" : k);
+export const serverStatus = (kind, k) => (k === "invited" ? "registered" : noShip(kind) && k === "video_brief_sent" ? "contract_signed" : k);
 
 // database jaisa hi Status padhna (intel.ci_bulk_status); null = samajh nahi aaya
 export function parseStatus(v) {
@@ -180,7 +184,8 @@ export function parseStatus(v) {
     .replace(/\s+/g, " ")
     .trim();
   const M = {
-    registered: ["", "registered", "register", "applied", "invited", "invite", "new", "pending", "-", "—"],
+    registered: ["", "registered", "register", "applied", "new", "pending", "-", "—"],
+    invited: ["invited", "invite", "invitation", "invite sent"],
     screened: ["screened", "eligible", "shortlisted"],
     sent_to_brand: ["sent to brand", "sent to the brand", "with brand"],
     approved: ["approved", "brand confirmed", "brand approved", "selected", "confirmed", "yes", "y", "ok", "final", "✓", "✔"],
@@ -359,6 +364,7 @@ export function rowData(up, r, kind) {
     ...(sp ? { flag: st, reason: g0("reason"), raw: up.map.status != null ? String(r.cells[up.map.status] || "").trim() : "", visit_on: g0("visit_on"), slot: g0("slot"), amount: g0("paid_amount"), utr: g0("utr"), paid_on: g0("paid_on") } : {}),
     name: g("name"), handle: g("handle"), phone: isPhoneLike(g("phone")) ? g("phone") : "", email: g("email"), city: g("city"), followers: g("followers"),
     status: sp ? "registered" : serverStatus(kind, st), approved: !sp && stRank(st) >= 4,
+    invite: !sp && st === "invited",
     address: g("address"), state: g("state"), pincode: g("pincode"), courier: g("courier"), tracking: g("tracking"),
     profile: profileOf(g0), delivered_on: g0("delivered_on"),
     post_link: g("post_link"), video_link: g("video_link"), coupon: g0("coupon").toUpperCase().replace(/\s+/g, ""),
