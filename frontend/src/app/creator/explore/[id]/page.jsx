@@ -8,7 +8,7 @@ import Logo from "@/components/creator/Logo";
 import GuestNav from "@/components/creator/GuestNav";
 import { RumiTip } from "@/components/creator/OnboardShell";
 import { TYPE_LABEL, journeyFor, deadlineFrom } from "@/components/creator/data";
-import { useOpenCampaigns, useCovers, coverOf, typeKey, kindOf, compLine, compSub, delivLine, whoList, fdate, rememberApply, safeLink, captureSource } from "@/services/creator";
+import { useCreator, useOpenCampaigns, useCovers, coverOf, typeKey, kindOf, compLine, compSub, delivLine, whoList, fdate, rememberApply, safeLink, captureSource } from "@/services/creator";
 import { Gift, Film, Calendar, ShieldCheck, Sparkle, Lock, ChevronDown } from "@/components/ui/Icons";
 
 
@@ -29,6 +29,11 @@ export default function GuestBrief() {
   useEffect(() => {
     captureSource();
   }, []);
+  // creator pehle se login hai → guest brief nahi, apna campaign page (wahan apply / ya pehle se joined ho to uska step)
+  const me = useCreator();
+  useEffect(() => {
+    if (me.ready && me.loggedIn) router.replace(`/creator/discover/${id}`);
+  }, [me.ready, me.loggedIn, id, router]);
   useEffect(() => {
     const el = applyRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;

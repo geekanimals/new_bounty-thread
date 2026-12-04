@@ -23,6 +23,9 @@ const STAGE = { ...STEP_NAME, invited: "Invited" };
  * Apply = purane applyToCampaign: eligibility check → (ek se zyada profile ho to chuno) → apply_to_campaign_v2.
  * Instagram/WhatsApp connect nahi → Connect Instagram sheet.
  */
+// approve ke baad wale step — inke liye brief nahi, seedha My campaigns ka campaign page
+const TRACK_STAGES = new Set(["brand_confirmed", "accepted", "contract_sent", "contract_signed", "address_confirmed", "product_sent", "content_created", "changes_requested", "content_submitted", "content_approved", "completed"]);
+
 export default function CampaignBrief() {
   const { id } = useParams();
   const router = useRouter();
@@ -123,6 +126,12 @@ export default function CampaignBrief() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [x && x.my_participation_id]);
+  // pehle se is campaign mein (approve ho chuke — contract / address / video wale step) → seedha apne campaign page par
+  const goneOn = !!(x && x.my_participation_id && TRACK_STAGES.has(String(x.my_stage || "")));
+  useEffect(() => {
+    if (goneOn) router.replace(`/creator/my-campaigns/${x.my_participation_id}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goneOn]);
   const startApply = async (quoted) => {
     if (quoteMode && quoted !== true && !pendingQuote()) return setAskQuote(true);
     setBusy(true);
