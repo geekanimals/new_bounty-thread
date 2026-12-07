@@ -100,6 +100,17 @@ export default function BriefBlocks({ brief, deliverables = "", fill = (t) => t,
                       ) : null}
                     </>
                   )}
+                  {Array.isArray(x.links) && x.links.some((l) => l && /^https?:\/\//.test(String(l.url || ""))) && (
+                    <div className="bb-imgs">
+                      <small>Reference {k.label.toLowerCase()} — watch and copy this style</small>
+                      {x.links.filter((l) => l && /^https?:\/\//.test(String(l.url || ""))).map((l, j) => (
+                        <a key={j} href={l.url} target="_blank" rel="noopener noreferrer" className="bb-reflink">
+                          <b>▶ Watch reference {k.label.toLowerCase()}{x.links.length > 1 ? ` ${j + 1}` : ""}</b>
+                          {l.note && <span>{l.note}</span>}
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   {Array.isArray(x.images) && x.images.some((im) => im && /^https?:\/\//.test(String(im.url || ""))) && (
                     <div className="bb-imgs">
                       <small>Reference — copy this style</small>
@@ -156,6 +167,9 @@ export default function BriefBlocks({ brief, deliverables = "", fill = (t) => t,
       )}
       <style>{`
         .bb-imgs { display: grid; gap: 6px; }
+        .bb-reflink { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #fffaf0; border: 1px solid #e8dcc0; color: inherit; text-decoration: none; }
+        .bb-reflink b { font-size: 13.5px; color: #0b7a62; }
+        .bb-reflink span { font-size: 12.5px; line-height: 1.45; color: #2a1e14; }
         .bb-imgs small { font-size: 11px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: #8a6b32; }
         .bb-lnk { color: #0b7a62; font-weight: 700; word-break: break-all; }
         .bb-central .bb-lnk { color: #e8b04a; }

@@ -353,7 +353,8 @@ export function deliverableBriefs(d) {
     const x = src[key] || {};
     const text = String(x.text || "").trim();
     const images = (Array.isArray(x.images) ? x.images : []).filter((im) => im && im.url).map((im) => ({ url: im.url, note: String(im.note || "").trim().slice(0, 300) || null }));
-    out[key] = { central: x.central !== false, text: text || null, ...(images.length ? { images } : {}) };
+    const links = (Array.isArray(x.links) ? x.links : []).filter((l) => l && /^https?:\/\//i.test(String(l.url || ""))).slice(0, 6).map((l) => ({ url: String(l.url).trim(), note: String(l.note || "").trim().slice(0, 300) || null }));
+    out[key] = { central: x.central !== false, text: text || null, ...(images.length ? { images } : {}), ...(links.length ? { links } : {}) };
   });
   return Object.keys(out).length ? out : null;
 }

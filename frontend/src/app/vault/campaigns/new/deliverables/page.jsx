@@ -6,6 +6,16 @@ import Wizard, { Field, useDraft, DELIV_KINDS, uploadCampaignFile } from "@/comp
 
 /* Figma: New campaign — 2 Deliverables */
 const LABELS = { reel: "Reels", story: "Stories", post: "Feed posts", carousel: "Carousels", google_review: "Google reviews", district_review: "District reviews" };
+/* har deliverable ka reference: reel = sirf reel ka link · story / post / carousel = link ya image · review = sample screenshot */
+const REF = {
+  reel: { link: "Reference reel", ph: "Paste a reference reel link", img: false },
+  story: { link: "Reference story", ph: "Paste a story / highlight link", img: "Story screenshot" },
+  post: { link: "Reference post", ph: "Paste a reference post link", img: "Reference image" },
+  carousel: { link: "Reference carousel", ph: "Paste a reference carousel link", img: "Reference image" },
+  google_review: { link: false, img: "Sample review screenshot" },
+  district_review: { link: false, img: "Sample review screenshot" },
+};
+const okUrl = (u) => /^https?:\/\/[^\s]+\.[^\s]+/i.test(String(u || "").trim());
 
 export default function NewCampaignDeliverables() {
   const { d, set } = useDraft();
@@ -16,6 +26,16 @@ export default function NewCampaignDeliverables() {
   // har deliverable ki reference images (review ka screenshot review mein, reel ka reel mein)
   const [up, setUp] = useState({});
   const [upErr, setUpErr] = useState("");
+  const [lk, setLk] = useState({}); // key → link jo abhi type ho raha hai
+  const addLink = (key) => {
+    const url = String(lk[key] || "").trim();
+    if (!okUrl(url)) return setUpErr("Please paste a full link that starts with https://");
+    setUpErr("");
+    const cur = Array.isArray((briefs[key] || {}).links) ? briefs[key].links : [];
+    if (cur.some((x) => x.url === url)) return setLk((l) => ({ ...l, [key]: "" }));
+    setBrief(key, { links: [...cur, { url, note: "" }] });
+    setLk((l) => ({ ...l, [key]: "" }));
+  };
   const addImgs = async (key, list) => {
     setUpErr("");
     let acc = Array.isArray((briefs[key] || {}).images) ? briefs[key].images.slice() : [];
@@ -72,6 +92,34 @@ export default function NewCampaignDeliverables() {
                     placeholder={useC ? `Anything extra just for the ${x.label.toLowerCase()} (optional) — hook, length, what to show` : `Brief for the ${x.label.toLowerCase()} — what to shoot / write, length, hook, must-show items…`}
                   />
                   <small className="db-muted">{useC ? `Creators see the central brief${b.text ? " + these extra notes" : ""}.` : "Creators see only this brief for it."}</small>
+                  {REF[x.key]?.link && (
+                    <div className="db-links">
+                      {(Array.isArray(b.links) ? b.links : []).map((l, j) => (
+                        <div key={l.url + j} className="db-link">
+                          <a href={l.url} target="_blank" rel="noopener noreferrer" title={l.url}>
+                            ▶ {REF[x.key].link} {j + 1}
+                          </a>
+                          <input className="ga-input" value={l.note || ""} placeholder="Note, e.g. copy the hook / transitions" onChange={(e) => setBrief(x.key, { links: b.links.map((y, k) => (k === j ? { ...y, note: e.target.value } : y)) })} />
+                          <button type="button" aria-label="Remove link" onClick={() => setBrief(x.key, { links: b.links.filter((_, k) => k !== j) })}>
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                      <div className="db-linkadd">
+                        <input
+                          className="ga-input"
+                          type="url"
+                          value={lk[x.key] || ""}
+                          placeholder={REF[x.key].ph}
+                          onChange={(e) => setLk((l) => ({ ...l, [x.key]: e.target.value }))}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLink(x.key); } }}
+                        />
+                        <button type="button" onClick={() => addLink(x.key)}>
+                          ＋ Add
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div className="db-refs">
                     {(Array.isArray(b.images) ? b.images : []).map((im, j) => (
                       <div key={im.url + j} className="db-ref">
@@ -82,10 +130,12 @@ export default function NewCampaignDeliverables() {
                         </button>
                       </div>
                     ))}
-                    <label className="db-refadd">
-                      <input type="file" accept="image/*" multiple hidden onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; addImgs(x.key, l); }} />
-                      {up[x.key] || `＋ Reference image for the ${x.label.toLowerCase()}`}
-                    </label>
+                    {REF[x.key]?.img && (
+                      <label className="db-refadd">
+                        <input type="file" accept="image/*" multiple hidden onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; addImgs(x.key, l); }} />
+                        {up[x.key] || `＋ ${REF[x.key].img}`}
+                      </label>
+                    )}
                   </div>
                 </>
               ) : (
@@ -137,6 +187,14 @@ export default function NewCampaignDeliverables() {
         .db-tick { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #4b4470; cursor: pointer; }
         .db-tick input { width: 16px; height: 16px; accent-color: #6257a1; }
         .db-refs { display: flex; flex-wrap: wrap; gap: 8px; }
+        .db-links { display: grid; gap: 6px; }
+        .db-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+        .db-link a { font-size: 12.5px; font-weight: 700; color: #6257a1; white-space: nowrap; }
+        .db-link .ga-input { height: 32px; font-size: 12.5px; }
+        .db-link button { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #f1eeff; color: #4b4470; cursor: pointer; }
+        .db-linkadd { display: flex; gap: 6px; }
+        .db-linkadd .ga-input { flex: 1; min-width: 0; height: 34px; font-size: 12.5px; }
+        .db-linkadd button { height: 34px; padding: 0 12px; border-radius: 10px; border: 1px dashed #b9aef5; background: #f5f3ff; color: #6257a1; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
         .db-ref { position: relative; display: grid; gap: 4px; width: 120px; }
         .db-ref img { width: 120px; height: 140px; object-fit: cover; border-radius: 8px; background: #f2f3f7; border: 1px solid var(--ad-line, #e6e8f0); }
         .db-ref input { font-size: 11.5px; padding: 6px 8px; }
