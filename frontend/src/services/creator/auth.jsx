@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { DOOR, sb, call, api, fn, K, ls } from "./core";
 import { buildReq } from "./helpers";
 import { clearRpcCache } from "@/lib/supabase";
+import { gaAuth } from "@/lib/ga";
 
 /* ---------- Store (har component mein ek hi creator state) ---------- */
 const EMPTY = {
@@ -227,6 +228,7 @@ export async function verifyOtp(phone10, code, { alerts = false } = {}) {
   if (v.error) throw new Error(v.error.message);
   if (alerts) ls.set(K.waAlerts, "1");
   track("login", { method: "whatsapp_otp", door: "creator" });
+  gaAuth(v.data && v.data.user, "whatsapp_otp", "creator");
   return loadCreator({ force: true });
 }
 

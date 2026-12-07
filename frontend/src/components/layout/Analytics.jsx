@@ -7,8 +7,8 @@
  *
  * Cookie choice (purane ga.js jaisa, Consent Mode v2):
  *  - "All cookies" (geek_cookie_choice / geekos_consent = "all") → poora analytics + Clarity
- *  - warna Google ko sirf cookieless, anonymous pings; Clarity load hi nahi hota
- *  - /vault (Geek team ka panel) — andar ka kaam, poora analytics
+ *  - warna Google ko sirf cookieless, anonymous pings; Clarity bhi bina cookie (har page alag session, par heatmap / recording milti hai)
+ *  - /vault (Geek team ka panel) — bilkul track nahi hota (creators / brands ka data saaf rahe)
  * Sirf live site (*.geekcreativeagency.com) par chalta hai; localhost par test ke liye localStorage "geek_analytics_test" = "1".
  * Chat, payments, address aur bank wale hisse Clarity recording mein dhaake (masked) rehte hain.
  */
@@ -34,6 +34,10 @@ const liveHost = () => {
     return false;
   }
 };
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+/** GA report ke liye har page ka alag, saaf naam (ids hata ke) — jaise "creator/discover/:id" */
+const pageName = (path) => (path.replace(UUID, ":id").replace(/\/+$/, "").replace(/^\//, "") || "home");
+const isTeam = (path) => path.startsWith("/vault");
 const areaOf = (path) => (path.startsWith("/vault") ? "team" : path.startsWith("/creator") ? "creator" : path.startsWith("/brands") ? "brand" : "site");
 const consentOf = (path) => {
   if (path.startsWith("/vault")) return "all";
@@ -71,8 +75,12 @@ export default function Analytics() {
   const clarityOn = useRef(false);
   const lastSent = useRef("");
 
-  const loadClarity = () => {
-    if (clarityOn.current || !window) return;
+  // Clarity hamesha: "All cookies" par cookie ke saath, warna cookieless (consentv2 denied → Clarity cookie nahi rakhta)
+  const loadClarity = (granted) => {
+    if (clarityOn.current || !window) {
+      if (window && window.clarity) window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: granted ? "granted" : "denied" });
+      return;
+    }
     clarityOn.current = true;
     (function (c, l, a, r, i) {
       c[a] =
@@ -86,7 +94,7 @@ export default function Analytics() {
       const y = l.getElementsByTagName(r)[0];
       y.parentNode.insertBefore(t, y);
     })(window, document, "clarity", "script", CLARITY_ID);
-    window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "granted" });
+    window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: granted ? "granted" : "denied" });
   };
   const mask = () => {
     try {
@@ -101,7 +109,7 @@ export default function Analytics() {
 
   // pehli baar: consent default + gtag config (page_view hum khud bhejte hain — har route par ek)
   useEffect(() => {
-    if (on.current === null) on.current = liveHost();
+    if (on.current === null) on.current = liveHost() && !isTeam(pathname);
     if (!on.current) return;
     window.dataLayer = window.dataLayer || [];
     const first = !window.__geekGa; // dev (StrictMode) mein effect do baar chalta hai — gtag setup sirf ek baar
@@ -116,11 +124,11 @@ export default function Analytics() {
       // aage ke har route change par page_view hum bhejte hain (GA stream mein "history events" band hai — double nahi)
       const area = areaOf(pathname);
       const uid = userOf(area);
-      window.gtag("consent", "default", { analytics_storage: area === "team" ? "granted" : st, ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+      window.gtag("consent", "default", { analytics_storage: st, ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
       window.gtag("js", new Date());
       window.gtag("set", "user_properties", { app_area: area, logged_in: uid ? "yes" : "no" });
       window.gtag("set", { user_id: uid || null });
-      window.gtag("config", GA_ID, { page_location: cleanUrl(), app_area: area, allow_google_signals: false, allow_ad_personalization_signals: false });
+      window.gtag("config", GA_ID, { page_location: cleanUrl(), page_title: pageName(pathname), app_area: area, allow_google_signals: false, allow_ad_personalization_signals: false });
       lastSent.current = pathname + "?" + (search ? search.toString() : "");
     }
     if (!document.getElementById("ga4-js")) {
@@ -130,7 +138,7 @@ export default function Analytics() {
       sc.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
       document.head.appendChild(sc);
     }
-    if (st === "granted") loadClarity();
+    loadClarity(st === "granted");
     if (first && window.clarity) {
       try {
         const area = areaOf(pathname);
@@ -146,8 +154,7 @@ export default function Analytics() {
     const onConsent = (e) => {
       const g = e && e.detail === "all" ? "granted" : "denied";
       window.gtag("consent", "update", { analytics_storage: g });
-      if (g === "granted") loadClarity();
-      else if (window.clarity) window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "denied" });
+      loadClarity(g === "granted");
     };
     window.addEventListener("geek:consent", onConsent);
     let mo = null;
@@ -170,7 +177,7 @@ export default function Analytics() {
   // har route / query badalne par ek page_view (title aane ke baad)
   const qs = search ? search.toString() : "";
   useEffect(() => {
-    if (!on.current) return;
+    if (!on.current || isTeam(pathname)) return;
     const key = pathname + "?" + qs;
     if (lastSent.current === key) return;
     const area = areaOf(pathname);
@@ -178,12 +185,13 @@ export default function Analytics() {
       if (lastSent.current === key) return;
       lastSent.current = key; // timeout chalne par hi — StrictMode ka cleanup page_view na kha jaye
       const uid = userOf(area);
-      // vault (team panel) mein consent hamesha "all"
-      if (area === "team") window.gtag("consent", "update", { analytics_storage: "granted" });
       window.gtag("set", "user_properties", { app_area: area, logged_in: uid ? "yes" : "no" });
       window.gtag("set", { user_id: uid || null });
-      window.gtag("event", "page_view", { page_location: cleanUrl(), page_path: pathname, page_title: document.title, app_area: area });
-      if (area === "team" || consentOf(pathname) === "all") loadClarity();
+      window.gtag("event", "page_view", { page_location: cleanUrl(), page_path: pathname, page_title: pageName(pathname), app_area: area });
+      // campaign ka page khula → funnel ka pehla kadam
+      const cm = pathname.match(/^\/creator\/(discover|explore)\/([0-9a-f-]{36})/i);
+      if (cm) window.gtag("event", "campaign_view", { campaign_id: cm[2], app_area: area });
+      loadClarity(consentOf(pathname) === "all");
       if (window.clarity) {
         try {
           if (uid) window.clarity("identify", uid, undefined, pathname);

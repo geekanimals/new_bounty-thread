@@ -340,11 +340,23 @@ export default function BountyShell({ children, tone = "paper" }) {
     await creatorSignOut();
     router.replace("/creator/login");
   };
+  // jo tip ek baar × kiya, wo is device par dobara nahi aata (Clarity: × sabse zyada tap hota tha)
+  const tipText = pageTip ? String(pageTip.text || "") : needWaOnly ? "wa" : locked ? "ig" : "profile";
+  const tipGone = (txt) => {
+    try {
+      return (JSON.parse(window.localStorage.getItem("bounty_tips_closed") || "[]") || []).includes(String(txt).slice(0, 120));
+    } catch {
+      return false;
+    }
+  };
   const closeTip = () => {
     setTip(false);
     setTipHidden(true);
     try {
       window.sessionStorage.setItem("bounty_tip", "1");
+      const list = JSON.parse(window.localStorage.getItem("bounty_tips_closed") || "[]") || [];
+      const k = tipText.slice(0, 120);
+      if (!list.includes(k)) window.localStorage.setItem("bounty_tips_closed", JSON.stringify([...list, k].slice(-60)));
     } catch {
       /* ignore */
     }
@@ -769,7 +781,7 @@ export default function BountyShell({ children, tone = "paper" }) {
         )}
 
         {/* Sidekick ki baat — mobile par footer wale Rumi se, desktop par sidebar wale Rumi se (page par alag Rumi nahi) */}
-        {!tipHidden && (pageTip || tip) && (
+        {!tipHidden && (pageTip || tip) && !tipGone(tipText) && (
           <div className={`bs-tip ${pathname.startsWith("/creator/messages") ? "bs-tip--msg" : ""}`} role="status">
             <p>
               {pageTip ? (

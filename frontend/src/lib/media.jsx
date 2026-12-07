@@ -89,9 +89,10 @@ async function toR2(door, area, file, scope) {
  * area: campaign-files | review-proofs | post-media | payment-proofs (private)
  * fallback: { bucket, path } — R2 na chale to Supabase storage mein isi jagah (purana tareeka)
  */
-export async function uploadMedia(door, area, file0, { scope, fallback, compress = true, jpeg = false } = {}) {
+export async function uploadMedia(door, area, file0, { scope, fallback, compress = true, jpeg = false, maxSide } = {}) {
   const before = file0 ? file0.size : 0;
-  const file = compress ? await compressImage(file0, jpeg ? { maxSide: 1600, jpeg: true } : undefined) : file0;
+  // maxSide: chhoti jagah dikhne wali photo (campaign cover → 1200px) — card par 4s ki jagah turant khule
+  const file = compress ? await compressImage(file0, jpeg ? { maxSide: 1600, jpeg: true } : maxSide ? { maxSide, quality: 0.82 } : undefined) : file0;
   try {
     const d = await toR2(door, area, file, scope);
     return { url: d.url, key: d.key, path: d.key, where: "r2", size: file.size, before, type: file.type };

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { sb, call, fn, K, ls } from "./core";
 import { loadCreator, reloadProfile, signOut } from "./auth";
 import { authReturnUrl } from "@/lib/authReturn";
+import { gaEvent, gaAuth } from "@/lib/ga";
 
 /* ---------- Constants (purane app.js) ---------- */
 export const INSTAGRAM_APP_ID = "944216414793314";
@@ -50,6 +51,8 @@ export async function startInstagramConnect({ after } = {}) {
   // Desktop par browser hi — jis browser mein Instagram login hai wahan bhi sirf "Allow".
   // Wapsi kisi doosre browser mein ho to ticket se isi account se judta hai (finishInstagram).
   const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  gaEvent("instagram_connect_start", { logged_in: ticket ? "yes" : "no" });
+  await new Promise((r) => setTimeout(r, 200)); // GA event nikal jaye, phir Instagram
   window.location.href = "https://www.instagram.com/oauth/authorize/?" + p.toString() + (phone ? "" : "#weblink");
 }
 
@@ -117,6 +120,7 @@ async function doFinishInstagram(code, st) {
     }
     if (r.error) throw new Error(r.error.message);
     ls.set(K.igConnected, "1");
+    gaEvent("instagram_connected", { flow: "connect" });
   } else {
     const body = ticket ? { code, redirect_uri, ticket } : { code, redirect_uri };
     const r = await callOnce("instagram-login", body);
@@ -125,6 +129,8 @@ async function doFinishInstagram(code, st) {
     if (r.data && r.data.token_hash) {
       const v = await sb().auth.verifyOtp({ token_hash: r.data.token_hash, type: "magiclink" });
       if (v.error) throw new Error(v.error.message);
+      gaEvent("instagram_connected", { flow: "login" });
+      gaAuth(v.data && v.data.user, "instagram", "creator");
     } else if (ticket) {
       return { ok: true, signIn: true }; // jud gaya, par yahan login karna padega
     }

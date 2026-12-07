@@ -65,6 +65,12 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
       {/* ---------- Compact card (mobile, logged in) ---------- */}
       {!guest && mobile !== "dark" && (
         <article className="ck">
+          {/* photo (pehle mobile ke chhote card mein photo thi hi nahi) — poora card ck-more ke stretched link se tap hota hai */}
+          {c.img && (
+            <span className="ck-img" aria-hidden="true">
+              <img src={c.img} alt="" loading="lazy" decoding="async" width="400" height="130" />
+            </span>
+          )}
           <Link href={href} className="ck-title">
             {c.title}
           </Link>
@@ -98,6 +104,9 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
       <style>{`
         .cc-wrap { display: contents; }
         .ck { display: none; }
+        /* poora card tap ho (badge / photo / khaali jagah par bhi) — "stretched link" */
+        .cc, .ck { position: relative; }
+        .cc-btn::after, .ck-more::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 
         /* Visual (Figma: Home / Discover desktop) */
         .cc { display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; background: #f6e9cb; border: 1px solid #e6d5ae; box-shadow: 0 14px 26px -18px rgba(60,40,10,.55); transition: transform .2s, box-shadow .2s; }
@@ -122,6 +131,8 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
 
         /* Compact (Figma: Discover mobile) */
         .ck { flex-direction: column; padding: 14px 16px; border-radius: 18px; background: #fbf0d8; border: 1px solid #e6d5ae; box-shadow: 0 10px 22px -18px rgba(0,0,0,.5); }
+        .ck-img { display: block; height: 130px; margin: -14px -16px 12px; overflow: hidden; border-radius: 18px 18px 0 0; background: #e9d9b5; }
+        .ck-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
         .ck-title { font-size: 16px; font-weight: 700; color: #14231a; line-height: 1.3; }
         .ck-brand { margin: 2px 0 10px; font-size: 13px; color: #6b5a3a; }
         .ck-type { align-self: flex-start; padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #123b2a; background: #f6e2b5; }

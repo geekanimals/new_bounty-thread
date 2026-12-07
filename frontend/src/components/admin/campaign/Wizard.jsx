@@ -626,7 +626,7 @@ export async function uploadCampaignFile(file, kind = "file") {
   }
   let up;
   try {
-    up = await uploadMedia("admin", "campaign-files", file, { scope: kind === "cover" ? "cover" : kind === "wa" ? "wa" : "files", jpeg: kind === "wa", fallback: { bucket: "campaign-files", path } });
+    up = await uploadMedia("admin", "campaign-files", file, { scope: kind === "cover" ? "cover" : kind === "wa" ? "wa" : "files", jpeg: kind === "wa", maxSide: kind === "cover" ? 1200 : undefined, fallback: { bucket: "campaign-files", path } });
   } catch (e) {
     throw new Error(`Couldn't upload ${file.name}: ${e.message}`);
   }

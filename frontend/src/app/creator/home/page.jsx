@@ -286,7 +286,8 @@ export default function CreatorHome() {
           .hm-mbox .hm-list li + li a { border-top-color: rgba(232,176,74,.3); }
           .hm-label--world { margin: 22px 0 10px; }
 
-          .hm-mcamp { display: flex; overflow: hidden; border-radius: 16px; background: rgba(10,34,25,.72); border: 1px solid rgba(232,176,74,.45); }
+          .hm-mcamp__btn::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+          .hm-mcamp { position: relative; display: flex; overflow: hidden; border-radius: 16px; background: rgba(10,34,25,.72); border: 1px solid rgba(232,176,74,.45); }
           .hm-mcamp > img { width: 120px; flex-shrink: 0; object-fit: cover; }
           .hm-mcamp__body { flex: 1; min-width: 0; padding: 12px 12px 12px 15px; }
           .hm-mcamp__eye { margin: 0; font-family: var(--bx-jak); font-size: 11px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: #e8b04a; }

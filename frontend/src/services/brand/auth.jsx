@@ -13,6 +13,7 @@ import { signOutDoor } from "@/lib/supabase";
 import { clearNotifications } from "./notifications";
 import { resetDashCache } from "./dashboard";
 import { initials, gradFor, isLive } from "./helpers";
+import { gaAuth } from "@/lib/ga";
 import { authReturnUrl } from "@/lib/authReturn";
 
 /* ---------- Store (har component mein ek hi brand state) ---------- */
@@ -150,6 +151,7 @@ export async function signIn(email, password) {
   const s = await loadBrand({ force: true });
   if (!s.loggedIn) throw new Error(s.error || "Couldn't sign you in. Try again.");
   track("login", { method: "password", door: "brand" });
+  gaAuth(null, "password", "brand");
   return s;
 }
 
@@ -167,6 +169,7 @@ export async function verifyOtp(phone, code, { name = "", org = "" } = {}) {
   const s = await loadBrand({ force: true });
   if (!s.loggedIn) throw new Error(s.error || "Couldn't sign you in. Try again.");
   track("login", { method: "whatsapp_otp", door: "brand" });
+  gaAuth(v.data && v.data.user, "whatsapp_otp", "brand");
   return s;
 }
 
@@ -217,6 +220,7 @@ export async function finishFacebookLogin() {
   const s = await loadBrand({ force: true });
   if (!s.loggedIn) return s.error || "Couldn't sign you in.";
   track("login", { method: "facebook", door: "brand" });
+  gaAuth(v.data && v.data.user, "facebook", "brand");
   return "";
 }
 

@@ -7,6 +7,7 @@
  */
 import { api, sb, fn } from "./core";
 import { saveIgEdits } from "./instagram";
+import { gaOnOk } from "@/lib/ga";
 
 /** Media kit mein max pinned posts (purana "Pin your best work · up to 6") */
 export const MAX_PINS = 6;
@@ -169,7 +170,8 @@ export async function publishToInstagram(body) {
 }
 
 /** Campaign post ko campaign par record karo (brief check + brand report) */
-export const recordCampaignPost = (participationId, payload) => api("record_campaign_post", { p_participation: participationId, p_payload: payload });
+export const recordCampaignPost = (participationId, payload) =>
+  gaOnOk(api("record_campaign_post", { p_participation: participationId, p_payload: payload }), "post_link_added", { participation_id: participationId, media_type: payload && payload.media_type });
 
 /** @user list saaf karo */
 export const igUsers = (s) =>

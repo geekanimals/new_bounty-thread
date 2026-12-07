@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uploadMedia } from "@/lib/media";
 import { useRpc } from "@/lib/supabase";
+import { gaEvent, gaOnOk } from "@/lib/ga";
 import { DOOR, sb, call, api, apiCreator, myUserId, K, ls } from "./core";
 import { useCreator } from "./auth";
 import { shotSha, shotDupMessage, rememberShot } from "@/lib/proofShot";
@@ -172,6 +173,7 @@ export async function applyTo(campaignId, profile) {
     }
     return { error: msg };
   }
+  gaEvent("campaign_apply", { campaign_id: campaignId });
   return { ok: true };
 }
 
@@ -189,16 +191,17 @@ export function takeApply() {
  * ===================================================================== */
 /** Invite: accept / pass (api.respond_to_campaign) */
 export const respondToInvite = (participation, accept, reason) =>
-  api("respond_to_campaign", { p_participation: participation, p_accept: accept, p_reason: accept ? null : reason });
+  gaOnOk(api("respond_to_campaign", { p_participation: participation, p_accept: accept, p_reason: accept ? null : reason }), accept ? "invite_accept" : "invite_decline", { participation_id: participation });
 /** Agreement padho (api.get_my_contract) */
 export const getContract = (participation) => api("get_my_contract", { p_participation: participation });
 /** Agreement sign (api.sign_contract_v2) */
 export const signContract = (participation, { name, termsAck }) =>
-  api("sign_contract_v2", { p_participation: participation, p_signature_name: name, p_asci_ack: true, p_terms_ack: termsAck });
+  gaOnOk(api("sign_contract_v2", { p_participation: participation, p_signature_name: name, p_asci_ack: true, p_terms_ack: termsAck }), "contract_signed", { participation_id: participation });
 /** Naya / edit address is campaign ke liye (api.upsert_address, correlation ui-campaign) */
 export const saveCampaignAddress = (payload) => api("upsert_address", { p_payload: payload, p_correlation: "ui-campaign" });
 /** Campaign ka delivery address pakka (api.confirm_campaign_address) */
-export const confirmAddress = (participation, addressId) => api("confirm_campaign_address", { p_participation: participation, p_address_id: addressId });
+export const confirmAddress = (participation, addressId) =>
+  gaOnOk(api("confirm_campaign_address", { p_participation: participation, p_address_id: addressId }), "address_confirmed", { participation_id: participation });
 /** Is campaign ke products (stock ke saath) + maine kya chuna (api.my_products) */
 export const getMyProducts = (participation) => api("my_products", { p_participation: participation });
 /** Products chuno / badlo (api.pick_products) — stock khatam ho to error aata hai */
@@ -211,11 +214,13 @@ export const feeMyOffer = (participation, amount, note) => api("fee_my_offer", {
 /** team ka offer maan liya */
 export const feeMyAccept = (participation) => api("fee_my_accept", { p_participation: participation });
 /** Package mil gaya (api.creator_mark_received) */
-export const markReceived = (participation) => api("creator_mark_received", { p_participation: participation });
+export const markReceived = (participation) => gaOnOk(api("creator_mark_received", { p_participation: participation }), "product_received", { participation_id: participation });
 /** Draft video bhejo (api.submit_campaign_video) */
-export const submitVideo = (participation, url, note) => api("submit_campaign_video", { p_participation: participation, p_url: url, p_note: note || null });
+export const submitVideo = (participation, url, note) =>
+  gaOnOk(api("submit_campaign_video", { p_participation: participation, p_url: url, p_note: note || null }), "video_submitted", { participation_id: participation });
 /** Post ka link (api.record_campaign_post) — payload { media_type, permalink, caption } */
-export const recordPost = (participation, payload) => api("record_campaign_post", { p_participation: participation, p_payload: payload });
+export const recordPost = (participation, payload) =>
+  gaOnOk(api("record_campaign_post", { p_participation: participation, p_payload: payload }), "post_link_added", { participation_id: participation, media_type: payload && payload.media_type });
 
 /** Story ka screenshot (R2 par) → api.record_campaign_post({ media_type: "story", screenshot_url }) — story ka proof yahi hai */
 export async function recordStoryShot(participation, campaignId, file, caption = "") {

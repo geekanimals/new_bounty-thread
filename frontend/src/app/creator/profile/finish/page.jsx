@@ -61,10 +61,10 @@ export default function FinishProfile() {
                 ○ Instagram (media kit) — connect ›
               </Link>
             ) : (
-              <span className="fp-box is-ok">✓ Instagram connected (media kit)</span>
+              <Link href="/creator/profile/instagram" className="fp-box is-ok">✓ Instagram connected (media kit) ›</Link>
             )}
-            <span className={`fp-box ${waOk ? "is-ok" : "fp-box--todo"}`}>{waOk ? "✓ WhatsApp connected" : "○ WhatsApp — connect"}</span>
-            <span className={`fp-box ${c.req?.complete ? "is-ok" : "fp-box--opt"}`}>{c.req?.complete ? "✓ Profile complete" : "○ Profile complete (optional)"}</span>
+            <Link href="/creator/profile/contact" className={`fp-box ${waOk ? "is-ok" : "fp-box--todo"}`}>{waOk ? "✓ WhatsApp connected ›" : "○ WhatsApp — connect ›"}</Link>
+            <a href="#fp-left" className={`fp-box ${c.req?.complete ? "is-ok" : "fp-box--opt"}`}>{c.req?.complete ? "✓ Profile complete" : "○ Profile complete (optional) ›"}</a>
           </div>
           <p className="fp-note">
             {locked
@@ -73,7 +73,7 @@ export default function FinishProfile() {
           </p>
         </div>
 
-        <h2 className="fp-sub">{left.length} things left to finish</h2>
+        <h2 className="fp-sub" id="fp-left">{left.length} things left to finish</h2>
         <ul className="fp-list">
           {items.map((t) => (
             <li key={t.key}>
