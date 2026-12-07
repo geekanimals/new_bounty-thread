@@ -3,23 +3,24 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import CampaignCard from "@/components/creator/CampaignCard";
-import { useSession, useMyIg, isLive, needsMe, stepOf, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, coverOf, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers } from "@/services/creator";
-import { RumiTip } from "@/components/creator/OnboardShell";
-import { stepsFor, DREAM_BRANDS, TYPE_LABEL, getSidekick } from "@/components/creator/data";
+import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers } from "@/services/creator";
+import { getSidekick } from "@/components/creator/data";
 import { ArrowRight } from "@/components/ui/Icons";
 import { holdSteps } from "@/components/creator/ApplySteps";
 
-/* stage → card par chhoti line (Figma "note") */
+/* stage → chhoti line */
 const stageNote = (m) => STAGE_TXT[m.stage] || String(m.stage || "").replace(/_/g, " ");
+/* kitni campaign poori → level ka naam */
+const levelName = (n) => (n >= 7 ? "Pro Creator" : n >= 4 ? "Star Creator" : n >= 2 ? "Rising Creator" : "New Creator");
 
 /**
- * /creator/home — "Your next move" (Figma: 1 · Home — desktop + mobile)
- * Data purane Bounty home jaisa: get_my_campaigns · list_open_campaigns · get_my_profile · get_profile_requirements · campaign_covers
- * + Instagram (social_accounts). Locked = Instagram abhi connect nahi.
+ * /creator/home — options home (My Adventure · Active Quest · 6 tiles)
+ * Data: get_my_campaigns · list_open_campaigns · get_my_profile · get_profile_requirements · social_accounts
+ * Level = poori hui campaigns + 1 · ring / bar = profile kitna poora (asli data)
+ * "Ask <sidekick>" → site ka sidekick chat (BountyShell "bounty-rumi" event)
  */
 export default function CreatorHome() {
-  const [s] = useSession(); // sirf sidekick (Pip/Rumi…) ke liye
+  const [s] = useSession();
   const sk = getSidekick(s.sidekick);
   const ig = useMyIg();
   const mine = useMyCampaignRows();
@@ -29,293 +30,175 @@ export default function CreatorHome() {
   const covers = useCovers();
   const locked = !ig.loading && !ig.acct;
 
-  // Greeting browser ke time se (prerender par Date nahi)
-  const [greet, setGreet] = useState("Hello");
-  useEffect(() => {
-    const h = new Date().getHours();
-    setGreet(h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening");
-  }, []);
-
   const p = prof.data || {};
-  // naam: profile → Instagram ka naam → Instagram username ("creator" sirf tab jab kuch na ho)
   const firstName = String((p.personal || {}).first_name || (p.professional || {}).display_name || ig.acct?.name || ig.acct?.username || "").split(" ")[0];
-  // campaigns sirf us Instagram account ki jo khula hai (purane app jaisa)
   const handle = String(ig.acct?.username || "").toLowerCase();
   const myList = (Array.isArray(mine.data) ? mine.data : []).filter((c) => !c.applied_profile || !handle || String(c.applied_profile).toLowerCase().replace(/^@/, "") === handle);
-  const running = myList.filter(isLive);
   const yours = needsMe(myList);
   const progress = profileProgress(req.data, prof.data, !!ig.acct);
+  const pct = progress ? progress.pct : 0;
+  const doneN = myList.filter((c) => ["completed", "published"].includes(String(c.stage))).length;
+  const level = doneN + 1;
   const openList = open.list;
-  const fresh = openList.filter((x) => !x.my_stage && !x.applications_closed).map((x) => homeCard(x, covers)).sort((a, b) => a.elig - b.elig);
-  const picks = fresh.slice(0, 3);
-  const first = picks[0];
-  const firstOk = !locked && first?.eligible;
-  const dreams = Array.isArray(p.dream_brands) ? p.dream_brands.slice(0, 5) : [];
-  // dream brand ki photo (naam match ho to apni photo, warna naam)
-  const dreamImg = (x) => DREAM_BRANDS.find((b) => b.name.toLowerCase().replace(/[^a-z]/g, "") === String(x.submitted_brand_name || "").toLowerCase().replace(/[^a-z]/g, ""))?.img;
+  const fresh = openList.filter((x) => !x.my_stage && !x.applications_closed).map((x) => homeCard(x, covers));
 
-  // "Next step" card — purane buildHome jaisa ek hi kaam jo abhi zaroori hai
-  // Apply kiya par on hold (profile mein kuch missing) → sabse pehle wahi poora karwao
+  // Active Quest — abhi ka sabse zaroori kaam (pehle wale "Next step" jaisa)
   const held = openList.find((x) => x.my_stage === "applied" && x.eligibility && x.eligibility.eligible === false && holdSteps(x.eligibility).steps > 0);
   const heldN = held ? holdSteps(held.eligibility).steps : 0;
   let act;
-  if (held) act = { tag: "Action needed", red: true, t: `Your application for ${held.name || "a campaign"} is on hold`, s: `${heldN || 1} quick step${heldN === 1 ? "" : "s"} left to send it to the brand.`, b: "Finish now", href: `/creator/discover/${held.campaign_id}` };
-  else if (locked) act = { tag: "Action needed", red: true, t: "Connect Instagram to apply", s: "Explore freely — brands check real reach when you apply.", b: "Connect Instagram", href: "/creator/onboarding/meta" };
-  else if (yours[0]) act = { tag: "Action needed", red: true, t: `${yours[0].brand ? yours[0].brand + " · " : ""}${STAGE_SHORT[yours[0].stage] || yours[0].campaign || "Campaign"}`, s: stageNote(yours[0]), b: "Open brief", href: `/creator/my-campaigns/${yours[0].participation_id || yours[0].campaign_id}` };
-  else if (progress && !progress.complete) act = { tag: "Next step", t: `Your profile is ${progress.pct}% complete`, s: "Brands pick complete profiles first", b: "Finish profile", href: "/creator/profile/finish" };
-  else act = { tag: "Next step", t: "Find your next campaign", s: `${fresh.length} campaigns open for you`, b: "Explore campaigns", href: "/creator/discover" };
-  const loading = mine.loading || ig.loading;
+  if (held) act = { red: true, t: `Your application for ${held.name || "a campaign"} is on hold`, s: `${heldN || 1} quick step${heldN === 1 ? "" : "s"} left to send it to the brand.`, href: `/creator/discover/${held.campaign_id}` };
+  else if (locked) act = { red: true, t: "Connect Instagram to apply", s: "Brands check your real reach when you apply.", href: "/creator/onboarding/meta" };
+  else if (yours[0]) act = { red: true, t: `${yours[0].brand ? yours[0].brand + " · " : ""}${STAGE_SHORT[yours[0].stage] || yours[0].campaign || "Campaign"}`, s: stageNote(yours[0]), href: `/creator/my-campaigns/${yours[0].participation_id || yours[0].campaign_id}` };
+  else if (progress && !progress.complete) act = { t: `Your profile is ${progress.pct}% complete`, s: "Brands pick complete profiles first.", href: "/creator/profile/finish" };
+  else act = { t: "Complete your next campaign", s: `${fresh.length} campaign${fresh.length === 1 ? "" : "s"} open for you right now.`, href: "/creator/discover" };
 
-  // Chal rahi campaigns ki list (desktop card + mobile box dono mein)
-  const runningList = (
-    <ul className="hm-list">
-      {running.slice(0, 4).map((m) => {
-        const steps = stepsFor(m);
-        const idx = steps.findIndex((x) => x.key === stepOf(m));
-        return (
-          <li key={m.participation_id || m.campaign_id}>
-            <Link href={`/creator/my-campaigns/${m.participation_id || m.campaign_id}`}>
-              <img
-                src={coverOf({ campaign_id: m.campaign_id, brand: m.brand, name: m.campaign, product: m.product, category: m.category }, covers)}
-                alt=""
-                onError={(e) => (e.currentTarget.src = coverOf({ brand: m.brand, name: m.campaign, product: m.product, category: m.category }))}
-              />
-              <span className="hm-list__txt">
-                <strong>{m.campaign || "Campaign"}</strong>
-                <small className={m.stage === "changes_requested" ? "is-red" : ""}>{stageNote(m)}</small>
-                <span className="hm-steps" aria-label={`Step ${idx + 1} of ${steps.length}`}>
-                  {steps.map((st, i) => (
-                    <i key={st.key} className={i <= idx ? "is-on" : ""} />
-                  ))}
-                </span>
-              </span>
-              <ArrowRight size={14} />
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-  const emptyRun = <p className="hm-empty">{loading ? "Loading your campaigns…" : mine.error ? "Couldn't load your campaigns — please refresh the page." : "No active campaigns yet — apply to one below."}</p>;
+  const tiles = [
+    { k: "camp", icon: "🏆", t: "Campaigns", d: "Find and manage brand work", href: "/creator/discover" },
+    { k: "kit", icon: "📸", t: "Media Kit", d: "Your Instagram profile and work", href: "/creator/media-kit" },
+    { k: "dream", icon: "⭐", t: "My Dreams", d: "Your dream brand board", href: "/creator/profile/dream-brands" },
+    { k: "skills", icon: "📚", t: "My Skills", d: "Your skills and resources", href: "/creator/profile/skills" },
+    { k: "journey", icon: "🏅", t: "My Journey", d: "Every campaign, step by step", href: "/creator/my-campaigns" },
+    { k: "ask", icon: null, t: `Ask ${sk.name}`, d: "Get help, discover and plan", ask: true },
+  ];
+  const openSidekick = () => window.dispatchEvent(new Event("bounty-rumi"));
+
+  // ring ka gol (SVG)
+  const R = 26, C = 2 * Math.PI * R;
+
+  // naam browser par (prerender ke baad)
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   return (
     <BountyShell tone="forest">
       <title>Home — Bounty</title>
 
-      <p className="hm-hi">
-        {greet}, {firstName ? firstName.toLowerCase() : "creator"}.
-      </p>
-      <h1 className="hm-title">Your next move.</h1>
-
-      <div className="hm-top">
-        {/* Next step */}
-        <section className="hm-next">
-          <span className={`hm-badge ${act.red ? "hm-badge--red" : ""}`}>{act.tag}</span>
-          <h2>{act.t}</h2>
-          <p>⏳ {act.s}</p>
-          <Link href={act.href} className="hm-cream">
-            {act.b} →
-          </Link>
-        </section>
-
-        {/* Active campaigns — desktop card */}
-        <section className="hm-active">
-          <div className="hm-active__head">
-            <h2>Active campaigns · {running.length} in progress</h2>
-            {running.length > 0 && (
-              <Link href="/creator/my-campaigns" className="hm-link">
-                All <ArrowRight size={12} />
-              </Link>
-            )}
-          </div>
-          {running.length === 0 ? emptyRun : runningList}
-        </section>
-      </div>
-
-      {/* Mobile: Active campaigns (label + box) */}
-      <div className="hm-m">
-        <p className="hm-label">— Active campaigns —</p>
-        <p className="hm-count">{running.length} in progress</p>
-        <div className="hm-mbox">{running.length === 0 ? emptyRun : runningList}</div>
-      </div>
-
-      {picks.length > 0 && (
-        <>
-          <p className="hm-label hm-label--world">— Made for your world —</p>
-
-          {/* Desktop: 3 cards */}
-          <div className="hm-grid">
-            {picks.map((c) => (
-              <CampaignCard key={c.id} c={c} href={`/creator/discover/${c.id}`} locked={locked} />
-            ))}
-          </div>
-
-          {/* Mobile: ek dark campaign card (purane jaisa: eligible / potential / not yet) */}
-          <article className="hm-mcamp">
-            <img src={first.img} alt="" />
-            <div className="hm-mcamp__body">
-              <p className="hm-mcamp__eye">Campaign</p>
-              <h3>{first.title}</h3>
-              <p className="hm-mcamp__type">
-                🎁 {TYPE_LABEL[first.type]} · {first.type === "paid" ? "Fee" : "Product"}
-              </p>
-              <span className={`hm-mcamp__pill ${firstOk ? "is-ok" : ""}`}>{firstOk ? "✓ You match" : "✨ Open to apply"}</span>
-              <div className="hm-mcamp__foot">
-                <p>{firstOk ? "You can apply now" : "Tap to apply in 30 seconds"}</p>
-                <Link href={`/creator/discover/${first.id}`} className="hm-mcamp__btn">
-                  Explore
-                </Link>
-              </div>
-            </div>
-          </article>
-        </>
-      )}
-
-      {/* Dream brand board (mobile + desktop dono) */}
-      <div className="hm-m hm-m--all">
-        <p className="hm-label">— Your dream brand board —</p>
-        <div className="hm-mbox hm-dream">
-          {dreams.length ? (
-            <div className="hm-dream__row">
-              {dreams.slice(0, 3).map((b, i) =>
-                dreamImg(b) ? <img key={i} src={dreamImg(b)} alt={b.submitted_brand_name} /> : <span key={i} className="hm-dream__name">{b.submitted_brand_name}</span>
-              )}
-            </div>
-          ) : (
-            <p>Pick up to 5 brands you&apos;d love to work with — private to you.</p>
-          )}
-          <Link href="/creator/profile/dream-brands" className="hm-dream__link">
-            {dreams.length ? "Edit board →" : "Add dream brands →"}
-          </Link>
+      <div className="hh-hi">
+        <img src={sk.img} alt="" className="hh-hi__sk" />
+        <div>
+          <h1>Hey {ready && firstName ? firstName : "creator"}! 👋</h1>
+          <p>Ready for your next adventure?</p>
         </div>
       </div>
 
-      <div className="hm-bottom">
-        <section className="hm-kit">
-          <h2>Your media kit</h2>
-          <p>Your Instagram numbers, ready to send to brands.</p>
-          <Link href="/creator/media-kit" className="hm-cream hm-kit__btn">
-            View media kit
-          </Link>
-        </section>
-        <RumiTip className="hm-rumi" name={sk.name} img={sk.img} text="Keep your media kit updated for better brand matches!" />
+      {/* My Adventure */}
+      <Link href={progress && !progress.complete ? "/creator/profile/finish" : "/creator/profile"} className="hh-card hh-adv">
+        <span className="hh-adv__icon" aria-hidden>🌿</span>
+        <span className="hh-adv__mid">
+          <strong>My Adventure</strong>
+          <small>
+            Level {level} · {levelName(doneN)}
+          </small>
+          <span className="hh-bar" aria-label={`Profile ${pct}% complete`}>
+            <i style={{ width: `${pct}%` }} />
+          </span>
+          <small className="hh-adv__sub">Profile {pct}% complete</small>
+        </span>
+        <span className="hh-ring" aria-hidden>
+          <svg viewBox="0 0 64 64" width="64" height="64">
+            <circle cx="32" cy="32" r={R} className="hh-ring__bg" />
+            <circle cx="32" cy="32" r={R} className="hh-ring__fg" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} transform="rotate(-90 32 32)" />
+          </svg>
+          <b>{pct}%</b>
+        </span>
+      </Link>
+
+      {/* Active Quest */}
+      <Link href={act.href} className={`hh-card hh-quest ${act.red ? "is-red" : ""}`}>
+        <span className="hh-quest__icon" aria-hidden>🧭</span>
+        <span className="hh-quest__mid">
+          <strong>Active Quest</strong>
+          <span className="hh-quest__t">{act.t}</span>
+          <small>{act.s}</small>
+        </span>
+        <ArrowRight size={18} />
+      </Link>
+
+      {/* Options */}
+      <div className="hh-grid">
+        {tiles.map((x) =>
+          x.ask ? (
+            <button key={x.k} type="button" className="hh-card hh-tile" onClick={openSidekick}>
+              <img src={sk.img} alt="" className="hh-tile__sk" />
+              <span>
+                <strong>{x.t}</strong>
+                <small>{x.d}</small>
+              </span>
+            </button>
+          ) : (
+            <Link key={x.k} href={x.href} className="hh-card hh-tile">
+              <span className="hh-tile__icon" aria-hidden>
+                {x.icon}
+              </span>
+              <span>
+                <strong>{x.t}</strong>
+                <small>{x.d}</small>
+              </span>
+            </Link>
+          )
+        )}
       </div>
 
-      <p className="hm-quote">
-        Get discovered by brands you love.
-        <br />
-        Build the creator career you want.
-      </p>
-
       <style>{`
-        /* ---------- Desktop (Figma 1440) ---------- */
-        .hm-hi { margin: 2px 0 0; text-align: center; font-size: 14px; color: #3e4b52; }
-        .hm-title { margin: 2px 0 0; text-align: center; font-family: var(--bx-serif); font-size: 40px; font-weight: 600; letter-spacing: -0.4px; line-height: 1.2; color: #14231a; }
-        .hm-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; margin-top: 26px; }
-        .hm-next { padding: 24px 22px 22px; border-radius: 16px; background: #123524; border: 1px solid rgba(232,176,74,.55); color: #fbf3e2; box-shadow: 0 16px 30px -22px rgba(0,0,0,.6); }
-        .hm-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #2e9c94; color: #fff; font-family: var(--bx-jak); font-size: 11px; font-weight: 700; line-height: 1.3; }
-        .hm-badge--red { background: #e0392f; }
-        .hm-next h2 { margin: 12px 0 6px; font-family: var(--bx-serif); font-size: 20px; font-weight: 600; color: #fbf3e2; }
-        .hm-next p { margin: 0 0 18px; font-size: 14px; color: #d9cdb2; }
-        .hm-cream { display: inline-flex; align-items: center; height: 38px; padding: 0 18px; border-radius: 999px; background: #fbf3e2; color: #14231a; font-family: var(--bx-jak); font-size: 14px; font-weight: 700; box-shadow: 0 6px 16px -10px rgba(0,0,0,.5); }
-        .hm-active { padding: 22px 20px; border-radius: 16px; background: #fbf1dc; border: 1px solid #e6d5ae; }
-        .hm-active__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-        .hm-active h2 { font-family: var(--bx-serif); font-size: 17px; font-weight: 600; color: #14231a; }
-        .hm-link { display: inline-flex; align-items: center; gap: 4px; font-family: var(--bx-jak); font-size: 12.5px; font-weight: 700; color: #2e9c94; white-space: nowrap; }
-        .hm-empty { margin: 14px 0 0; font-size: 14.5px; color: #3e4b52; }
-        .hm-list { list-style: none; margin: 8px 0 0; padding: 0; }
-        .hm-list a { display: flex; align-items: center; gap: 12px; padding: 8px 0; color: #7a6a4a; }
-        .hm-list li + li a { border-top: 1px dashed #e2d3b0; }
-        .hm-list img { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
-        .hm-list__txt { flex: 1; min-width: 0; color: #14231a; }
-        .hm-list__txt strong { display: block; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .hm-list__txt small { display: block; font-size: 12.5px; color: #3e4b52; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .hm-list__txt small.is-red { color: #b8401f; font-weight: 600; }
-        .hm-steps { display: flex; gap: 3px; margin-top: 5px; }
-        .hm-steps i { flex: 1; max-width: 24px; height: 4px; border-radius: 3px; background: #e6d8b8; }
-        .hm-steps i.is-on { background: #2e9c94; }
+        /* ---------- Desktop / tablet (cream cards, purani theme) ---------- */
+        .hh-hi { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; }
+        .hh-hi__sk { width: 56px; height: 56px; border-radius: 50%; object-fit: contain; background: #fbf1dc; border: 2px solid #e8b04a; flex-shrink: 0; }
+        .hh-hi h1 { margin: 0; font-family: var(--bx-serif); font-size: 30px; font-weight: 600; line-height: 1.2; color: #14231a; }
+        .hh-hi p { margin: 2px 0 0; font-size: 14.5px; color: #3e4b52; }
 
-        .hm-label { margin: 0; text-align: center; font-family: var(--bx-serif); font-size: 12px; font-weight: 600; letter-spacing: 1.7px; text-transform: uppercase; color: #14231a; }
-        .hm-label--world { margin: 34px 0 22px; }
-        .hm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+        .hh-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 18px; border-radius: 16px; background: #fbf1dc; border: 1px solid #e6d5ae; color: #14231a; text-align: left; box-shadow: 0 12px 24px -20px rgba(0,0,0,.45); transition: transform .15s ease, box-shadow .15s ease; }
+        .hh-card:hover { transform: translateY(-1px); box-shadow: 0 16px 28px -18px rgba(0,0,0,.5); }
+        .hh-card strong { display: block; font-family: var(--bx-serif); font-size: 18px; font-weight: 600; color: #14231a; }
+        .hh-card small { display: block; font-size: 13px; line-height: 1.35; color: #3e4b52; }
 
-        .hm-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: center; margin-top: 26px; }
-        .hm-kit { padding: 18px 16px; border-radius: 16px; background: #fbf1dc; border: 1px solid #e6d5ae; }
-        .hm-kit h2 { font-family: var(--bx-serif); font-size: 17px; font-weight: 600; color: #14231a; }
-        .hm-kit p { margin: 12px 0 0; font-size: 14px; color: #14231a; }
-        .hm-kit__btn { margin-top: 12px; height: 34px; font-size: 13px; }
-        .hm-rumi { display: flex; align-items: center; gap: 10px; }
-        .hm-rumi img { width: 56px; height: 56px; object-fit: contain; flex-shrink: 0; }
-        .hm-rumi p { margin: 0; padding: 10px 14px; max-width: 240px; border-radius: 16px; background: #fffdf6; border: 1px solid #e2d3b0; font-family: var(--bx-serif); font-style: italic; font-size: 13.5px; line-height: 1.4; color: #14231a; box-shadow: 0 8px 20px -14px rgba(0,0,0,.45); }
-        .hm-rumi b { font-style: normal; font-weight: 700; color: #b8452f; }
+        .hh-adv { background: #123524; border-color: rgba(232,176,74,.55); color: #fbf3e2; }
+        .hh-adv strong { color: #fbf3e2; font-size: 20px; }
+        .hh-adv small { color: #d9cdb2; }
+        .hh-adv__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(251,243,226,.1); font-size: 26px; flex-shrink: 0; }
+        .hh-adv__mid { flex: 1; min-width: 0; }
+        .hh-bar { display: block; height: 8px; margin: 8px 0 4px; border-radius: 999px; background: rgba(251,243,226,.18); overflow: hidden; }
+        .hh-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #e8b04a, #f6d98b); }
+        .hh-adv__sub { font-size: 12px !important; }
+        .hh-ring { position: relative; width: 64px; height: 64px; flex-shrink: 0; }
+        .hh-ring__bg { fill: none; stroke: rgba(251,243,226,.18); stroke-width: 6; }
+        .hh-ring__fg { fill: none; stroke: #e8b04a; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+        .hh-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--bx-jak); font-size: 14px; font-weight: 800; color: #fbf3e2; }
 
-        /* Mobile-only pieces */
-        .hm-m, .hm-mcamp { display: none; }
-        /* Mobile jaisa: dream board + quote desktop par bhi */
-        .hm-m--all { display: block; margin-top: 30px; }
-        .hm-m--all .hm-label { margin-bottom: 12px; }
-        .hm-m--all .hm-mbox { padding: 16px 18px; border-radius: 16px; background: #fbf1dc; border: 1px solid #e6d5ae; }
-        .hm-dream { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .hm-dream p { margin: 0; font-size: 14px; color: #14231a; }
-        .hm-dream__row { display: flex; gap: 8px; }
-        .hm-dream__row img { width: 64px; height: 40px; border-radius: 8px; object-fit: cover; }
-        .hm-dream__name { display: inline-grid; place-items: center; min-width: 48px; height: 40px; padding: 0 10px; border-radius: 10px; background: #f3e6c6; color: #14231a; font-size: 12px; font-weight: 700; }
-        .hm-dream__link { flex-shrink: 0; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 700; color: #2e9c94; }
-        .hm-quote { margin: 30px 0 6px; text-align: center; font-family: var(--bx-serif); font-style: italic; font-size: 20px; line-height: 1.37; color: #7a6a4a; }
+        .hh-quest { margin-top: 12px; }
+        .hh-quest__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #f3e6c6; font-size: 22px; flex-shrink: 0; }
+        .hh-quest__mid { flex: 1; min-width: 0; }
+        .hh-quest strong { font-size: 13px; font-family: var(--bx-jak); font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #2e9c94; }
+        .hh-quest.is-red strong { color: #c0392b; }
+        .hh-quest__t { display: block; margin: 2px 0; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; color: #14231a; }
+        .hh-quest svg { flex-shrink: 0; color: #2e9c94; }
 
-        @media (max-width: 1100px) { .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 900px) { .hm-top, .hm-bottom { grid-template-columns: minmax(0, 1fr); } }
+        .hh-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+        .hh-tile { align-items: flex-start; min-height: 96px; cursor: pointer; font: inherit; }
+        .hh-tile__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #f3e6c6; font-size: 22px; flex-shrink: 0; }
+        .hh-tile__sk { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; background: #f3e6c6; flex-shrink: 0; }
 
-        /* ---------- Mobile (Figma 390, dark jungle) ---------- */
+        @media (max-width: 1000px) { .hh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+        /* ---------- Mobile (dark jungle, purani theme) ---------- */
         @media (max-width: 767px) {
-          .hm-hi { margin: 4px 0 0; color: #d9cdb2; }
-          .hm-title { font-size: 34px; letter-spacing: -0.3px; color: #fbf3e2; }
-          .hm-top { display: block; margin-top: 18px; }
-          .hm-next { padding: 16px 18px 18px; background: rgba(10,34,25,.55); border: 1.5px solid #e8b04a; }
-          .hm-next h2 { margin-top: 10px; }
-          .hm-next p { margin-bottom: 14px; }
-          .hm-active, .hm-grid, .hm-label--world + .hm-grid { display: none; }
-          .hm-m { display: block; margin-top: 20px; }
-          .hm-label { color: #f6d98b; }
-          .hm-count { margin: 3px 0 10px; text-align: center; font-size: 13px; color: #d9cdb2; }
-          .hm-mbox { padding: 12px 14px; border-radius: 14px; background: rgba(10,34,25,.6); border: 1px solid rgba(232,176,74,.45); color: #d9cdb2; }
-          .hm-mbox .hm-empty { margin: 0; font-size: 14.5px; color: #d9cdb2; }
-          .hm-mbox .hm-list { margin: 0; }
-          .hm-mbox .hm-list__txt { color: #fbf3e2; }
-          .hm-mbox .hm-list__txt small { color: #d9cdb2; }
-          .hm-mbox .hm-list li + li a { border-top-color: rgba(232,176,74,.3); }
-          .hm-label--world { margin: 22px 0 10px; }
-
-          .hm-mcamp__btn::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-          .hm-mcamp { position: relative; display: flex; overflow: hidden; border-radius: 16px; background: rgba(10,34,25,.72); border: 1px solid rgba(232,176,74,.45); }
-          .hm-mcamp > img { width: 120px; flex-shrink: 0; object-fit: cover; }
-          .hm-mcamp__body { flex: 1; min-width: 0; padding: 12px 12px 12px 15px; }
-          .hm-mcamp__eye { margin: 0; font-family: var(--bx-jak); font-size: 11px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: #e8b04a; }
-          .hm-mcamp h3 { margin: 2px 0 4px; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; color: #fbf3e2; }
-          .hm-mcamp__type { margin: 0 0 8px; font-size: 13px; color: #d9cdb2; }
-          .hm-mcamp__pill { display: inline-block; padding: 3px 10px; border-radius: 999px; border: 1px solid #c55a49; background: rgba(184,64,31,.18); font-family: var(--bx-jak); font-size: 11px; font-weight: 700; color: #f3a08f; }
-          .hm-mcamp__pill.is-ok { border-color: #3fae7a; background: rgba(47,143,91,.2); color: #9be3bd; }
-          .hm-mcamp__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-          .hm-mcamp__foot p { margin: 0; max-width: 120px; font-family: var(--bx-serif); font-style: italic; font-size: 11.5px; line-height: 1.25; color: #d9cdb2; }
-          .hm-mcamp__btn { display: inline-flex; align-items: center; height: 32px; padding: 0 13px; border-radius: 999px; border: 1.5px solid #3fd9e8; color: #fbf3e2; font-family: var(--bx-jak); font-size: 12px; font-weight: 700; }
-
-          .hm-dream { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 15px; }
-          .hm-dream__name { display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 12px; background: rgba(251,243,226,.14); color: #fbf3e2; font-size: 11px; font-weight: 700; }
-          .hm-dream p { margin: 0; max-width: 180px; font-size: 14px; line-height: 1.32; color: #fbf3e2; }
-          .hm-dream__row { display: flex; gap: 6px; }
-          .hm-dream__row img { width: 52px; height: 34px; border-radius: 7px; object-fit: cover; }
-          .hm-dream__link { flex-shrink: 0; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; color: #3fd9e8; }
-
-          .hm-bottom { display: block; margin-top: 18px; }
-          .hm-kit { padding: 14px 16px 16px; background: rgba(10,34,25,.72); border: 1px solid rgba(232,176,74,.45); }
-          .hm-kit h2 { color: #fbf3e2; }
-          .hm-kit p { margin: 10px 0 0; font-size: 14px; color: #fbf3e2; }
-          .hm-kit__btn { display: inline-flex; height: 32px; margin-top: 12px; padding: 0 14px; font-size: 12px; }
-          .hm-rumi { display: none; }
-          .hm-m--all { margin-top: 20px; }
-          .hm-m--all .hm-label { margin-bottom: 10px; }
-          .hm-m--all .hm-mbox { padding: 14px 15px; border-radius: 14px; background: rgba(10,34,25,.6); border: 1px solid rgba(232,176,74,.45); }
-          .hm-quote { display: block; margin: 22px 0 6px; text-align: center; font-family: var(--bx-serif); font-style: italic; font-size: 19px; line-height: 1.37; color: #f6d98b; }
+          .hh-hi { margin: 2px 0 14px; }
+          .hh-hi__sk { width: 48px; height: 48px; background: rgba(10,34,25,.6); }
+          .hh-hi h1 { font-size: 24px; color: #fbf3e2; }
+          .hh-hi p { color: #d9cdb2; }
+          .hh-card { padding: 13px 14px; gap: 12px; background: rgba(10,34,25,.68); border-color: rgba(232,176,74,.45); color: #fbf3e2; }
+          .hh-card strong { color: #fbf3e2; font-size: 16px; }
+          .hh-card small { color: #d9cdb2; font-size: 12.5px; }
+          .hh-adv { background: rgba(10,34,25,.78); border: 1.5px solid #e8b04a; }
+          .hh-adv strong { font-size: 18px; }
+          .hh-ring, .hh-ring svg { width: 56px; height: 56px; }
+          .hh-quest__icon, .hh-tile__icon, .hh-tile__sk { background: rgba(251,243,226,.1); }
+          .hh-quest strong { color: #3fd9e8; }
+          .hh-quest.is-red strong { color: #f3a08f; }
+          .hh-quest__t { color: #fbf3e2; font-size: 15.5px; }
+          .hh-quest svg { color: #f6d98b; }
+          .hh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+          .hh-tile { flex-direction: column; gap: 8px; min-height: 0; padding: 12px; }
+          .hh-tile strong { font-size: 15px; }
         }
       `}</style>
     </BountyShell>
