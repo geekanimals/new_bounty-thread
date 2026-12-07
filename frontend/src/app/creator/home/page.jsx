@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers } from "@/services/creator";
+import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers, useMyDreams } from "@/services/creator";
 import { getSidekick } from "@/components/creator/data";
 import { ArrowRight } from "@/components/ui/Icons";
 import { holdSteps } from "@/components/creator/ApplySteps";
@@ -11,6 +11,7 @@ import { holdSteps } from "@/components/creator/ApplySteps";
 /* stage → chhoti line */
 const stageNote = (m) => STAGE_TXT[m.stage] || String(m.stage || "").replace(/_/g, " ");
 /* kitni campaign poori → level ka naam */
+const DREAM_ICON = { travel: "✈️", skill: "📚", money: "💰", things: "🎁", lifestyle: "🏡" };
 const levelName = (n) => (n >= 7 ? "Pro Creator" : n >= 4 ? "Star Creator" : n >= 2 ? "Rising Creator" : "New Creator");
 
 /**
@@ -28,6 +29,8 @@ export default function CreatorHome() {
   const prof = useMyProfile();
   const req = useProfileRequirements();
   const covers = useCovers();
+  const dreamsQ = useMyDreams();
+  const myDreams = (Array.isArray(dreamsQ.data) ? dreamsQ.data : []).filter((d) => d.status !== "achieved").slice(0, 3);
   const locked = !ig.loading && !ig.acct;
 
   const p = prof.data || {};
@@ -94,6 +97,7 @@ export default function CreatorHome() {
           </span>
           <small className="hh-adv__sub">Profile {pct}% complete</small>
         </span>
+        <img src={sk.img} alt="" className="hh-adv__sk" />
         <span className="hh-ring" aria-hidden>
           <svg viewBox="0 0 64 64" width="64" height="64">
             <circle cx="32" cy="32" r={R} className="hh-ring__bg" />
@@ -110,6 +114,26 @@ export default function CreatorHome() {
           <strong>Active Quest</strong>
           <span className="hh-quest__t">{act.t}</span>
           <small>{act.s}</small>
+        </span>
+        <ArrowRight size={18} />
+      </Link>
+
+      {/* Selected dreams */}
+      <Link href="/creator/dreams" className="hh-card hh-dreams">
+        <span className="hh-quest__icon" aria-hidden>⭐</span>
+        <span className="hh-quest__mid">
+          <strong>My Dreams</strong>
+          {myDreams.length ? (
+            <span className="hh-dreams__row">
+              {myDreams.map((d) => (
+                <span key={d.dream_id} className="hh-dream">
+                  {DREAM_ICON[d.category] || "✨"} {d.title}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <small>Add your first dream — a trip, a skill, a money goal…</small>
+          )}
         </span>
         <ArrowRight size={18} />
       </Link>
@@ -172,6 +196,12 @@ export default function CreatorHome() {
         .hh-quest__t { display: block; margin: 2px 0; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; color: #14231a; }
         .hh-quest svg { flex-shrink: 0; color: #2e9c94; }
 
+        .hh-adv__sk { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+        .hh-dreams { margin-top: 12px; }
+        .hh-dreams strong { font-size: 13px; font-family: var(--bx-jak); font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #b8452f; }
+        .hh-dreams svg { flex-shrink: 0; color: #2e9c94; }
+        .hh-dreams__row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .hh-dream { max-width: 100%; padding: 4px 10px; border-radius: 999px; background: #f3e6c6; font-size: 12.5px; font-weight: 600; color: #14231a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .hh-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
         .hh-tile { align-items: flex-start; min-height: 96px; cursor: pointer; font: inherit; }
         .hh-tile__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #f3e6c6; font-size: 22px; flex-shrink: 0; }
@@ -195,7 +225,10 @@ export default function CreatorHome() {
           .hh-quest strong { color: #3fd9e8; }
           .hh-quest.is-red strong { color: #f3a08f; }
           .hh-quest__t { color: #fbf3e2; font-size: 15.5px; }
-          .hh-quest svg { color: #f6d98b; }
+          .hh-quest svg, .hh-dreams svg { color: #f6d98b; }
+          .hh-dreams strong { color: #f6d98b; }
+          .hh-dream { background: rgba(251,243,226,.12); color: #fbf3e2; }
+          .hh-adv__sk { width: 44px; height: 44px; }
           .hh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
           .hh-tile { flex-direction: column; gap: 8px; min-height: 0; padding: 12px; }
           .hh-tile strong { font-size: 15px; }
