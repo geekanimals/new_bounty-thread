@@ -1,0 +1,489 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import BountyShell from "@/components/creator/BountyShell";
+import { useMyIg, useMyCampaignRows, useMyProfile, useProfileRequirements, profileProgress, useMyDreams, saveDream, deleteDream, errText } from "@/services/creator";
+import { DREAM_BRANDS } from "@/components/creator/data";
+import { ArrowRight, Close } from "@/components/ui/Icons";
+
+/* sapno ke type — photo hamari theme ke public/creator se */
+const CATS = [
+  { k: "travel", icon: "✈️", t: "Travel", img: "/creator/cat-travel.jpg", ph: "e.g. See the cherry blossoms in Japan" },
+  { k: "skill", icon: "📚", t: "Skills", img: "/creator/cat-education.jpg", ph: "e.g. Learn video editing" },
+  { k: "money", icon: "💰", t: "Money", img: "/creator/cat-lifestyle.jpg", ph: "e.g. Earn ₹50,000 from collabs" },
+  { k: "things", icon: "🎁", t: "Things", img: "/creator/cat-tech.jpg", ph: "e.g. Buy a new camera" },
+  { k: "lifestyle", icon: "🏡", t: "Lifestyle", img: "/creator/cat-home.jpg", ph: "e.g. Set up my own studio corner" },
+];
+const catOf = (k) => CATS.find((c) => c.k === k) || CATS[0];
+const STATUS = { dreaming: "Dreaming", working: "Working on it", achieved: "Achieved 🎉" };
+const ORDER = ["applied", "eligible", "shortlisted", "sent_to_brand", "brand_confirmed", "accepted", "contract_sent", "contract_signed", "address_confirmed", "product_sent", "content_created", "content_submitted", "changes_requested", "content_approved", "published", "completed"];
+const at = (st) => ORDER.indexOf(String(st || ""));
+const fmtD = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
+const money = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+const blank = (k = "travel") => ({ category: k, title: "", note: "", target_date: "", target_amount: "", status: "dreaming", steps: [] });
+
+/**
+ * /creator/dreams — My Dreams (Dream Board + My Journey)
+ * Dreams: api.my_dreams / save_dream / delete_dream · Dream brands: profile (api.upsert_dream_brand)
+ * Journey badges asli data se: Instagram, profile %, campaigns ki stage, dreams
+ */
+export default function MyDreams() {
+  const dreams = useMyDreams();
+  const ig = useMyIg();
+  const mine = useMyCampaignRows();
+  const prof = useMyProfile();
+  const req = useProfileRequirements();
+
+  const list = Array.isArray(dreams.data) ? dreams.data : [];
+  const [filter, setFilter] = useState("all");
+  const [edit, setEdit] = useState(null); // form khula ho to dream object
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [local, setLocal] = useState({}); // dream_id → turant dikhane wala badlav (steps / status)
+
+  const p = prof.data || {};
+  const brands = Array.isArray(p.dream_brands) ? p.dream_brands : [];
+  const brandImg = (x) => DREAM_BRANDS.find((b) => b.name.toLowerCase().replace(/[^a-z]/g, "") === String(x.submitted_brand_name || "").toLowerCase().replace(/[^a-z]/g, ""))?.img;
+  const rows = Array.isArray(mine.data) ? mine.data : [];
+  const progress = profileProgress(req.data, prof.data, !!ig.acct);
+
+  const view = list.map((d) => ({ ...d, ...(local[d.dream_id] || {}) }));
+  const shown = filter === "all" ? view : view.filter((d) => d.category === filter);
+  const achieved = view.filter((d) => d.status === "achieved").length;
+  const stepsAll = view.reduce((a, d) => a + (d.steps || []).length, 0);
+  const stepsDone = view.reduce((a, d) => a + (d.steps || []).filter((s) => s.done).length, 0);
+
+  // ---------- My Journey: badges asli data se ----------
+  const maxAt = rows.reduce((m, c) => Math.max(m, at(c.stage)), -1);
+  const doneN = rows.filter((c) => ["completed", "published"].includes(String(c.stage))).length;
+  const badges = useMemo(
+    () => [
+      { icon: "🌱", t: "Joined Bounty", how: "Sign in with WhatsApp", ok: true },
+      { icon: "📸", t: "Instagram connected", how: "Connect your Instagram", ok: !!ig.acct, href: "/creator/onboarding/meta" },
+      { icon: "🪪", t: "Profile complete", how: "Finish your profile", ok: !!progress?.complete, href: "/creator/profile/finish" },
+      { icon: "✋", t: "First application", how: "Apply to a campaign", ok: rows.length > 0, href: "/creator/discover" },
+      { icon: "🤝", t: "First selection", how: "Get selected by a brand", ok: maxAt >= at("brand_confirmed") },
+      { icon: "🎬", t: "First video submitted", how: "Submit your first video", ok: maxAt >= at("content_submitted") },
+      { icon: "🚀", t: "First post live", how: "Post your first collab", ok: maxAt >= at("published") },
+      { icon: "🥉", t: "3 campaigns done", how: "Complete 3 campaigns", ok: doneN >= 3 },
+      { icon: "🏆", t: "10 campaigns done", how: "Complete 10 campaigns", ok: doneN >= 10 },
+      { icon: "💖", t: "Dream brands picked", how: "Pick your dream brands", ok: brands.length > 0, href: "/creator/profile/dream-brands" },
+      { icon: "✨", t: "First dream added", how: "Add a dream to your board", ok: list.length > 0 },
+      { icon: "🎉", t: "First dream achieved", how: "Achieve one of your dreams", ok: achieved > 0 },
+    ],
+    [ig.acct, progress?.complete, rows.length, maxAt, doneN, brands.length, list.length, achieved]
+  );
+  const won = badges.filter((b) => b.ok).length;
+
+  // #journey se aaye to wahan scroll
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#journey") setTimeout(() => document.getElementById("journey")?.scrollIntoView({ behavior: "smooth" }), 400);
+  }, []);
+
+  // ---------- save / delete ----------
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!edit.title.trim()) return setErr("Please write your dream.");
+    setBusy(true);
+    setErr("");
+    const payload = {
+      ...(edit.dream_id ? { dream_id: edit.dream_id } : {}),
+      category: edit.category,
+      title: edit.title.trim(),
+      note: edit.note || "",
+      target_date: edit.target_date || "",
+      target_amount: ["money", "things"].includes(edit.category) && edit.target_amount !== "" ? String(edit.target_amount) : "",
+      status: edit.status,
+      steps: (edit.steps || []).filter((s) => s.t.trim()),
+    };
+    const r = await saveDream(payload);
+    setBusy(false);
+    if (r.error) return setErr(errText(r.error) || "Could not save. Please try again.");
+    setEdit(null);
+    setLocal({});
+    dreams.reload();
+  };
+  const quick = async (d, patch) => {
+    setLocal((x) => ({ ...x, [d.dream_id]: { ...(x[d.dream_id] || {}), ...patch } }));
+    const r = await saveDream({ dream_id: d.dream_id, status: patch.status || d.status, ...(patch.steps ? { steps: patch.steps } : {}) });
+    if (r.error) {
+      setLocal((x) => ({ ...x, [d.dream_id]: {} }));
+      setErr(errText(r.error) || "Could not save. Please try again.");
+    }
+  };
+  const toggleStep = (d, i) => {
+    const steps = (d.steps || []).map((s, j) => (j === i ? { ...s, done: !s.done } : s));
+    const allDone = steps.length && steps.every((s) => s.done);
+    quick(d, { steps, status: d.status === "achieved" ? "achieved" : allDone || steps.some((s) => s.done) ? "working" : d.status });
+  };
+  const remove = async (d) => {
+    if (!window.confirm(`Remove "${d.title}" from your dream board?`)) return;
+    const r = await deleteDream(d.dream_id);
+    if (r.error) return setErr(errText(r.error) || "Could not remove it.");
+    setEdit(null);
+    dreams.reload();
+  };
+
+  const cards = [
+    ...CATS.slice(0, 1).map((c) => ({ ...c, sub: view.find((d) => d.category === c.k)?.title || "Where do you want to go?" })),
+    { k: "brand", icon: "⭐", t: "Dream Brands", img: (brands[0] && brandImg(brands[0])) || "/creator/brand-nike.jpg", sub: brands.length ? `Work with ${brands[0].submitted_brand_name}` : "Brands you'd love to work with", href: "/creator/profile/dream-brands" },
+    ...CATS.slice(1).map((c) => ({ ...c, sub: view.find((d) => d.category === c.k)?.title || c.ph.replace(/^e\.g\. /, "") })),
+  ];
+
+  return (
+    <BountyShell tone="forest">
+      <title>My Dreams — Bounty</title>
+
+      <h1 className="bx-title dr-title">My Dreams ⭐</h1>
+      <p className="bx-lede dr-lede">Big dreams. Real steps. Your journey.</p>
+
+      {/* Dream Board */}
+      <section className="dr-card dr-hero">
+        <span className="dr-hero__icon" aria-hidden>🌿</span>
+        <span className="dr-hero__mid">
+          <strong>My Dream Board</strong>
+          <small>
+            {list.length ? `${list.length} dream${list.length === 1 ? "" : "s"} · ${achieved} achieved · ${stepsDone}/${stepsAll} steps done` : "Write down what you're working towards — private to you."}
+          </small>
+        </span>
+        <button type="button" className="dr-cream" onClick={() => { setErr(""); setEdit(blank(filter !== "all" && filter !== "brand" ? filter : "travel")); }}>
+          + Add a dream
+        </button>
+      </section>
+
+      {/* Categories */}
+      <p className="dr-label">— My dreams —</p>
+      <div className="dr-row">
+        {cards.map((c) => {
+          const inner = (
+            <>
+              <img src={c.img} alt="" />
+              <span className="dr-cat__txt">
+                <strong>
+                  {c.icon} {c.t}
+                </strong>
+                <small>{c.sub}</small>
+              </span>
+            </>
+          );
+          return c.href ? (
+            <Link key={c.k} href={c.href} className="dr-cat">
+              {inner}
+            </Link>
+          ) : (
+            <button key={c.k} type="button" className={`dr-cat ${filter === c.k ? "is-on" : ""}`} onClick={() => setFilter(filter === c.k ? "all" : c.k)}>
+              {inner}
+            </button>
+          );
+        })}
+      </div>
+
+      {err && !edit && <p className="dr-err">{err}</p>}
+
+      {/* Dream list */}
+      <div className="dr-listhead">
+        <h2>{filter === "all" ? "All my dreams" : `${catOf(filter).t} dreams`}</h2>
+        {filter !== "all" && (
+          <button type="button" className="dr-link" onClick={() => setFilter("all")}>
+            Show all
+          </button>
+        )}
+      </div>
+      {dreams.loading && !list.length ? (
+        <p className="dr-empty">Loading your dreams…</p>
+      ) : dreams.error && !list.length ? (
+        <p className="dr-empty">Couldn&apos;t load your dreams — please refresh the page.</p>
+      ) : !shown.length ? (
+        <div className="dr-card dr-emptycard">
+          <p>{filter === "all" ? "No dreams yet. Add your first one — a trip, a skill, a money goal or something you want to buy." : `No ${catOf(filter).t.toLowerCase()} dreams yet.`}</p>
+          <button type="button" className="dr-cream dr-cream--dark" onClick={() => { setErr(""); setEdit(blank(filter !== "all" ? filter : "travel")); }}>
+            + Add a dream
+          </button>
+        </div>
+      ) : (
+        <ul className="dr-list">
+          {shown.map((d) => {
+            const c = catOf(d.category);
+            const st = d.steps || [];
+            const pct = d.status === "achieved" ? 100 : st.length ? Math.round((100 * st.filter((s) => s.done).length) / st.length) : 0;
+            return (
+              <li key={d.dream_id} className={`dr-card dr-item ${d.status === "achieved" ? "is-won" : ""}`}>
+                <div className="dr-item__top">
+                  <span className="dr-chip">
+                    {c.icon} {c.t}
+                  </span>
+                  <span className={`dr-pill dr-pill--${d.status}`}>{STATUS[d.status] || d.status}</span>
+                </div>
+                <h3>{d.title}</h3>
+                {d.note && <p className="dr-note">{d.note}</p>}
+                {(d.target_date || d.target_amount) && (
+                  <p className="dr-meta">
+                    {d.target_amount ? `🎯 ${money(d.target_amount)}` : ""}
+                    {d.target_amount && d.target_date ? " · " : ""}
+                    {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
+                  </p>
+                )}
+                <span className="dr-bar" aria-label={`${pct}% done`}>
+                  <i style={{ width: `${pct}%` }} />
+                </span>
+                {st.length > 0 && (
+                  <ul className="dr-steps">
+                    {st.map((s, i) => (
+                      <li key={i}>
+                        <label>
+                          <input type="checkbox" checked={!!s.done} onChange={() => toggleStep(d, i)} />
+                          <span className={s.done ? "is-done" : ""}>{s.t}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="dr-item__acts">
+                  <button type="button" className="dr-link" onClick={() => { setErr(""); setEdit({ ...blank(), ...d, note: d.note || "", target_date: d.target_date || "", target_amount: d.target_amount ?? "", steps: st }); }}>
+                    Edit
+                  </button>
+                  {d.status !== "achieved" ? (
+                    <button type="button" className="dr-link" onClick={() => quick(d, { status: "achieved" })}>
+                      Mark achieved 🎉
+                    </button>
+                  ) : (
+                    <button type="button" className="dr-link" onClick={() => quick(d, { status: "working" })}>
+                      Not yet
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* My Journey */}
+      <section id="journey" className="dr-card dr-hero dr-journey">
+        <span className="dr-hero__icon" aria-hidden>🏆</span>
+        <span className="dr-hero__mid">
+          <strong>My Journey</strong>
+          <small>
+            {won} achievement{won === 1 ? "" : "s"} · {doneN} campaign{doneN === 1 ? "" : "s"} completed
+          </small>
+          <span className="dr-bar dr-bar--gold">
+            <i style={{ width: `${Math.round((100 * won) / badges.length)}%` }} />
+          </span>
+        </span>
+      </section>
+      <div className="dr-badges">
+        {badges.map((b) => {
+          const body = (
+            <>
+              <span className="dr-badge__icon" aria-hidden>
+                {b.ok ? b.icon : "🔒"}
+              </span>
+              <strong>{b.t}</strong>
+              <small>{b.ok ? "Unlocked" : b.how}</small>
+            </>
+          );
+          return !b.ok && b.href ? (
+            <Link key={b.t} href={b.href} className="dr-badge">
+              {body}
+            </Link>
+          ) : (
+            <div key={b.t} className={`dr-badge ${b.ok ? "is-on" : ""}`}>
+              {body}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Add / edit sheet */}
+      {edit && (
+        <div className="dr-sheet" role="dialog" aria-modal="true" aria-label={edit.dream_id ? "Edit dream" : "Add a dream"} onClick={(e) => e.target === e.currentTarget && !busy && setEdit(null)}>
+          <form className="dr-form" onSubmit={submit}>
+            <div className="dr-form__head">
+              <h2>{edit.dream_id ? "Edit your dream" : "Add a dream"}</h2>
+              <button type="button" className="dr-x" aria-label="Close" onClick={() => !busy && setEdit(null)}>
+                <Close size={16} />
+              </button>
+            </div>
+            <p className="dr-flabel">What kind of dream?</p>
+            <div className="dr-types">
+              {CATS.map((c) => (
+                <button key={c.k} type="button" className={edit.category === c.k ? "is-on" : ""} onClick={() => setEdit({ ...edit, category: c.k })}>
+                  {c.icon} {c.t}
+                </button>
+              ))}
+            </div>
+            <label className="dr-flabel" htmlFor="dr-t">
+              Your dream
+            </label>
+            <input id="dr-t" className="dr-in" maxLength={80} value={edit.title} placeholder={catOf(edit.category).ph} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
+            <label className="dr-flabel" htmlFor="dr-n">
+              Why it matters (optional)
+            </label>
+            <textarea id="dr-n" className="dr-in" rows={2} maxLength={500} value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
+            <div className="dr-two">
+              <span>
+                <label className="dr-flabel" htmlFor="dr-d">
+                  Target date (optional)
+                </label>
+                <input id="dr-d" type="date" className="dr-in" value={edit.target_date} onChange={(e) => setEdit({ ...edit, target_date: e.target.value })} />
+              </span>
+              {["money", "things"].includes(edit.category) && (
+                <span>
+                  <label className="dr-flabel" htmlFor="dr-a">
+                    Amount in ₹ (optional)
+                  </label>
+                  <input id="dr-a" type="number" min="0" inputMode="numeric" className="dr-in" value={edit.target_amount} onChange={(e) => setEdit({ ...edit, target_amount: e.target.value })} />
+                </span>
+              )}
+            </div>
+            <p className="dr-flabel">Steps to get there (optional)</p>
+            {(edit.steps || []).map((s, i) => (
+              <div key={i} className="dr-stepin">
+                <input className="dr-in" maxLength={120} value={s.t} placeholder={`Step ${i + 1}`} onChange={(e) => setEdit({ ...edit, steps: edit.steps.map((x, j) => (j === i ? { ...x, t: e.target.value } : x)) })} />
+                <button type="button" className="dr-x" aria-label="Remove step" onClick={() => setEdit({ ...edit, steps: edit.steps.filter((_, j) => j !== i) })}>
+                  <Close size={14} />
+                </button>
+              </div>
+            ))}
+            {(edit.steps || []).length < 12 && (
+              <button type="button" className="dr-link dr-addstep" onClick={() => setEdit({ ...edit, steps: [...(edit.steps || []), { t: "", done: false }] })}>
+                + Add a step
+              </button>
+            )}
+            <p className="dr-flabel">Status</p>
+            <div className="dr-types">
+              {Object.entries(STATUS).map(([k, v]) => (
+                <button key={k} type="button" className={edit.status === k ? "is-on" : ""} onClick={() => setEdit({ ...edit, status: k })}>
+                  {v}
+                </button>
+              ))}
+            </div>
+            {err && <p className="dr-err">{err}</p>}
+            <div className="dr-form__foot">
+              {edit.dream_id && (
+                <button type="button" className="dr-link dr-del" disabled={busy} onClick={() => remove(edit)}>
+                  Remove
+                </button>
+              )}
+              <button type="submit" className="dr-cream dr-cream--dark" disabled={busy}>
+                {busy ? "Saving…" : "Save dream"} <ArrowRight size={14} />
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <style>{`
+        /* ---------- Desktop (cream, purani theme) ---------- */
+        .dr-title { margin-bottom: 2px; }
+        .dr-lede { margin-bottom: 16px; }
+        .dr-card { border-radius: 16px; background: #fbf1dc; border: 1px solid #e6d5ae; color: #14231a; box-shadow: 0 12px 24px -20px rgba(0,0,0,.45); }
+        .dr-hero { display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: #123524; border-color: rgba(232,176,74,.55); color: #fbf3e2; }
+        .dr-hero__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(251,243,226,.1); font-size: 26px; flex-shrink: 0; }
+        .dr-hero__mid { flex: 1; min-width: 0; }
+        .dr-hero strong { display: block; font-family: var(--bx-serif); font-size: 20px; font-weight: 600; color: #fbf3e2; }
+        .dr-hero small { display: block; font-size: 13px; color: #d9cdb2; }
+        .dr-cream { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: #fbf3e2; color: #14231a; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 700; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
+        .dr-cream--dark { background: #123524; color: #fbf3e2; }
+        .dr-cream:disabled { opacity: .6; cursor: default; }
+        .dr-label { margin: 22px 0 10px; text-align: center; font-family: var(--bx-serif); font-size: 12px; font-weight: 600; letter-spacing: 1.7px; text-transform: uppercase; color: #14231a; }
+        .dr-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+        .dr-cat { position: relative; display: block; height: 150px; overflow: hidden; border-radius: 14px; border: 2px solid transparent; padding: 0; background: #123524; cursor: pointer; scroll-snap-align: start; text-align: left; font: inherit; }
+        .dr-cat.is-on { border-color: #e8b04a; }
+        .dr-cat img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .dr-cat::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(10,34,25,.88)); }
+        .dr-cat__txt { position: absolute; left: 10px; right: 10px; bottom: 9px; z-index: 1; }
+        .dr-cat strong { display: block; font-family: var(--bx-serif); font-size: 15px; font-weight: 600; color: #fbf3e2; }
+        .dr-cat small { display: block; font-size: 11.5px; line-height: 1.3; color: #e9dfc6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .dr-listhead { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 10px; }
+        .dr-listhead h2 { font-family: var(--bx-serif); font-size: 18px; font-weight: 600; color: #14231a; }
+        .dr-link { padding: 0; border: 0; background: none; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; color: #2e9c94; cursor: pointer; }
+        .dr-empty { margin: 0; font-size: 14px; color: #3e4b52; }
+        .dr-emptycard { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; }
+        .dr-emptycard p { margin: 0; font-size: 14px; }
+        .dr-err { margin: 10px 0 0; font-size: 13.5px; font-weight: 600; color: #b8401f; }
+        .dr-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .dr-item { padding: 14px 16px; }
+        .dr-item.is-won { border-color: #e8b04a; }
+        .dr-item__top { display: flex; justify-content: space-between; gap: 8px; }
+        .dr-chip { font-family: var(--bx-jak); font-size: 11.5px; font-weight: 700; color: #7a6a4a; }
+        .dr-pill { padding: 2px 9px; border-radius: 999px; font-family: var(--bx-jak); font-size: 11px; font-weight: 700; background: #f3e6c6; color: #7a6a4a; }
+        .dr-pill--working { background: rgba(46,156,148,.15); color: #1f7a73; }
+        .dr-pill--achieved { background: rgba(232,176,74,.25); color: #8a5a12; }
+        .dr-item h3 { margin: 6px 0 2px; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; color: #14231a; }
+        .dr-note { margin: 0; font-size: 13px; color: #3e4b52; }
+        .dr-meta { margin: 4px 0 0; font-size: 12.5px; color: #3e4b52; }
+        .dr-bar { display: block; height: 6px; margin: 10px 0 2px; border-radius: 999px; background: #e6d8b8; overflow: hidden; }
+        .dr-bar i { display: block; height: 100%; border-radius: 999px; background: #2e9c94; transition: width .4s ease; }
+        .dr-bar--gold { background: rgba(251,243,226,.18); margin-top: 8px; }
+        .dr-bar--gold i { background: linear-gradient(90deg, #e8b04a, #f6d98b); }
+        .dr-steps { list-style: none; margin: 8px 0 0; padding: 0; }
+        .dr-steps label { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; font-size: 13.5px; cursor: pointer; }
+        .dr-steps input { margin-top: 3px; accent-color: #2e9c94; }
+        .dr-steps .is-done { text-decoration: line-through; opacity: .6; }
+        .dr-item__acts { display: flex; gap: 16px; margin-top: 10px; }
+        .dr-journey { margin-top: 26px; }
+        .dr-badges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+        .dr-badge { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border-radius: 14px; background: #fbf1dc; border: 1px dashed #d9c79e; text-align: center; color: #14231a; opacity: .75; }
+        .dr-badge.is-on { opacity: 1; border-style: solid; border-color: #e8b04a; background: #fff6df; }
+        .dr-badge__icon { font-size: 24px; }
+        .dr-badge strong { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+        .dr-badge small { font-size: 11px; color: #7a6a4a; }
+
+        .dr-sheet { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(10,20,14,.55); }
+        .dr-form { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 18px 18px 16px; border-radius: 18px; background: #fffaf0; border: 1px solid #e6d5ae; color: #14231a; box-shadow: 0 24px 60px -20px rgba(0,0,0,.6); }
+        .dr-form__head { display: flex; justify-content: space-between; align-items: center; }
+        .dr-form h2 { font-family: var(--bx-serif); font-size: 20px; font-weight: 600; }
+        .dr-x { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: #f3e6c6; color: #14231a; cursor: pointer; flex-shrink: 0; }
+        .dr-flabel { display: block; margin: 12px 0 6px; font-family: var(--bx-jak); font-size: 12.5px; font-weight: 700; color: #3e4b52; }
+        .dr-types { display: flex; flex-wrap: wrap; gap: 6px; }
+        .dr-types button { padding: 6px 11px; border-radius: 999px; border: 1px solid #e2d3b0; background: #fbf1dc; font-family: var(--bx-jak); font-size: 12.5px; font-weight: 700; color: #14231a; cursor: pointer; }
+        .dr-types button.is-on { background: #123524; border-color: #123524; color: #fbf3e2; }
+        .dr-in { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #e2d3b0; background: #fff; font: inherit; font-size: 14px; color: #14231a; }
+        .dr-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+        .dr-stepin { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+        .dr-addstep { margin-top: 2px; }
+        .dr-form__foot { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 16px; }
+        .dr-del { margin-right: auto; color: #b8401f; }
+
+        @media (max-width: 900px) { .dr-list { grid-template-columns: minmax(0, 1fr); } .dr-badges { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+        /* ---------- Mobile (dark jungle, purani theme) ---------- */
+        @media (max-width: 767px) {
+          .dr-title { color: #fbf3e2; }
+          .dr-lede { color: #d9cdb2; }
+          .dr-card { background: rgba(10,34,25,.68); border-color: rgba(232,176,74,.45); color: #fbf3e2; }
+          .dr-hero { background: rgba(10,34,25,.78); border: 1.5px solid #e8b04a; padding: 13px 14px; flex-wrap: wrap; }
+          .dr-hero .dr-cream { width: 100%; justify-content: center; }
+          .dr-label { color: #f6d98b; }
+          .dr-row { grid-auto-columns: 132px; }
+          .dr-cat { height: 140px; }
+          .dr-listhead h2 { color: #fbf3e2; }
+          .dr-link { color: #3fd9e8; }
+          .dr-empty, .dr-emptycard p { color: #d9cdb2; }
+          .dr-emptycard { flex-direction: column; align-items: flex-start; }
+          .dr-cream--dark { background: #fbf3e2; color: #14231a; }
+          .dr-chip { color: #e8b04a; }
+          .dr-pill { background: rgba(251,243,226,.12); color: #e9dfc6; }
+          .dr-pill--working { background: rgba(63,217,232,.15); color: #9beef6; }
+          .dr-pill--achieved { background: rgba(232,176,74,.25); color: #f6d98b; }
+          .dr-item h3 { color: #fbf3e2; }
+          .dr-note, .dr-meta { color: #d9cdb2; }
+          .dr-bar { background: rgba(251,243,226,.16); }
+          .dr-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .dr-badge { background: rgba(10,34,25,.6); border-color: rgba(232,176,74,.35); color: #fbf3e2; }
+          .dr-badge.is-on { background: rgba(232,176,74,.16); border-color: #e8b04a; }
+          .dr-badge small { color: #d9cdb2; }
+          .dr-err { color: #f3a08f; }
+          .dr-sheet { align-items: end; padding: 0; }
+          .dr-form { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; }
+          .dr-form .dr-err { color: #b8401f; }
+          .dr-form .dr-cream--dark { background: #123524; color: #fbf3e2; }
+          .dr-form .dr-link { color: #2e9c94; }
+          .dr-form .dr-del { color: #b8401f; }
+        }
+      `}</style>
+    </BountyShell>
+  );
+}

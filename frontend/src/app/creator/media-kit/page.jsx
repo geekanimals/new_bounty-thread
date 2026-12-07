@@ -284,6 +284,9 @@ export default function MediaKit() {
 
       <h1 className="bx-title">My Media Kit</h1>
       <p className="bx-lede">Your reach, audience and best work — auto-built from Instagram and shareable with brands.</p>
+      <Link href="/creator/analytics" className="mk-alink">
+        📊 See your Instagram analytics <ArrowRight size={13} />
+      </Link>
 
       <div className="mk-bar">
         <div className="bx-card mk-of">
@@ -589,6 +592,8 @@ export default function MediaKit() {
       )}
 
       <style>{`
+        .mk-alink { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 14px; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 700; color: #2e9c94; }
+        @media (max-width: 767px) { .mk-alink { color: #3fd9e8; } }
         .mk-ready { position: sticky; top: 10px; z-index: 30; box-shadow: 0 10px 30px rgba(18,53,36,.25); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; padding: 14px 18px; border-radius: 16px; background: linear-gradient(120deg, #123524, #1d4a35); color: var(--bx-cream); border: 1px solid rgba(232,176,74,.6); }
         .mk-ready span { flex: 1; min-width: 200px; }
         .mk-ready strong { display: block; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; }

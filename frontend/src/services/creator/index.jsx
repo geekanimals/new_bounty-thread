@@ -38,3 +38,4 @@ export * from "./mediaKit";
 export * from "./helpers";
 export * from "./prefill";
 export * from "./sidekick";
+export * from "./dreams";

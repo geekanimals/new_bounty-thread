@@ -55,9 +55,9 @@ export default function CreatorHome() {
   const tiles = [
     { k: "camp", icon: "🏆", t: "Campaigns", d: "Find and manage brand work", href: "/creator/discover" },
     { k: "kit", icon: "📸", t: "Media Kit", d: "Your Instagram profile and work", href: "/creator/media-kit" },
-    { k: "dream", icon: "⭐", t: "My Dreams", d: "Your dream brand board", href: "/creator/profile/dream-brands" },
+    { k: "dream", icon: "⭐", t: "My Dreams", d: "Your personal dream board", href: "/creator/dreams" },
     { k: "skills", icon: "📚", t: "My Skills", d: "Your skills and resources", href: "/creator/profile/skills" },
-    { k: "journey", icon: "🏅", t: "My Journey", d: "Every campaign, step by step", href: "/creator/my-campaigns" },
+    { k: "journey", icon: "🏅", t: "My Journey", d: "Achievements and milestones", href: "/creator/dreams#journey" },
     { k: "ask", icon: null, t: `Ask ${sk.name}`, d: "Get help, discover and plan", ask: true },
   ];
   const openSidekick = () => window.dispatchEvent(new Event("bounty-rumi"));

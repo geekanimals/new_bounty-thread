@@ -10,7 +10,7 @@ import { getSidekick } from "@/components/creator/data";
 import BootLoader from "@/components/creator/BootLoader";
 import {
   Home, Megaphone, BarChart, User, Bell, Close, ArrowRight, Settings, LogOut,
-  Compass, Layers, Chat, Instagram, ChevronRight, Send, FileText, Wallet, Heart,
+  Compass, Layers, Chat, Instagram, ChevronRight, Send, FileText, Wallet, Heart, Star,
 } from "@/components/ui/Icons";
 
 const NAV = [
@@ -29,6 +29,7 @@ const NAV = [
       { label: "Media kit", href: "/creator/media-kit", icon: "🗂" },
       { label: "Post to Instagram", href: "/creator/instagram", icon: "📲" },
       { label: "Analytics", href: "/creator/analytics", icon: "📊" },
+      { label: "My Dreams", href: "/creator/dreams", icon: "⭐" },
     ],
   },
   {
@@ -819,11 +820,11 @@ export default function BountyShell({ children, tone = "paper" }) {
             <img src={sk.img} alt="" />
             {sk.name}
           </button>
-          <Link href="/creator/analytics" className={isActive("/creator/analytics") ? "is-active" : ""}>
+          <Link href="/creator/dreams" className={isActive("/creator/dreams") ? "is-active" : ""}>
             <span>
-              <BarChart size={18} />
+              <Star size={18} />
             </span>
-            Analytics
+            Dreams
           </Link>
           <Link href="/creator/profile" className={isActive("/creator/profile") || isActive("/creator/settings") ? "is-active" : ""}>
             <span>
