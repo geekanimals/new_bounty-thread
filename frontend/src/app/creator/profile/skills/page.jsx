@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
 import { useCreator, setSkill, setResource } from "@/services/creator";
-import { SKILLS, RESOURCES } from "@/components/creator/data";
+import { SKILLS, RESOURCES, SKILL_TIPS, SKILL_TIPS_DEFAULT } from "@/components/creator/data";
 import { Check } from "@/components/ui/Icons";
 
 /**
@@ -130,6 +130,27 @@ export default function Skills() {
         {field("res", "Resources / equipment", "what you can use for shoots", "Select your resources", [...RESOURCES, ...extraR], res)}
       </section>
 
+      {/* Learn & level up — chuni hui skills ke tips (koi skill nahi to popular creator skills) */}
+      <section className="pf-card sk sk-learn">
+        <div className="sk-head">
+          <h2>Learn &amp; level up</h2>
+          <span>Quick tips for your skills</span>
+        </div>
+        {(skills.length ? skills : ["Live / Video Creator", "Storytelling", "Photographer"]).slice(0, 6).map((x) => (
+          <div key={x} className="sk-tip">
+            <p className="sk-tip__t">📚 {x}</p>
+            <ul>
+              {(SKILL_TIPS[x] || SKILL_TIPS_DEFAULT).map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <Link href="/creator/dreams" className="sk-dream">
+          ⭐ Want to learn a new skill? Add it to your Dream Board →
+        </Link>
+      </section>
+
       {toast && (
         <div className="bx-toast" role="status">
           <Check size={14} /> {toast}
@@ -157,6 +178,13 @@ export default function Skills() {
           .pf-card { padding: 16px; }
         }
         .sk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 -20px; padding: 0 20px 14px; border-bottom: 1px solid var(--bx-line); }
+        .sk-learn { margin-top: 16px; }
+        .sk-head h2 { font-family: var(--bx-sans); font-size: 15px; font-weight: 700; letter-spacing: -0.1px; }
+        .sk-tip { margin-top: 14px; }
+        .sk-tip__t { margin: 0 0 6px; font-size: 13.5px; font-weight: 700; color: var(--bx-ink); }
+        .sk-tip ul { margin: 0; padding-left: 18px; }
+        .sk-tip li { margin: 3px 0; font-size: 13px; line-height: 1.4; color: #3e4b52; }
+        .sk-dream { display: inline-block; margin-top: 16px; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 700; color: #2e9c94; }
         .sk-head h1 { font-family: var(--bx-sans); font-size: 15px; font-weight: 700; letter-spacing: -0.1px; }
         .sk-head span { font-size: 12px; color: #6b5a3a; }
         .sk-field { margin-top: 14px; }

@@ -53,6 +53,23 @@ export const COLLAB_TYPES = [
 export const SKILLS = ["Modelling", "Live / Video Creator", "Video Editor", "Photographer", "Draw / Paint / Doodle", "Performance Arts", "Content Writer", "Singer", "Dancer", "Comedy / Acting", "Illustrator", "MC / Host", "Research", "DJ / Music", "Graphic Designer / UI UX", "Sustainability", "Performing Artist", "Ethical Hacking", "Coder / Developer", "Caregiver", "Digital Marketing", "Storytelling", "Meme"];
 export const RESOURCES = ["Studio", "Camera", "Car", "Bike", "Meeting or Shooting Space", "Tripod", "Speaker", "Mike", "Lights"];
 
+/* ---------- My Skills → "Learn & level up" (har skill ke 3 chhote, kaam ke tips) ---------- */
+export const SKILL_TIPS = {
+  "Modelling": ["Practise 5 go-to poses in front of a mirror and use them in every shoot.", "Keep your face towards the light — a window works better than a ring light.", "Look at the brand's own posts and match their mood and colours."],
+  "Live / Video Creator": ["Hook the viewer in the first 2 seconds — start with the result, not the intro.", "Shoot vertical (9:16) and keep the product in frame for at least 3 seconds.", "Add captions — most people watch reels without sound."],
+  "Video Editor": ["Cut every pause — fast cuts keep people watching till the end.", "Sync cuts to the beat of the trending audio you use.", "Export at 1080×1920 so Instagram doesn't blur your video."],
+  "Photographer": ["Shoot in daylight near a window for soft, natural light.", "Use the rule of thirds — keep the product off-centre.", "Take 20+ shots and post only the best 1–3."],
+  "Content Writer": ["Write the first line of your caption like a headline.", "Keep captions short; put details in the comments if needed.", "End with a question so people comment."],
+  "Storytelling": ["Every reel needs a problem, a turn and a result — even in 15 seconds.", "Talk about how the product fits your real day, not its features.", "Show, don't tell — let the visuals carry the story."],
+  "Comedy / Acting": ["Relatable beats random — build jokes around everyday moments.", "Keep the punchline in the last 3 seconds.", "Work the product into the joke instead of adding it at the end."],
+  "Dancer": ["Learn trending choreography early — the first week gets the most reach.", "Film full-body with steady framing (use a tripod).", "Wear or show the product clearly at least once."],
+  "Singer": ["Use a quiet room and a mic — clean audio matters more than video quality.", "Covers of trending songs get found faster.", "Keep it under 30 seconds for reels."],
+  "Graphic Designer / UI UX": ["Use the brand's exact colours and fonts in your designs.", "Keep text big and short — people read on small screens.", "Show before / after or process clips; they get saved more."],
+  "Digital Marketing": ["Check your Instagram insights weekly — post when your followers are online.", "Track which reels bring followers, not just views.", "Reply to every comment in the first hour."],
+  "Meme": ["Use formats that are trending this week.", "Make the brand the punchline in a friendly way.", "Keep text readable without zooming."],
+};
+export const SKILL_TIPS_DEFAULT = ["Post one piece of work every week to show brands you're consistent.", "Save examples of work you love and study why they work.", "Ask a friend for honest feedback before you post."];
+
 /* ---------- Campaigns ---------- */
 export const TYPE_LABEL = { barter: "Barter", paid: "Paid", hybrid: "Hybrid" };
 export const TYPE_ICON = { barter: "🎁 Barter", paid: "💰 Paid", hybrid: "🎁 Barter + 💰 Paid" };

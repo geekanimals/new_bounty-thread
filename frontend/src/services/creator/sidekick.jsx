@@ -316,6 +316,48 @@ const MENU = (h) => [T("Mujhe kya karna hai?", "What needs my attention?", h), T
 /**
  * Main: sawal → jawab. history = pichhle chat messages ({me, text}).
  */
+
+/* ---------- WhatsApp bot ka dimaag (edge function sidekick-bot → _shared/wa_bot_v2.ts) ----------
+ * 7 Dec 2026: campaign / payment / courier / video / post / OTP / Instagram jaise sawal wahi bot answer karta hai
+ * jo WhatsApp par — creator ka asli data, Hinglish samajhta hai, jawab saaf English mein. Na chale to purane rules. */
+let botSess = null; // bot ka "kaunsi campaign?" wala sawal yaad (state / option)
+const SITE = /https?:\/\/bounty\.geekcreativeagency\.com(\/[^\s)]*)?/g;
+const linkLabel = (path) =>
+  /\/agreement/.test(path) ? "Sign agreement" : /\/address/.test(path) ? "Confirm address" : /\/revision/.test(path) ? "Upload revised video" : /\/draft/.test(path) ? "Upload video"
+  : /\/post/.test(path) ? "Add post link" : /payments/.test(path) ? "Payments" : /profile\/instagram/.test(path) ? "Connect Instagram" : /profile/.test(path) ? "My profile"
+  : /discover\/[0-9a-f-]{36}/.test(path) ? "View campaign" : /discover|explore/.test(path) ? "Discover" : /my-campaigns\/[0-9a-f-]{8}/.test(path) ? "Open campaign" : /my-campaigns/.test(path) ? "My campaigns" : "Open";
+function fromBot(reply) {
+  const links = [];
+  let t = String(reply || "")
+    .replace(/\n*_?Geek Bot ·[^\n]*_?\s*$/g, "")
+    .replace(/\n*_?Reply \*?MENU\*? (for more|to see all) options\._?/g, "")
+    .replace(/reply \*TEAM\*/gi, "message the team in your Inbox")
+    .replace(SITE, (m, path) => {
+      const href = (path || "/creator").replace("/creator/explore/", "/creator/discover/");
+      if (!links.some((l) => l.href === href)) links.push({ label: linkLabel(href), href });
+      return "";
+    })
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,!?:)]|$)/g, "$1**$2**")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/(here|below|link):\s*\n/gi, "$1 👇\n\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { text: t, links: links.slice(0, 3) };
+}
+async function askBot(raw, history) {
+  try {
+    const r = await fn("sidekick-bot", { question: raw, session: botSess, history: (history || []).slice(-8).map((m) => ({ from: m.me ? "me" : "bot", text: m.text || "" })) });
+    const d = r && (r.data || r);
+    if (!d || !d.ok || !d.send || !d.reply) return null;
+    botSess = d.state ? { state: d.state, option: d.option ?? null } : null;
+    if (d.handoff) return { text: "Sure — the team will help you with this. Please send them a message in your Inbox and someone will reply shortly.", links: [{ label: "Inbox", href: "/creator/messages" }] };
+    if (["unknown", "ack", "ignore", "greet"].includes(String(d.intent || "").replace("+ai", ""))) return null;
+    return fromBot(d.reply);
+  } catch {
+    return null;
+  }
+}
+
 export async function askSidekick(text, { history = [], name = "" } = {}) {
   const raw = String(text || "").trim();
   const q = " " + raw.toLowerCase() + " ";
@@ -333,6 +375,10 @@ export async function askSidekick(text, { history = [], name = "" } = {}) {
     if (it.includes("apply") && !it.includes("eligible")) return await answerApply(q, h);
     if (it.includes("find")) return await answerFind(q, h);
     if (it.includes("todo")) return await answerTodo(h);
+
+    // baaki sawal pehle WhatsApp bot ke dimaag se (wahi jawab jo WhatsApp par milta)
+    const viaBot = await askBot(raw, history);
+    if (viaBot) return { ...viaBot, suggest: MENU(h) };
     if (it.includes("stop")) return FAQ.stop(h);
     if (it.includes("account")) return FAQ.account(h);
     if (it.includes("how") && !findByName(q, await loadMine())) return FAQ.how(h);
