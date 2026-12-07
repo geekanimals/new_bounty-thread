@@ -16,6 +16,8 @@ const OLD_PAGES = [
   ["/creater/:path*", "/creator/:path*"],
   ["/creators", "/creator"],
   ["/brand", "/brands"],
+  // purane invite WhatsApp (3 Dec 2026 se pehle) mein button ka link /creator/creator/discover/… ban gaya tha
+  ["/creator/creator/:path*", "/creator/:path*"],
 ];
 
 
