@@ -323,26 +323,53 @@ const MENU = (h) => [T("Mujhe kya karna hai?", "What needs my attention?", h), T
 let botSess = null; // bot ka "kaunsi campaign?" wala sawal yaad (state / option)
 const SITE = /https?:\/\/bounty\.geekcreativeagency\.com(\/[^\s)]*)?/g;
 const linkLabel = (path) =>
-  /\/agreement/.test(path) ? "Sign agreement" : /\/address/.test(path) ? "Confirm address" : /\/revision/.test(path) ? "Upload revised video" : /\/draft/.test(path) ? "Upload video"
+  path === "/creator" ? "Open Bounty" : /\/agreement/.test(path) ? "Sign agreement" : /\/address/.test(path) ? "Confirm address" : /\/revision/.test(path) ? "Upload revised video" : /\/draft/.test(path) ? "Upload video"
   : /\/post/.test(path) ? "Add post link" : /payments/.test(path) ? "Payments" : /profile\/instagram/.test(path) ? "Connect Instagram" : /profile/.test(path) ? "My profile"
   : /discover\/[0-9a-f-]{36}/.test(path) ? "View campaign" : /discover|explore/.test(path) ? "Discover" : /my-campaigns\/[0-9a-f-]{8}/.test(path) ? "Open campaign" : /my-campaigns/.test(path) ? "My campaigns" : "Open";
 function fromBot(reply) {
   const links = [];
-  let t = String(reply || "")
+  const add = (href, label) => {
+    href = (href || "/creator").replace("/creator/explore/", "/creator/discover/");
+    if (!links.some((l) => l.href === href)) links.push({ label: label || linkLabel(href), href });
+  };
+  const clean = (x) => String(x || "").replace(/^[\s•\-–]+/, "").replace(/\*/g, "").replace(/[:\s]+$/, "").trim();
+  const lines = String(reply || "")
     .replace(/\n*_?Geek Bot ·[^\n]*_?\s*$/g, "")
     .replace(/\n*_?Reply \*?MENU\*? (for more|to see all) options\._?/g, "")
     .replace(/reply \*TEAM\*/gi, "message the team in your Inbox")
-    .replace(SITE, (m, path) => {
-      const href = (path || "/creator").replace("/creator/explore/", "/creator/discover/");
-      if (!links.some((l) => l.href === href)) links.push({ label: linkLabel(href), href });
-      return "";
-    })
-    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,!?:)]|$)/g, "$1**$2**")
+    .replace(/the WhatsApp number you are messaging from/gi, "your WhatsApp number")
+    .replace(/arrives in this chat/gi, "arrives on WhatsApp")
+    .split("\n");
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    let ln = lines[i];
+    const m = ln.match(SITE);
+    if (!m) { out.push(ln); continue; }
+    const url = m[0], path = url.replace(/^https?:\/\/bounty\.geekcreativeagency\.com/, "") || "/creator";
+    const before = ln.slice(0, ln.indexOf(url)), after = ln.slice(ln.indexOf(url) + url.length);
+    if (clean(after)) {
+      // link sentence ke beech mein ("Open <link> and enter…") → "the link below"
+      add(path);
+      out.push(before + "the link below" + after);
+    } else if (clean(before) && !/(here|below|link)\s*:?\s*$/i.test(before)) {
+      // "• *FF21 X GEEK*: <link>" → bullet naam, link par wahi naam
+      add(path, clean(before).replace(/\s*\(.*\)$/, "").slice(0, 40));
+      out.push(before.replace(/[:\s]+$/, ""));
+    } else if (!clean(before) && out.length && /^\s*•/.test(out[out.length - 1])) {
+      // naam upar wali line mein, link agli line mein
+      add(path, clean(out[out.length - 1]).replace(/\s*\(.*\)$/, "").slice(0, 40));
+    } else {
+      add(path);
+      if (clean(before)) out.push(before.replace(/(here|below|link)\s*:?\s*$/i, "$1 👇"));
+    }
+  }
+  const t = out.join("\n")
+    .replace(/(^|[\s(•])\*([^*\n]+)\*(?=[\s.,!?:)]|$)/g, "$1**$2**")
     .replace(/[ \t]+\n/g, "\n")
-    .replace(/(here|below|link):\s*\n/gi, "$1 👇\n\n")
+    .replace(/(here|below|link):[ \t]*$/gim, "$1 👇")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return { text: t, links: links.slice(0, 3) };
+  return { text: t, links: links.slice(0, 5) };
 }
 async function askBot(raw, history) {
   try {
