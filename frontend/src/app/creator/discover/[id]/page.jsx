@@ -26,6 +26,18 @@ const STAGE = { ...STEP_NAME, invited: "Invited" };
 // approve ke baad wale step — inke liye brief nahi, seedha My campaigns ka campaign page
 const TRACK_STAGES = new Set(["brand_confirmed", "accepted", "contract_sent", "contract_signed", "address_confirmed", "product_sent", "content_created", "changes_requested", "content_submitted", "content_approved", "completed"]);
 
+// journey ke har step ki ek line (tap karne par)
+const JOURNEY_HELP = {
+  Apply: "Tap Apply now — it takes about 30 seconds.",
+  "Get selected": "The brand reviews applications. If you're picked, we tell you on WhatsApp and in the app.",
+  "Sign agreement": "Read and sign your agreement in the app — your fee is written in it.",
+  "Receive kit": "We ship the product to the address you confirm in the app.",
+  "Visit the place": "Visit on the date and time booked for you.",
+  Create: "Make your video as per the brief and upload it in the app. Post only after the brand approves it.",
+  "Get paid": "Your fee is paid to your bank / UPI after your post goes live.",
+  "Your analytics": "See how your post is doing under Analytics.",
+};
+
 export default function CampaignBrief() {
   const { id } = useParams();
   const router = useRouter();
@@ -39,6 +51,7 @@ export default function CampaignBrief() {
 
   const [why, setWhy] = useState(null); // eligibility jab not eligible
   const [briefOpen, setBriefOpen] = useState(true);
+  const [jStep, setJStep] = useState(null); // journey ka step tap → ek line mein kya hota hai (Clarity: log in par tap kar rahe the)
   const [sheet, setSheet] = useState(false);
   const [needIg, setNeedIg] = useState(false); // Instagram handle / naam chahiye (apply se pehle)
   const [busy, setBusy] = useState(false);
@@ -304,11 +317,14 @@ export default function CampaignBrief() {
           <ol className="cb-journey">
             {journeyFor(k, vz).map(([ic, j]) => (
               <li key={j}>
-                <span>{ic}</span>
-                {j}
+                <button type="button" className={jStep === j ? "is-on" : ""} onClick={() => setJStep(jStep === j ? null : j)} aria-expanded={jStep === j}>
+                  <span>{ic}</span>
+                  {j}
+                </button>
               </li>
             ))}
           </ol>
+          {jStep && JOURNEY_HELP[jStep] && <p className="cb-jhelp">{JOURNEY_HELP[jStep]}</p>}
         </section>
 
         {/* ---------- Right: apply + brief ---------- */}
@@ -609,6 +625,9 @@ export default function CampaignBrief() {
         .cb-box b { font-size: 13px; font-weight: 700; color: #14231a; }
         .cb-box--wide { grid-column: 1 / -1; }
         .cb-journey { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; font-size: 11.5px; font-weight: 500; color: #14231a; }
+        .cb-journey button { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+        .cb-journey button.is-on span { border-color: var(--bx-gold, #e8b04a); background: #fff1cf; }
+        .cb-jhelp { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: #fff7e3; border: 1px solid #ecd9ad; font-size: 13px; line-height: 1.45; color: #14231a; }
         .cb-journey span { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 auto 5px; border-radius: 50%; border: 1px solid var(--bx-line); background: #fffaf0; font-size: 14px; }
 
         .cb-right { display: grid; gap: 14px; position: sticky; top: 90px; }
