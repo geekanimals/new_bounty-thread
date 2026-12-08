@@ -267,7 +267,7 @@ export default function ApplySteps({ el, cid, onChange }) {
   );
 }
 
-const CSS = `
+export const CSS = `
   .as { margin-top: 2px; text-align: left; color: #fbf3e2; }
   .as-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
   .as-ring { --p: 0; flex-shrink: 0; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;

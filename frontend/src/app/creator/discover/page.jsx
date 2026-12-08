@@ -9,9 +9,11 @@ import Link from "next/link";
 import { useSession, useJoinGate, useOpenCampaigns, useCovers, campaignCard, kindOf, isCeleb, takeApply, errText } from "@/services/creator";
 import { getSidekick } from "@/components/creator/data";
 import { ChevronDown } from "@/components/ui/Icons";
+import { holdSteps, CSS as AS_CSS } from "@/components/creator/ApplySteps";
 
 const FILTERS = [
   { key: "for", label: "For you" },
+  { key: "all", label: "All" },
   { key: "paid", label: "Paid" },
   { key: "barter", label: "Barter" },
   { key: "both", label: "Paid + Barter" },
@@ -27,6 +29,16 @@ const match = (f, x) => {
   if (f === "both") return t === "barter_paid";
   if (f === "visit") return t === "visit";
   return true;
+};
+// "For you": jo campaign creator ke liye pakka nahi hai (bhara hua data brand ki shart se match nahi — followers, shehar,
+// gender, umar…) wo yahan nahi. Sirf missing details wali dikhti hain (bharne par mil sakti hai). Apply ki hui hamesha dikhe.
+const OUT = ["ineligible", "rejected", "brand_declined", "dropped"];
+const fitsMe = (x) => {
+  if (x.my_stage && !OUT.includes(String(x.my_stage))) return true;
+  if (OUT.includes(String(x.my_stage || ""))) return false;
+  const el = x.eligibility;
+  if (!el || el.eligible !== false) return true;
+  return holdSteps(el).mismatch.length === 0;
 };
 
 /**
@@ -50,7 +62,19 @@ export default function Discover() {
     if (id) router.push(`/creator/discover/${encodeURIComponent(id)}`);
   }, [router]);
 
-  const list = useMemo(() => rows.filter((x) => match(f, x)).map((x) => campaignCard(x, covers)), [rows, f, covers]);
+  const list = useMemo(() => rows.filter((x) => match(f, x) && (f !== "for" || locked || fitsMe(x))).map((x) => campaignCard(x, covers)), [rows, f, covers, locked]);
+  const hiddenRows = f === "for" && !locked ? rows.filter((x) => !fitsMe(x)) : [];
+  const hidden = hiddenRows.length;
+  // sabse zyada kaunsi shart rok rahi hai (followers, shehar…) — "Oops" box mein
+  const why = useMemo(() => {
+    const m = {};
+    hiddenRows.forEach((x) => holdSteps(x.eligibility || {}).mismatch.forEach((c) => {
+      const k = String(c.key || c.need);
+      if (!m[k]) m[k] = { need: c.need, have: c.have, n: 0 };
+      m[k].n += 1;
+    }));
+    return Object.values(m).sort((a, b) => b.n - a.n).slice(0, 3);
+  }, [hiddenRows.length, rows]);
 
   return (
     <BountyShell tone="forest">
@@ -92,9 +116,45 @@ export default function Discover() {
             Retry
           </button>
         </p>
+      ) : list.length === 0 && hidden ? (
+        <div className="as as--no dc-nofit">
+          <p className="as-h">😕 No campaign fits your profile right now</p>
+          <p className="as-sub">
+            {hidden} open campaign{hidden === 1 ? " needs" : "s need"} something your profile doesn&apos;t match yet:
+          </p>
+          <ul className="as-list">
+            {why.map((c) => (
+              <li key={c.need} className="as-row as-row--no">
+                <span>
+                  <b>
+                    {c.need}
+                    {c.n > 1 ? ` · ${c.n} campaigns` : ""}
+                  </b>
+                  <small>{c.have}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="as-cta" onClick={() => { setF("all"); setShown(FIRST); }}>
+            See all campaigns anyway →
+          </button>
+          <Link href="/creator/dreams" className="as-cta">
+            Meanwhile, plan your dreams →
+          </Link>
+          <style>{AS_CSS}</style>
+        </div>
       ) : list.length === 0 ? (
-        <p className="dc-empty">{rows.length ? "Nothing here right now — try another filter." : "No campaigns are open right now. New ones will show up here."}</p>
+        <p className="dc-empty">{hidden ? "No open campaign matches your profile right now — new ones are added every week. You can still look at all campaigns in the other filters." : rows.length ? "Nothing here right now — try another filter." : "No campaigns are open right now. New ones will show up here."}</p>
       ) : (
+        <>
+        {hidden > 0 && (
+          <p className="dc-hint">
+            Showing campaigns that fit your profile. {hidden} more need{hidden === 1 ? "s" : ""} something your profile doesn&apos;t match —{" "}
+            <button type="button" className="dc-retry" onClick={() => { setF("all"); setShown(FIRST); }}>
+              see all
+            </button>
+          </p>
+        )}
         <div className="dc-grid">
           {list.slice(0, shown).map((c) => (
             <CampaignCard
@@ -107,6 +167,7 @@ export default function Discover() {
             />
           ))}
         </div>
+        </>
       )}
 
       {shown < list.length && (
@@ -121,13 +182,16 @@ export default function Discover() {
         className="dc-rumi"
         name={sk.name}
         img={sk.img}
-        text={locked ? "Explore freely — tap Apply on any campaign, I'll guide you through the rest." : "Found one you like? Tap Apply — I'll guide you through the rest."}
+        text={locked ? "Explore freely — tap Apply on any campaign, I'll guide you through the rest." : list.length === 0 && hidden ? "New campaigns are added every week — I'll tell you when one fits you." : "Found one you like? Tap Apply — I'll guide you through the rest."}
       />
 
       <style>{`
         /* Desktop (Figma: 2 · Discover campaigns) */
         .dc-title { margin: 12px 0 0; text-align: center; font-family: var(--bx-serif); font-size: 34px; font-weight: 600; letter-spacing: -0.3px; line-height: 1.2; color: #14231a; }
         .dc-sub { margin: 4px 0 0; text-align: center; font-size: 14px; color: #3e4b52; }
+        .dc-hint { margin: -8px 0 16px; text-align: center; font-size: 13px; color: #d9cdb2; }
+        .dc-nofit { max-width: 520px; margin: 0 auto 18px; padding: 18px 18px 16px; border-radius: 16px; background: #3d3326; border: 1px solid rgba(232,176,74,.35); box-shadow: 0 16px 30px -22px rgba(0,0,0,.6); }
+        .dc-nofit .as-cta { display: block; width: 100%; margin-top: 12px; padding: 0; border: 0; background: none; cursor: pointer; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 700; text-align: center; text-decoration: underline; color: #f6d98b; }
         .dc-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 22px 0 22px; }
         .dc-filters::-webkit-scrollbar { display: none; }
         .dc-pill { flex-shrink: 0; height: 38px; padding: 0 18px; border-radius: 999px; border: 1px solid #e2d3b0; background: #fffaf0; font-size: 15px; font-weight: 500; color: #14231a; }
