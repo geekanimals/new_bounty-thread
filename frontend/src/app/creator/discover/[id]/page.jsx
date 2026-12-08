@@ -168,6 +168,7 @@ export default function CampaignBrief() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goneOn]);
   const startApply = async (quoted) => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); // keyboard khula ho to band (full screen aadha na dikhe)
     setFull(true);
     setGlow(false);
     if (quoteMode && quoted !== true && !pendingQuote()) return setAskQuote(true);

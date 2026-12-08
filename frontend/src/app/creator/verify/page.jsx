@@ -78,6 +78,8 @@ export default function CreatorVerify() {
     if (code.length < 6 || expires === 0 || busy) return;
     setBusy(true);
     setErr("");
+    // 6 digit bharte hi keyboard band (agla page poori screen mein)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     try {
       const c = await verifyOtp(phone, code, { alerts });
       try {

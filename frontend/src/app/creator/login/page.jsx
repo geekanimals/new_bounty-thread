@@ -36,6 +36,8 @@ export default function CreatorLogin() {
       return;
     }
     setBusy(true);
+    // mobile keyboard band (number bhar ke Enter / button) — warna agla page aadhi screen mein khulta hai
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     try {
       await sendOtp(phone);
       window.sessionStorage.setItem("bounty_login", JSON.stringify({ phone, alerts, at: Date.now() }));

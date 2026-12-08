@@ -126,28 +126,21 @@ export const getMyCampaigns = () => api("get_my_campaigns");
 /** Apply karne wale profiles: connected Instagram + baaki IG accounts + managed profiles → [{ handle, followers, label }] */
 export async function myApplyProfiles() {
   const out = [];
-  try {
-    const row = await myIgRow(await myUserId());
-    if (row && row.username) out.push({ handle: String(row.username).toLowerCase(), followers: row.followers_count, label: "Connected Instagram" });
-  } catch {
-    /* ignore */
-  }
-  try {
-    const ig = await getIgAccounts();
-    ((!ig.error && ig.data) || []).forEach((a) => {
-      if (a.username && !out.some((o) => o.handle === a.username)) out.push({ handle: a.username, followers: a.followers_count, label: a.active ? "Instagram · active" : "Instagram" });
-    });
-  } catch {
-    /* ignore */
-  }
-  try {
-    const m = await apiCreator("get_my_managed_profiles");
-    ((!m.error && m.data) || []).forEach((x) => {
-      if (!out.some((o) => o.handle === x.handle)) out.push({ handle: x.handle, followers: x.followers, label: x.category || "Managed profile" });
-    });
-  } catch {
-    /* ignore */
-  }
+  // teeno ek saath (pehle ek ke baad ek — Apply par 2 sec "One moment…")
+  const [row, ig, m] = await Promise.all([
+    myUserId()
+      .then((u) => myIgRow(u))
+      .catch(() => null),
+    getIgAccounts().catch(() => null),
+    apiCreator("get_my_managed_profiles").catch(() => null),
+  ]);
+  if (row && row.username) out.push({ handle: String(row.username).toLowerCase(), followers: row.followers_count, label: "Connected Instagram" });
+  ((ig && !ig.error && ig.data) || []).forEach((a) => {
+    if (a.username && !out.some((o) => o.handle === a.username)) out.push({ handle: a.username, followers: a.followers_count, label: a.active ? "Instagram · active" : "Instagram" });
+  });
+  ((m && !m.error && m.data) || []).forEach((x) => {
+    if (!out.some((o) => o.handle === x.handle)) out.push({ handle: x.handle, followers: x.followers, label: x.category || "Managed profile" });
+  });
   return out;
 }
 
