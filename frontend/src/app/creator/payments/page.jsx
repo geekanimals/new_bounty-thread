@@ -274,7 +274,7 @@ export default function Payments() {
         .py-tile { padding: 14px 10px; border-radius: 14px; background: #fbf1dc; border: 1px solid #e6d5ae; text-align: center; }
         .py-tiles strong { display: block; font-family: var(--bx-serif); font-size: 22px; font-weight: 600; color: #14231a; }
         .py-tiles small { font-size: 12px; font-weight: 700; color: #14231a; }
-        .py-tiles small.is-green { color: #2e9c94; }
+        .py-tiles small.is-green { color: #1d7a6f; }
         .py-tiles small.is-orange { color: #c47a1a; }
         .py-label { margin: 0 0 12px; text-align: center; font-family: var(--bx-serif); font-size: 12px; font-weight: 600; letter-spacing: 1.7px; text-transform: uppercase; color: #14231a; }
         .py-empty { padding: 12px 14px; border-radius: 14px; background: #fbf1dc; border: 1px solid #e6d5ae; font-size: 13px; line-height: 1.35; color: #3e4b52; }

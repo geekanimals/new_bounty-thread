@@ -1241,9 +1241,9 @@ export default function BountyShell({ children, tone = "paper" }) {
         .bs-dcard { padding: 14px 16px; border-radius: 16px; background: rgba(28,58,40,.88); border: 1px solid rgba(232,176,74,.45); color: #fbf3e2; }
         .bs-dcard h3 { font-size: 16px; line-height: 21px; font-weight: 700; }
         .bs-dcard__serif { font-family: var(--bx-serif); font-size: 15px !important; font-weight: 600 !important; display: flex; justify-content: space-between; gap: 10px; }
-        .bs-dcard__serif em { font-style: normal; font-family: var(--bx-serif); font-weight: 400; font-size: 12px; color: #7a6a4a; }
-        .bs-dcard__sub { margin: 1px 0 0; font-size: 12px; line-height: 16px; color: #7a6a4a; }
-        .bs-dcard__empty { margin: 20px 0 4px 6px; font-size: 13px; color: #7a6a4a; }
+        .bs-dcard__serif em { font-style: normal; font-family: var(--bx-serif); font-weight: 400; font-size: 12px; color: #d9cdb2; }
+        .bs-dcard__sub { margin: 1px 0 0; font-size: 12px; line-height: 16px; color: #d9cdb2; }
+        .bs-dcard__empty { margin: 14px 0 4px; font-size: 13px; line-height: 1.45; color: #e3d8bd; }
         .bs-dcard--of { display: flex; align-items: center; padding: 12px 14px; }
         .bs-dof { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 14px 6px 10px; border-radius: 999px; background: #fbf0db; }
         .bs-dof img, .bs-dof .bs-avatar__c { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
@@ -1487,13 +1487,14 @@ export default function BountyShell({ children, tone = "paper" }) {
           .bs-dash { left: 0; top: 64px; bottom: 78px; background: transparent; }
           .bs--paper .bs-dash { background: url("/creator/parchment.jpg") center / cover fixed, var(--bx-paper); }
           .bs--forest .bs-dash { background: linear-gradient(180deg, rgba(10,34,25,.45), rgba(10,34,25,.65)), url("/creator/forest-gate.jpg") center 30% / cover fixed, #0f2e22; }
-          .bs-dash__in { padding: 16px 16px 30px; }
+          .bs-dash__in { padding: 16px 16px 120px; }
           .bs-dash__row { grid-template-columns: 1fr; }
           .bs-dcard--of { padding: 12px; }
           .bs-dof { flex-wrap: wrap; border-radius: 18px; padding: 10px 10px 10px 14px; row-gap: 6px; }
           .bs-dof__add { margin-left: auto; }
           .bs-dprof { flex-direction: column; align-items: flex-start; }
-          .bs-dhead { color: #c9bc98; }
+          .bs-dhead { color: #6f6250; }
+          .bs--forest .bs-dhead { color: #c9bc98; }
           .bs--forest .bs-dhead b { color: #f4e8ce; }
           .bs-dtiles { grid-template-columns: 1fr 1fr; gap: 13px; }
           .bs-dtile { padding: 14px 16px; }

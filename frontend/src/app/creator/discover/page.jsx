@@ -6,7 +6,7 @@ import BountyShell from "@/components/creator/BountyShell";
 import CampaignCard from "@/components/creator/CampaignCard";
 import { RumiTip } from "@/components/creator/OnboardShell";
 import Link from "next/link";
-import { useSession, useMyIg, useJoinGate, useOpenCampaigns, useCovers, campaignCard, kindOf, isCeleb, takeApply, errText } from "@/services/creator";
+import { useSession, useMyIg, useJoinGate, useOpenCampaigns, useCovers, campaignCard, kindOf, isCeleb, pendingApply, markStayOn, errText } from "@/services/creator";
 import { getSidekick } from "@/components/creator/data";
 import { ChevronDown } from "@/components/ui/Icons";
 import { holdSteps, CSS as AS_CSS } from "@/components/creator/ApplySteps";
@@ -61,9 +61,12 @@ export default function Discover() {
   const { loading, list: rows, error, reload } = useOpenCampaigns({ publicList: locked, skip: gate.loading });
 
   // guest ne login se pehle Apply dabaya tha → wahi campaign kholo (purane applyHandoff)
+  // (id yahan nahi mitate — campaign page usi se pehchaan kar apne aap apply karta hai, phir wahi hatata hai)
   useEffect(() => {
-    const id = takeApply();
-    if (id) router.push(`/creator/discover/${encodeURIComponent(id)}`);
+    const id = pendingApply();
+    if (!id) return;
+    markStayOn(id);
+    router.push(`/creator/discover/${encodeURIComponent(id)}`);
   }, [router]);
 
   const list = useMemo(() => rows.filter((x) => match(f, x) && (f !== "for" || locked || fitsMe(x))).map((x) => campaignCard(x, covers)), [rows, f, covers, locked]);

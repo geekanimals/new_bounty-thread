@@ -138,7 +138,7 @@ export default function InboxAlerts() {
         .ia-pill { position: relative; height: 32px; padding: 0 14px; font-size: 13px; font-weight: 600; }
         .ia-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--bx-red-2); vertical-align: 1px; }
         .ia-pill .ia-dot { position: absolute; top: -2px; right: -2px; margin: 0; }
-        .ia-mark { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; font-size: 13px; font-weight: 700; color: #2a9d8f; }
+        .ia-mark { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; font-size: 13px; font-weight: 700; color: #1d7a6f; }
         .ia-mark:disabled { opacity: .45; cursor: default; }
         .ia-empty { padding: 14px 18px; font-size: 14px; line-height: 18px; color: #6f6250; text-align: center; }
         .ia-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
