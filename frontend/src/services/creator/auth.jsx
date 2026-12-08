@@ -458,8 +458,14 @@ export function afterLoginRoute(c = state) {
     holdAfterLogin(wanted);
     return wanted;
   }
-  // 30 Nov 2026: share / ad link se Apply dabaya → PEHLE poori onboarding (naye creator jaisi, Skip ke saath),
-  // Instagram (connect ya haath se handle) — phir neeche "apply" wala step usi campaign par le jaata hai, wahan apne aap apply.
+  // 8 Dec 2026: guest ne Apply dabaya tha (explore / share / ad link) → login ke TURANT baad wahi campaign,
+  // wahan apne aap apply; jo kami hai (Instagram, profile ke bache sawal) wahin ApplySteps mein bharwate hain.
+  // (Pehle yahan poori onboarding / profile complete beech mein aati thi — creator bhatak jaata tha.)
+  const pend = pendingApply();
+  if (pend) {
+    markStayOn(pend);
+    return `/creator/discover/${pend}`;
+  }
   if (needsIgStep(c)) return c.kidSeen ? "/creator/onboarding/instagram" : "/creator/onboarding";
   if (needsOnboarding(c)) return "/creator/onboarding/content";
   // WhatsApp link wala page (agreement, address, profile…) — onboarding ke baad seedha wahi

@@ -41,10 +41,14 @@ export default function GuestBrief() {
     io.observe(el);
     return () => io.disconnect();
   }, [x]);
+  // Apply (guest) → sidekick ka chhota sa msg "login nahi hai" → WhatsApp login. Login ke turant baad wahi campaign + apne aap apply.
+  const [askLogin, setAskLogin] = useState(false);
   const apply = (e) => {
     e.preventDefault();
+    if (askLogin) return;
     rememberApply(id);
-    router.push("/creator/login");
+    setAskLogin(true);
+    setTimeout(() => router.push("/creator/login"), 1800);
   };
 
   if (loading || !x)
@@ -135,9 +139,15 @@ export default function GuestBrief() {
 
             <div className="gb-apply" ref={applyRef}>
               <a href="/creator/login" className="gb-apply__btn" onClick={apply}>
-                Apply now →
+                {askLogin ? "Taking you to login…" : "Apply now →"}
               </a>
-              <p>Quick WhatsApp check, then you&apos;re in. You review and accept terms if selected.</p>
+              {askLogin ? (
+                <p className="gb-apply__login" role="status">
+                  🔒 You&apos;re not logged in yet — log in with WhatsApp and we&apos;ll apply you to this campaign right away.
+                </p>
+              ) : (
+                <p>Quick WhatsApp check, then you&apos;re in. You review and accept terms if selected.</p>
+              )}
             </div>
 
             <div className="gb-boxes">
@@ -266,7 +276,10 @@ export default function GuestBrief() {
               </div>
             </details>
 
-            <RumiTip className="gb-rumi" text={`The deadline starts after ${deadlineFrom(k)} — read the brief first.`} />
+            <RumiTip
+              className="gb-rumi"
+              text={askLogin ? "You're not logged in yet! Log in with WhatsApp — I'll apply you to this campaign as soon as you're in." : `The deadline starts after ${deadlineFrom(k)} — read the brief first.`}
+            />
           </section>
         </div>
       </main>
@@ -277,7 +290,7 @@ export default function GuestBrief() {
           <small>{c.title}</small>
         </span>
         <a href="/creator/login" className="gb-bar__btn" onClick={apply} tabIndex={bar ? 0 : -1}>
-          Apply now →
+          {askLogin ? "Taking you to login…" : "Apply now →"}
         </a>
       </div>
 
@@ -322,6 +335,7 @@ export default function GuestBrief() {
         .gb-apply__btn { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 999px; background: var(--bx-sky); color: #0b2530; font-family: var(--bx-jak); font-size: 19px; font-weight: 800; letter-spacing: -0.1px; box-shadow: 0 10px 24px -12px rgba(34,184,230,.9); }
         .gb-apply__btn:hover { filter: brightness(1.06); }
         .gb-apply p { margin: 10px 0 0; font-family: var(--bx-sans); font-size: 12px; font-weight: 500; color: #fbf3e2; }
+        .gb-apply p.gb-apply__login { padding: 10px 12px; border-radius: 12px; background: rgba(232,176,74,.18); border: 1px solid rgba(232,176,74,.6); color: #fbf3e2; font-size: 13px; font-weight: 700; line-height: 1.45; }
         .gb-brief { border-radius: 14px; background: #f6e8c9; border: 1px solid var(--bx-line); }
         .gb-brief summary { display: flex; align-items: center; gap: 8px; padding: 13px 14px; font-family: var(--bx-serif); font-size: 16px; font-weight: 600; color: #14231a; cursor: pointer; list-style: none; }
         .gb-brief summary::-webkit-details-marker { display: none; }

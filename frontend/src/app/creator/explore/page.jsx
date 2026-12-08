@@ -10,7 +10,7 @@ import { useOpenCampaigns, useCovers, campaignCard, kindOf } from "@/services/cr
 import { ChevronDown } from "@/components/ui/Icons";
 
 const FILTERS = [
-  { key: "all", label: "For you" },
+  { key: "all", label: "All" },
   { key: "paid", label: "Paid" },
   { key: "barter", label: "Barter" },
   { key: "hybrid", label: "Paid + Barter" },

@@ -195,10 +195,11 @@ export default function CampaignBrief() {
     clearPendingApply();
     markStayOn(String(id));
     if (hasStage) return; // pehle se applied
-    // apne aap apply nahi — Apply button tak le jao, creator khud dabaye (phir poora process full screen)
+    // guest ne login se pehle Apply dabaya tha → ab apne aap apply (mobile par poora process full screen);
+    // jo kami hai (Instagram / profile) wahi ApplySteps mein turant bharwate hain
     setTimeout(() => {
       document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      setGlow(true);
+      startApply();
     }, 400);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [x, id, hasStage]);
