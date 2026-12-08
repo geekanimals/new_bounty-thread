@@ -62,6 +62,11 @@ export default function CampaignBrief() {
   const [party, setParty] = useState(false); // 🎉 verify hote hi
   // 8 Dec 2026: Apply dabaya → mobile par poora apply process full screen (desktop par wahi box); link se aaye to sirf Apply tak scroll
   const [full, setFull] = useState(false);
+  // login ke turant baad apne aap apply wala aaya (guest ne Apply dabaya tha) → load hote waqt bhi wahi bataao
+  const [autoMode, setAutoMode] = useState(false);
+  useEffect(() => {
+    if (pendingApply() === String(id)) setAutoMode(true);
+  }, [id]);
   const [glow, setGlow] = useState(false);
 
   const sk = getSidekick(s.sidekick);
@@ -88,10 +93,10 @@ export default function CampaignBrief() {
     setErr("");
     setSending(1);
     const t0 = Date.now();
-    const tick = setInterval(() => setSending((n) => Math.min(n + 1, 4)), 800);
+    const tick = setInterval(() => setSending((n) => Math.min(n + 1, 4)), 550);
     const r = await applyTo(x.campaign_id, profile);
     // poora process dikhe (save → matching → check → brand) — bahut tez ho to bhi har step ek pal
-    const wait = 3400 - (Date.now() - t0);
+    const wait = 2300 - (Date.now() - t0);
     if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     clearInterval(tick);
     setSending(0);
@@ -190,7 +195,9 @@ export default function CampaignBrief() {
   useEffect(() => {
     if (!x || autoDone.current) return;
     const pend = pendingApply();
-    if (!pend || (pend !== String(id) && pend !== String(x.campaign_id))) return;
+    if (!pend) return;
+    // creator ne khud koi doosra campaign khola → purana "apply karna hai" bhool jao (warna baad mein wahi zabardasti khulta)
+    if (pend !== String(id) && pend !== String(x.campaign_id)) return clearPendingApply();
     autoDone.current = true;
     clearPendingApply();
     markStayOn(String(id));
@@ -236,7 +243,16 @@ export default function CampaignBrief() {
   if (gate.loading || loading)
     return (
       <BountyShell>
-        <p className="cb-msg">Loading brief…</p>
+        {autoMode ? (
+          <div className="cb-msg cb-msg--auto" role="status">
+            <span className="cb-send__spin" aria-hidden="true" />
+            <b>You&apos;re logged in ✓</b>
+            <span>Opening the campaign to finish your application…</span>
+          </div>
+        ) : (
+          <p className="cb-msg">Loading brief…</p>
+        )}
+        <style>{`.cb-msg--auto { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 80px auto; } .cb-msg--auto b { font-size: 16px; color: #14231a; } .cb-msg--auto .cb-send__spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(18,53,36,.2); border-top-color: #123524; animation: cbSpinA .8s linear infinite; } @keyframes cbSpinA { to { transform: rotate(360deg); } }`}</style>
         <style>{`.cb-msg { margin: 40px auto; text-align: center; font-size: 14px; color: #3e4b52; }`}</style>
       </BountyShell>
     );

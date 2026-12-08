@@ -275,7 +275,7 @@ export function captureInvite() {
     const t = q.get("cinv");
     if (t && /^[0-9a-f-]{36}$/i.test(t)) ls.set(K.cinv, t);
     const a = q.get("apply");
-    if (a && /^[0-9a-f-]{36}$/i.test(a)) ls.set(K.apply, a);
+    if (a && /^[0-9a-f-]{36}$/i.test(a)) ls.set(K.apply, `${a}|${Date.now()}`);
   } catch {
     /* ignore */
   }
@@ -360,8 +360,11 @@ export function gateRoute(c, mode, pathname = "") {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Guest ne Apply dabaya tha → campaign id (abhi apply hona baaki) | null */
 export function pendingApply() {
-  const id = ls.get(K.apply);
-  return id && UUID_RE.test(id) ? id : null;
+  // "id|time" — sirf 30 min tak (purana / bina time wala = bhool jao, warna koi aur campaign zabardasti khulta)
+  const [id, t] = String(ls.get(K.apply) || "").split("|");
+  if (id && UUID_RE.test(id) && t && Date.now() - Number(t) < 30 * 60 * 1000) return id;
+  if (id) ls.del(K.apply);
+  return null;
 }
 export function clearPendingApply() {
   ls.del(K.apply);
@@ -475,7 +478,7 @@ export function afterLoginRoute(c = state) {
   }
   // campaign invite se aaye: pehle profile (locked ho to), warna My campaigns
   if (c.inviteGo) return c.locked ? "/creator/profile" : "/creator/my-campaigns";
-  const apply = ls.get(K.apply);
+  const apply = pendingApply();
   if (apply) {
     // id rehne do — campaign page usse pehchaan kar apne aap apply karta hai (phir wahi hata deta hai)
     markStayOn(apply);

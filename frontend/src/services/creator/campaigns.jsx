@@ -178,12 +178,14 @@ export async function applyTo(campaignId, profile) {
 }
 
 /** Guest ne Apply dabaya → login ke baad wahi campaign khule (purana localStorage "geek_apply") */
-export const rememberApply = (id) => ls.set(K.apply, String(id));
+// "id|time" — 30 min baad purana (warna hafton baad bhi koi aur campaign khul jaata tha)
+export const rememberApply = (id) => ls.set(K.apply, `${String(id)}|${Date.now()}`);
 /** Yaad rakha campaign lo (aur bhool jao) → id | null */
 export function takeApply() {
-  const id = ls.get(K.apply);
-  if (id) ls.del(K.apply);
-  return id;
+  const raw = ls.get(K.apply);
+  if (raw) ls.del(K.apply);
+  const [id, t] = String(raw || "").split("|");
+  return id && t && Date.now() - Number(t) < 30 * 60 * 1000 ? id : null;
 }
 
 /* =====================================================================
