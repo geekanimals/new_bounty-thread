@@ -6,7 +6,7 @@ import BountyShell from "@/components/creator/BountyShell";
 import CampaignCard from "@/components/creator/CampaignCard";
 import { RumiTip } from "@/components/creator/OnboardShell";
 import Link from "next/link";
-import { useSession, useJoinGate, useOpenCampaigns, useCovers, campaignCard, kindOf, isCeleb, takeApply, errText } from "@/services/creator";
+import { useSession, useMyIg, useJoinGate, useOpenCampaigns, useCovers, campaignCard, kindOf, isCeleb, takeApply, errText } from "@/services/creator";
 import { getSidekick } from "@/components/creator/data";
 import { ChevronDown } from "@/components/ui/Icons";
 import { holdSteps, CSS as AS_CSS } from "@/components/creator/ApplySteps";
@@ -51,7 +51,11 @@ export default function Discover() {
   const gate = useJoinGate();
   const locked = gate.locked;
   const sk = getSidekick(s.sidekick);
-  const [f, setF] = useState("for");
+  const ig = useMyIg();
+  // "For you" sirf Instagram connect ke baad (tab hi asli fit pata chalta hai) — tab tak "All"
+  const noIg = !ig.loading && !ig.acct;
+  const [pick, setF] = useState("for");
+  const f = noIg && pick === "for" ? "all" : pick;
   const [shown, setShown] = useState(FIRST);
   const covers = useCovers();
   const { loading, list: rows, error, reload } = useOpenCampaigns({ publicList: locked, skip: gate.loading });
@@ -84,7 +88,7 @@ export default function Discover() {
       <p className="dc-sub">Campaigns that match your style</p>
 
       <div className="dc-filters" data-scroll>
-        {FILTERS.map((x) => (
+        {FILTERS.filter((x) => !(noIg && x.key === "for")).map((x) => (
           <button
             key={x.key}
             type="button"
@@ -99,10 +103,10 @@ export default function Discover() {
         ))}
       </div>
 
-      {locked && (
+      {(locked || noIg) && (
         <div className="dc-lock">
           <span aria-hidden="true">📸</span>
-          <p>Instagram not connected — explore everything. We&apos;ll ask only when you apply.</p>
+          <p>Connect Instagram to unlock <b>For you</b> — campaigns picked for your profile. Meanwhile, explore everything.</p>
           <Link href="/creator/onboarding/meta">Connect</Link>
         </div>
       )}

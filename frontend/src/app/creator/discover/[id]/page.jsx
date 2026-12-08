@@ -177,6 +177,16 @@ export default function CampaignBrief() {
   // Share / ad link se aaya: login ke baad yahin aaya → apne aap apply (ek baar). Baaki steps (Instagram, profile) neeche ApplySteps mein.
   const autoDone = useRef(false);
   const hasStage = !!(x && x.my_stage);
+  // card ka "Apply" (#apply) → seedha Apply box tak, chamak ke saath (apply creator khud dabaye)
+  const hashDone = useRef(false);
+  useEffect(() => {
+    if (!x || hashDone.current || typeof window === "undefined" || window.location.hash !== "#apply") return;
+    hashDone.current = true;
+    setTimeout(() => {
+      document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setGlow(true);
+    }, 400);
+  }, [x]);
   useEffect(() => {
     if (!x || autoDone.current) return;
     const pend = pendingApply();

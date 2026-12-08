@@ -51,7 +51,9 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
                 ) : ok || applied ? (
                   <span className="cc-ok">✓ {status}</span>
                 ) : (
-                  <span className="cc-fit">✨ Open to apply</span>
+                  <Link href={`${href}#apply`} className="cc-btn cc-btn--apply">
+                    Apply
+                  </Link>
                 )}
                 <Link href={`${href}#brief`} className="cc-btn">
                   View brief →
@@ -129,6 +131,7 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
         .cc-fit { font-family: var(--bx-jak); font-size: 12.5px; font-weight: 600; color: #2e9c94; }
         .cc-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; background: #123524; color: #fbf3e2; font-family: var(--bx-jak); font-size: 12px; font-weight: 700; white-space: nowrap; }
         .cc-btn:hover { filter: brightness(1.15); }
+        .cc-btn--apply { background: #e8b04a; color: #1a2a1f; }
 
         /* Compact (Figma: Discover mobile) */
         .ck { flex-direction: column; padding: 14px 16px; border-radius: 18px; background: #fbf0d8; border: 1px solid #e6d5ae; box-shadow: 0 10px 22px -18px rgba(0,0,0,.5); }
@@ -177,6 +180,7 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
           .cc-wrap--dark .cc-foot { padding-top: 10px; }
           .cc-wrap--dark .cc-fit { color: #3fd9e8; }
           .cc-wrap--dark .cc-btn { background: transparent; border: 1.5px solid #3fd9e8; padding: 0 11px; }
+          .cc-wrap--dark .cc-btn--apply { background: #e8b04a; border-color: #e8b04a; color: #1a2a1f; padding: 0 16px; }
           .cc-wrap--guest .cc-btn { justify-content: center; padding: 0 8px; font-size: 11.5px; }
         }
       `}</style>
