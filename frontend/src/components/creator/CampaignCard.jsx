@@ -148,33 +148,12 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
         /* Guest card: halka badge (Figma guest explore) */
         .cc-wrap--guest .cc-type { background: #fbf1dc; border-color: #e8b04a; color: #8a5d14; }
 
+        /* 8 Dec 2026: har jagah (Discover ke saare filter, Explore guest, Home) ek hi card — photo upar, mobile par bhi */
         @media (max-width: 767px) {
-          .cc-wrap:not(.cc-wrap--row) .cc { display: none; }
-          .cc-wrap:not(.cc-wrap--row) .ck { display: flex; }
-          /* Photo-left card (guest + dark) */
-          .cc-wrap--row .cc { flex-direction: row; }
-          .cc-wrap--row .cc-img { width: 42%; height: auto; min-height: 160px; flex-shrink: 0; }
-          .cc-wrap--row .cc-body { min-width: 0; padding: 12px 10px 12px 12px; }
-          .cc-wrap--row .cc-title { font-size: 17px; }
-          .cc-wrap--guest .cc-type { top: auto; bottom: 8px; left: 8px; right: auto; }
-          .cc-wrap--guest .cc-brand { font-size: 10.5px; }
-          .cc-wrap--guest .cc-foot { flex-direction: column; align-items: stretch; gap: 6px; }
-          /* Dark (Figma: Discover filter / locked mobile) */
-          .cc-wrap--dark .cc { background: rgba(10,34,25,.78); border-color: rgba(232,176,74,.5); }
-          .cc-wrap--dark .cc { position: relative; }
-          .cc-wrap--dark .cc-img { position: static; }
-          .cc-wrap--dark .cc-type { top: 12px; right: 10px; background: transparent; border: 1px solid #e8b04a; }
-          .cc-wrap--dark .cc-brand { font-size: 13px; letter-spacing: .6px; color: #fbf3e2; padding-right: 60px; }
-          .cc-wrap--dark .cc-title { margin-top: 4px; color: #fbf3e2; }
-          .cc-wrap--dark .cc-reward { font-size: 13.5px; color: #f0b94a; }
-          .cc-wrap--dark .cc-line { color: #d9cdb2; padding-left: 0; }
-          .cc-wrap--row .cc-line svg { display: inline; margin-right: 6px; vertical-align: -1px; opacity: .8; }
-          .cc-wrap--row .cc-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-          .cc-wrap--dark .cc-line { padding-right: 0; }
-          .cc-wrap--dark .cc-foot { padding-top: 10px; }
-          .cc-wrap--dark .cc-fit { color: #3fd9e8; }
-          .cc-wrap--dark .cc-btn { background: transparent; border: 1.5px solid #3fd9e8; padding: 0 11px; }
-          .cc-wrap--guest .cc-btn { justify-content: center; padding: 0 8px; font-size: 11.5px; }
+          .cc-img { height: 160px; }
+          .cc-title { font-size: 18px; }
+          .cc-wrap--guest .cc-foot { flex-wrap: wrap; }
+          .cc-wrap--guest .cc-btn { justify-content: center; }
         }
       `}</style>
     </div>
