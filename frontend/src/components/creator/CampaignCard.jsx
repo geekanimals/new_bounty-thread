@@ -41,7 +41,7 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
           </p>
           <div className="cc-foot">
             {guest ? (
-              <Link href={href} className="cc-btn">
+              <Link href={`${href}${href.includes("?") ? "&" : "?"}apply=1`} className="cc-btn">
                 <Lock size={12} /> Verify WhatsApp to apply
               </Link>
             ) : (

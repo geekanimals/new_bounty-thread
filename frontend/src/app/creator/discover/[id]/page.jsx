@@ -88,10 +88,10 @@ export default function CampaignBrief() {
     setErr("");
     setSending(1);
     const t0 = Date.now();
-    const tick = setInterval(() => setSending((n) => Math.min(n + 1, 3)), 650);
+    const tick = setInterval(() => setSending((n) => Math.min(n + 1, 4)), 800);
     const r = await applyTo(x.campaign_id, profile);
-    // "Submitting…" ek pal dikhe (bahut tez ho to bhi)
-    const wait = 1900 - (Date.now() - t0);
+    // poora process dikhe (save → matching → check → brand) — bahut tez ho to bhi har step ek pal
+    const wait = 3400 - (Date.now() - t0);
     if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     clearInterval(tick);
     setSending(0);
@@ -195,12 +195,10 @@ export default function CampaignBrief() {
     clearPendingApply();
     markStayOn(String(id));
     if (hasStage) return; // pehle se applied
-    // guest ne login se pehle Apply dabaya tha → ab apne aap apply (mobile par poora process full screen);
+    // guest ne login se pehle Apply dabaya tha → ab apne aap apply (mobile par seedha full screen, page idhar-udhar scroll nahi);
     // jo kami hai (Instagram / profile) wahi ApplySteps mein turant bharwate hain
-    setTimeout(() => {
-      document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      startApply();
-    }, 400);
+    if (window.innerWidth > 760) document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    startApply();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [x, id, hasStage]);
   // on hold tha → ab sab poora (Instagram connect / profile bhara) → ek baar 🎉
@@ -393,11 +391,12 @@ export default function CampaignBrief() {
             {sending ? (
               <div className="cb-send" role="status" aria-live="polite">
                 <span className="cb-send__spin" aria-hidden="true" />
-                <p className="cb-send__h">Submitting your application…</p>
+                <p className="cb-send__h">Applying to {x.name || "this campaign"}…</p>
                 <ul>
                   <li className={sending >= 1 ? "is-on" : ""}>{sending > 1 ? "✓" : "•"} Saving your application</li>
-                  <li className={sending >= 2 ? "is-on" : ""}>{sending > 2 ? "✓" : "•"} Checking your profile</li>
-                  <li className={sending >= 3 ? "is-on" : ""}>• Getting it ready for the brand</li>
+                  <li className={sending >= 2 ? "is-on" : ""}>{sending > 2 ? "✓" : "•"} Matching your profile with the brief</li>
+                  <li className={sending >= 3 ? "is-on" : ""}>{sending > 3 ? "✓" : "•"} Checking followers, city &amp; category</li>
+                  <li className={sending >= 4 ? "is-on" : ""}>• Getting it ready for the brand</li>
                 </ul>
               </div>
             ) : applied ? (
@@ -504,7 +503,22 @@ export default function CampaignBrief() {
                 <p>
                   <b>😕 Oops! You&apos;re not eligible for this campaign.</b>
                 </p>
+                {(why.criteria || []).length > notOk.length && (
+                  <p className="cb-why__sum">
+                    You match {(why.criteria || []).length - notOk.length} of {(why.criteria || []).length} things this brand asked for:
+                  </p>
+                )}
                 <ul>
+                  {(why.criteria || [])
+                    .filter((c) => c.ok)
+                    .map((c) => (
+                      <li key={"ok-" + (c.key || c.need)} className="cb-why__ok">
+                        <span className="cb-why__t">
+                          ✓ <b>{c.need}</b>
+                          {c.have && <small>{c.have}</small>}
+                        </span>
+                      </li>
+                    ))}
                   {notOk.map((c) => {
                     // jo field missing hai → bagal mein use bharne ka button (Add your … / Connect Instagram); baaki par kuch nahi
                     const fx = fixOf(c, x.campaign_id || id);
@@ -733,6 +747,8 @@ export default function CampaignBrief() {
         .cb-fix { flex-shrink: 0; margin-left: auto; white-space: nowrap; display: inline-flex; align-items: center; margin-top: 0; padding: 7px 12px; border-radius: 999px; background: #fbf1dc; color: #1b2a20 !important; font-size: 12.5px; font-weight: 800; text-decoration: none !important; }
         .cb-fix:hover { background: #fff; }
         .cb-why li b { color: #fbf3e2; }
+        .cb-why li.cb-why__ok { background: rgba(110,210,140,.14); color: #c9f2d5; }
+        .cb-why__sum { font-size: 12.5px; color: #e3d8bd; }
         .cb-why small { color: #e9cdbd; }
         @media (max-width: 520px) { .cb-why li { flex-direction: column; align-items: flex-start; } .cb-fix { margin-left: 0; } }
         .cb-pick { display: grid; gap: 8px; margin-bottom: 12px; text-align: left; }

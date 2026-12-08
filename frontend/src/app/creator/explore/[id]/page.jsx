@@ -51,6 +51,18 @@ export default function GuestBrief() {
     setTimeout(() => router.push("/creator/login"), 1800);
   };
 
+  // Explore list ke card ka "Verify WhatsApp to apply" (?apply=1) → yahan wahi Apply wala flow jaisa link se:
+  // Apply box dikhao, sidekick bole "login nahi hai", phir WhatsApp login → login ke baad apne aap apply
+  const autoAsk = useRef(false);
+  useEffect(() => {
+    if (!x || autoAsk.current || me.loggedIn || typeof window === "undefined") return;
+    if (!/[?&]apply=1(&|$)/.test(window.location.search)) return;
+    autoAsk.current = true;
+    applyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => apply({ preventDefault() {} }), 500);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [x, me.loggedIn]);
+
   if (loading || !x)
     return (
       <div className="gb">
