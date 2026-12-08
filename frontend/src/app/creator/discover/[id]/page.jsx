@@ -1,7 +1,7 @@
 "use client";
 
 import BriefBlocks from "@/components/creator/BriefBlocks";
-import ApplySteps from "@/components/creator/ApplySteps";
+import ApplySteps, { holdSteps } from "@/components/creator/ApplySteps";
 import IgHandleBox from "@/components/creator/IgHandleBox";
 import { STEP_NAME } from "@/lib/steps";
 
@@ -60,6 +60,9 @@ export default function CampaignBrief() {
   const [appliedAs, setAppliedAs] = useState(null);
   const [sending, setSending] = useState(0); // 0 = nahi, 1..3 = "Submitting" ke steps
   const [party, setParty] = useState(false); // 🎉 verify hote hi
+  // 8 Dec 2026: Apply dabaya → mobile par poora apply process full screen (desktop par wahi box); link se aaye to sirf Apply tak scroll
+  const [full, setFull] = useState(false);
+  const [glow, setGlow] = useState(false);
 
   const sk = getSidekick(s.sidekick);
   useEffect(() => setWhy(null), [id]);
@@ -160,6 +163,8 @@ export default function CampaignBrief() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goneOn]);
   const startApply = async (quoted) => {
+    setFull(true);
+    setGlow(false);
     if (quoteMode && quoted !== true && !pendingQuote()) return setAskQuote(true);
     setBusy(true);
     setErr("");
@@ -180,7 +185,11 @@ export default function CampaignBrief() {
     clearPendingApply();
     markStayOn(String(id));
     if (hasStage) return; // pehle se applied
-    setTimeout(() => startApply(), 0); // ek hi baar (autoDone) — reload se x badle to bhi na ruke
+    // apne aap apply nahi — Apply button tak le jao, creator khud dabaye (phir poora process full screen)
+    setTimeout(() => {
+      document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setGlow(true);
+    }, 400);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [x, id, hasStage]);
   // on hold tha → ab sab poora (Instagram connect / profile bhara) → ek baar 🎉
@@ -196,6 +205,24 @@ export default function CampaignBrief() {
     const t = setTimeout(() => setParty(true), 0);
     return () => clearTimeout(t);
   }, [elOk, id]);
+
+  // beech ke step (Instagram / profile) se wapas aaye aur abhi on hold → process phir full screen
+  const holdBack = !!(x && x.my_stage && x.eligibility && x.eligibility.eligible === false && !holdSteps(x.eligibility).final);
+  useEffect(() => {
+    try {
+      if (holdBack && window.sessionStorage.getItem(`bx_hold_${id}`)) setFull(true);
+    } catch {
+      /* ignore */
+    }
+  }, [holdBack, id]);
+  useEffect(() => {
+    if (!full || typeof window === "undefined" || !window.matchMedia("(max-width: 767px)").matches) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [full]);
 
   if (gate.loading || loading)
     return (
@@ -343,7 +370,15 @@ export default function CampaignBrief() {
 
         {/* ---------- Right: apply + brief ---------- */}
         <section className="cb-right">
-          <div className="cb-cta">
+          <div id="apply" className={`cb-cta ${full ? "is-full" : ""} ${glow ? "is-glow" : ""}`}>
+            {full && (
+              <div className="cb-full__top">
+                <button type="button" className="cb-full__x" onClick={() => setFull(false)} aria-label="Back to campaign">
+                  ← Back to campaign
+                </button>
+                <span className="cb-full__name">{x.name || "Campaign"}</span>
+              </div>
+            )}
             {sending ? (
               <div className="cb-send" role="status" aria-live="polite">
                 <span className="cb-send__spin" aria-hidden="true" />
@@ -653,6 +688,9 @@ export default function CampaignBrief() {
         .cb-quote .cb-quote__in::placeholder { color: #9a8f78; -webkit-text-fill-color: #9a8f78; font-weight: 500; }
         .cb-quote p.cb-quote__hint { margin: 6px 0 0; font-size: 12px; color: rgba(251,243,226,.8); }
         .cb-quote .cb-quote__cta { margin-top: 14px; }
+        .cb-full__top { display: none; }
+        .cb-cta.is-glow { box-shadow: 0 0 0 3px #e8b04a, 0 0 28px rgba(232,176,74,.55); animation: cbGlow 1.4s ease-in-out 3; }
+        @keyframes cbGlow { 50% { box-shadow: 0 0 0 5px #f6d98b, 0 0 36px rgba(232,176,74,.75); } }
         .cb-cta { margin-top: 74px; padding: 14px 14px 12px; border-radius: 14px; background: #3d2f22; color: var(--bx-cream); text-align: center; }
         .cb-cta .bx-btn { height: 56px; font-family: var(--bx-jak); font-size: 19px; font-weight: 800; letter-spacing: -0.1px; color: #0b2530; }
         .cb-cta p { margin: 12px 0 0; font-size: 12px; font-weight: 500; color: #fbf3e2; line-height: 1.5; }
@@ -720,6 +758,13 @@ export default function CampaignBrief() {
         }
         @media (max-width: 767px) {
           .cb-cta { margin-top: 0; }
+          /* Apply process full screen (mobile) */
+          .cb-cta.is-full { position: fixed; inset: 0; z-index: 95; margin: 0; padding: 0 18px 28px; border-radius: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; text-align: center; box-shadow: none; animation: cbUp .22s ease; }
+          .cb-cta.is-full > :not(.cb-full__top) { width: 100%; }
+          .cb-cta.is-full .cb-full__top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -18px 18px; padding: 14px 18px; background: #3d2f22; border-bottom: 1px solid rgba(232,176,74,.3); }
+          .cb-full__x { padding: 0; border: 0; background: none; color: #f6d98b; font-family: var(--bx-jak); font-size: 14px; font-weight: 700; cursor: pointer; }
+          .cb-full__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #d9cdb2; }
+          @keyframes cbUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
           .cb-cta .bx-btn { font-size: 16px; }
           .cb-back { font-family: var(--bx-jak); font-size: 13px; margin-top: 4px; }
           .cb-img { height: 200px; margin: 0 -16px; border-radius: 0; }

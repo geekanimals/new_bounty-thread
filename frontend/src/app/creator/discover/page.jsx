@@ -163,7 +163,7 @@ export default function Discover() {
               href={`/creator/discover/${c.id}`}
               locked={locked}
               applied={!locked && !!c.myStage}
-              mobile={locked || f !== "for" ? "dark" : "compact"}
+              mobile="dark"
             />
           ))}
         </div>
