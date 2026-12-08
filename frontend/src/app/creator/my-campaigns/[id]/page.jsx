@@ -1,7 +1,7 @@
 "use client";
 
 import BriefBlocks from "@/components/creator/BriefBlocks";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
 import TrackerFrame, { useTracker, TrackerWait, currentPath } from "@/components/creator/TrackerSteps";
@@ -37,6 +37,15 @@ export default function CampaignOverview() {
   const [reason, setReason] = useState("");
   // backout / return product — hook hamesha chale (participation aate hi load)
   const bo = useBackout(t.m ? t.m.participation_id : null);
+  // "Read brief" (#brief) → brief wala hissa khol ke wahan scroll
+  const ready = !!t.m;
+  useEffect(() => {
+    if (!ready || typeof window === "undefined" || window.location.hash !== "#brief") return;
+    const el = document.getElementById("brief");
+    if (!el) return;
+    el.open = true;
+    setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+  }, [ready]);
 
   if (!t.m)
     return (
@@ -267,7 +276,7 @@ export default function CampaignOverview() {
           </details>
         )}
 
-        <details className="ov-fold" id="brief" open={m.stage === "invited"}>
+        <details className="ov-fold" id="brief" open={m.stage === "invited"} style={{ scrollMarginTop: 80 }}>
           <summary>📄 Campaign details &amp; brief</summary>
           <Line label="Brand" v={[m.brand, m.org_name].filter(Boolean).join(" · ")} />
           <Line label="Reward" v={compLine(m)} />

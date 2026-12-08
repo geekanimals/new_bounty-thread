@@ -323,7 +323,7 @@ const MENU = (h) => [T("Mujhe kya karna hai?", "What needs my attention?", h), T
 let botSess = null; // bot ka "kaunsi campaign?" wala sawal yaad (state / option)
 const SITE = /https?:\/\/bounty\.geekcreativeagency\.com(\/[^\s)]*)?/g;
 const linkLabel = (path) =>
-  path === "/creator" ? "Open Bounty" : /\/agreement/.test(path) ? "Sign agreement" : /\/address/.test(path) ? "Confirm address" : /\/revision/.test(path) ? "Upload revised video" : /\/draft/.test(path) ? "Upload video"
+  path === "/creator" ? "Open Bounty" : /#brief/.test(path) ? "Read brief" : /\/agreement/.test(path) ? "Sign agreement" : /\/address/.test(path) ? "Confirm address" : /\/revision/.test(path) ? "Upload revised video" : /\/draft/.test(path) ? "Upload video"
   : /\/post/.test(path) ? "Add post link" : /payments/.test(path) ? "Payments" : /profile\/instagram/.test(path) ? "Connect Instagram" : /profile/.test(path) ? "My profile"
   : /discover\/[0-9a-f-]{36}/.test(path) ? "View campaign" : /discover|explore/.test(path) ? "Discover" : /my-campaigns\/[0-9a-f-]{8}/.test(path) ? "Open campaign" : /my-campaigns/.test(path) ? "My campaigns" : "Open";
 function fromBot(reply) {

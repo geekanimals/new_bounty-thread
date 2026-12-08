@@ -53,7 +53,7 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
                 ) : (
                   <span className="cc-fit">✨ Open to apply</span>
                 )}
-                <Link href={href} className="cc-btn">
+                <Link href={`${href}#brief`} className="cc-btn">
                   View brief →
                 </Link>
               </>
@@ -106,7 +106,8 @@ export default function CampaignCard({ c, href, guest = false, locked = false, a
         .ck { display: none; }
         /* poora card tap ho (badge / photo / khaali jagah par bhi) — "stretched link" */
         .cc, .ck { position: relative; }
-        .cc-btn::after, .ck-more::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+        .cc-title a::after, .ck-more::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+        .cc-btn { position: relative; z-index: 2; }
 
         /* Visual (Figma: Home / Discover desktop) */
         .cc { display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; background: #f6e9cb; border: 1px solid #e6d5ae; box-shadow: 0 14px 26px -18px rgba(60,40,10,.55); transition: transform .2s, box-shadow .2s; }

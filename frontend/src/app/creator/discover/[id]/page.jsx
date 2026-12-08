@@ -63,6 +63,20 @@ export default function CampaignBrief() {
 
   const sk = getSidekick(s.sidekick);
   useEffect(() => setWhy(null), [id]);
+  // "View brief" (card se #brief) → seedha brief wala hissa, khula hua
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.hash !== "#brief") return;
+    setBriefOpen(true);
+    let n = 0;
+    const t = setInterval(() => {
+      const el = document.getElementById("brief");
+      if (el || ++n > 25) {
+        clearInterval(t);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 250);
+    return () => clearInterval(t);
+  }, [id]);
   // ---------- Apply ----------
   // Apply first, complete later: sabko apply karne do. Profile mein kuch MISSING ho to application "on hold" +
   // steps (ApplySteps). Sirf asli mismatch (data hai par brief se bahar) par backend mana karta hai → sach batao.
@@ -478,7 +492,7 @@ export default function CampaignBrief() {
             {err && <p className="cb-err">{err}</p>}
           </div>
 
-          <div className="bx-card cb-brief">
+          <div id="brief" className="bx-card cb-brief" style={{ scrollMarginTop: 80 }}>
             <button type="button" className="cb-brief__head" onClick={() => setBriefOpen(!briefOpen)} aria-expanded={briefOpen}>
               <FileText size={15} /> Read full creative brief
               <ChevronDown size={15} />
