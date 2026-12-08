@@ -54,7 +54,7 @@ export default function FormPage() {
       .then((f) => {
         if (!f) return setSt({ phase: "none" });
         document.title = f.title || "Form";
-        setSt({ phase: f.accepting ? "ok" : "closed", f });
+        setSt({ phase: !f.accepting ? "closed" : f.already ? "already" : "ok", f });
       })
       .catch(() => setSt({ phase: "fail" }));
   }, [code]);
@@ -90,6 +90,12 @@ export default function FormPage() {
           <div className="fp-box">
             <h1>{st.f.title}</h1>
             <p>{st.f.settings?.closed_msg || "This form is no longer accepting responses. Try contacting the owner of the form if you think this is a mistake."}</p>
+          </div>
+        )}
+        {st.phase === "already" && (
+          <div className="fp-box">
+            <h1>{st.f.title}</h1>
+            <p>You&apos;ve already filled this form — thank you! Only one response is allowed per creator.</p>
           </div>
         )}
         {st.phase === "ok" && <FormFill form={st.f} draftKey={`gk_form_${code}`} onSubmit={(a) => call("form_submit", { p_code: String(code), p_answers: a })} onUpload={upload} />}
