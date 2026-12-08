@@ -14,6 +14,7 @@ export const WS_TABS = [
   { k: "content", label: "Content", also: ["reviews"] },
   { k: "fulfilment", label: "Fulfilment", also: ["payments"] },
   { k: "messages", label: "Messages", also: ["outreach", "delivery"] },
+  { k: "forms", label: "📝 Forms" },
   { k: "attribution", label: "Attribution" },
   { k: "report", label: "Report", also: ["list", "traits"] },
 ];

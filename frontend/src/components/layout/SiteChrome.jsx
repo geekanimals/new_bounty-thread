@@ -7,7 +7,7 @@ import CookieBanner from "@/components/layout/CookieBanner";
 
 // In pages par website ka header / footer / cookie banner nahi dikhega
 // (unsubscribe screens + poora creator panel /creator + poora brand panel /brands)
-const BARE_ROUTES = ["/unsubscribe", "/creator", "/brands", "/vault", "/kit", "/s", "/go", "/o"];
+const BARE_ROUTES = ["/unsubscribe", "/creator", "/brands", "/vault", "/kit", "/s", "/go", "/o", "/f"];
 
 // Legal / info pages: upar "← Back" (creator / brand panel se aaye log wapas ja sakein)
 const BACK_ROUTES = ["/terms", "/privacy", "/refund-cancellation", "/shipping-delivery", "/data-deletion", "/about", "/contact"];
