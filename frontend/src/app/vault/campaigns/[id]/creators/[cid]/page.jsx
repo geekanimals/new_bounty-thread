@@ -7,7 +7,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import WorkspaceHead from "@/components/admin/WorkspaceHead";
 import { rpc, invoke, useRpc, errText } from "@/lib/supabase";
 import { useCampaign, useToast, INVITE_STEPS, inviteStepRank } from "@/components/admin/campaign/live";
-import { CreatorRow, buildRows, runAction, useAsk } from "@/components/admin/campaign/journey";
+import { CreatorRow, buildRows, runAction, useAsk, canUnapprove } from "@/components/admin/campaign/journey";
 import PartPanel from "@/components/admin/campaign/PartPanel";
 import Backouts from "@/components/admin/campaign/Backouts";
 import RateCard from "@/components/shared/RateCard";
@@ -456,6 +456,20 @@ export default function WorkspaceCreator() {
           match={isP ? (bmatch.data || {})[rid] : null}
           rating={(rsum.data || {})[cid] || null}
           delivered={(((cexd.data || {}).rows || {})[cid.replace(/^([pi])-/, "$1:")] || {}).delivered_at || null}
+          onUnapprove={
+            canUnapprove(x)
+              ? async () => {
+                  setBusy("act");
+                  try {
+                    await runAction("bpunapprove", x, { campaignId: id, ask: askFn, say: setToast, reload, router });
+                  } catch (e) {
+                    setToast(e?.message || String(e));
+                  } finally {
+                    setBusy("");
+                  }
+                }
+              : null
+          }
           onReject={
             isP && ["applied", "eligible", "sent_to_brand"].includes(x.x?.stage)
               ? async () => {

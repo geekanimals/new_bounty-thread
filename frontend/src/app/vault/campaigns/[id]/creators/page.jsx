@@ -9,7 +9,7 @@ import { rpc, useRpc, errText, invoke } from "@/lib/supabase";
 import { MonthlyBoard } from "@/components/shared/Monthly";
 import ProductStock from "@/components/shared/ProductStock";
 import { useCampaign, useToast } from "@/components/admin/campaign/live";
-import { CreatorRow, CreatorHead, buildRows, runAction, useAsk, sendWhatsApp, rejectAsk, rejectionReasons, matchState, autoReject } from "@/components/admin/campaign/journey";
+import { CreatorRow, CreatorHead, buildRows, runAction, useAsk, sendWhatsApp, rejectAsk, rejectionReasons, matchState, autoReject, askUnapprove, unapproveLabel, canUnapprove } from "@/components/admin/campaign/journey";
 import Backouts from "@/components/admin/campaign/Backouts";
 import DeliveryIssues from "@/components/admin/campaign/DeliveryIssues";
 import { autoOverdue } from "@/components/admin/campaign/VideoOverdue";
@@ -693,6 +693,16 @@ export default function WorkspaceCreators() {
     await runAction(x.x.stage === "sent_to_brand" ? "bpbrandno" : "bpreject", x, { ...ctx, match: (bmatch.data || {})[x.pid], campaignName: camp?.name });
     setBusy("");
   };
+  const unapprove = async (x) => {
+    setBusy(x.id);
+    try {
+      await runAction("bpunapprove", x, ctx);
+    } catch (e) {
+      setToast(e?.message || String(e));
+    } finally {
+      setBusy("");
+    }
+  };
   const act = async (x) => {
     if (!x.act) return;
     setBusy(x.id);
@@ -773,6 +783,21 @@ export default function WorkspaceCreators() {
     const { ok, bad } = await runBulk(brandable, async (x) => (await rpc("admin", "api.brand_decide_participation", { p_participation: x.pid, p_confirm: false, p_reason: v.note })).error);
     setBusy("");
     setToast(`✖ ${ok} rejected for the brand — the message went to each of them${bad.length ? ` · ${bad.length} not done — ${bad[0]}` : ""}`);
+    setSel([]);
+    reload();
+  };
+
+  /* ↩ Un-approve — Approved (brand_confirmed / accepted) wale, galti se approve hue. Admin chunta hai kahan wapas jaayein; koi message nahi. */
+  const unapprovable = sel.map((rid) => all.find((x) => x.id === rid)).filter((x) => x && x.kind === "p" && ["brand_confirmed", "accepted"].includes(x.x?.stage));
+  const unapproveSel = async () => {
+    if (!unapprovable.length) return setToast("Tick approved creators first.");
+    const v = await askUnapprove(ask, unapprovable.length, unapprovable[0].handle || unapprovable[0].name);
+    if (!v) return;
+    const reason = String(v.reason || "").trim() || null;
+    setBusy("unap");
+    const { ok, bad } = await runBulk(unapprovable, async (x) => (await rpc("admin", "api.admin_unapprove_participation", { p_participation: x.pid, p_to: v.to, p_reason: reason })).error);
+    setBusy("");
+    setToast(`↩ ${ok} un-approved — back on ${unapproveLabel(v.to)}${bad.length ? ` · ${bad.length} not done — ${bad[0]}` : ""}`);
     setSel([]);
     reload();
   };
@@ -1165,6 +1190,14 @@ export default function WorkspaceCreators() {
                     </button>
                   </div>
                 )}
+                {unapprovable.length > 0 && (
+                  <div className="wcr-act__g">
+                    <span className="wcr-act__l">✅ Approved <b>{unapprovable.length}</b></span>
+                    <button type="button" className="wcr-act__b wcr-act__b--no" disabled={!!busy} onClick={unapproveSel} title="Approved by mistake? Move them back — no message goes out">
+                      {busy === "unap" ? "Moving…" : "↩ Un-approve"}
+                    </button>
+                  </div>
+                )}
                 {warnable.length > 0 && (
                   <div className="wcr-act__g">
                     <span className="wcr-act__l">⏰ Video overdue <b>{warnable.length}</b></span>
@@ -1173,7 +1206,7 @@ export default function WorkspaceCreators() {
                     </button>
                   </div>
                 )}
-                {!sendable.length && !brandable.length && !warnable.length && <span className="wcr-act__hint">Pick creators on “On hold” or “Sent to brand” to approve or reject, or in “Video overdue” to send the blacklist warning.</span>}
+                {!sendable.length && !brandable.length && !warnable.length && !unapprovable.length && <span className="wcr-act__hint">Pick creators on “On hold” or “Sent to brand” to approve or reject, on “Approved” to un-approve, or in “Video overdue” to send the blacklist warning.</span>}
               </>
             )}
             <button type="button" className="wcr-act__x" disabled={!!busy} onClick={() => setSel([])} aria-label="Clear selection">
@@ -1199,6 +1232,7 @@ export default function WorkspaceCreators() {
               onCheck={() => toggle(x.id)}
               onAction={() => act(x)}
               onReject={x.kind === "p" && ["applied", "eligible", "sent_to_brand"].includes(x.x?.stage) ? () => reject(x) : null}
+              onUnapprove={canUnapprove(x) ? () => unapprove(x) : null}
               busy={busy === x.id}
               onChat={() => router.push(`/vault/campaigns/${c.id}/creators/${x.id}?chat=1`)}
               stats={(mstats.data || {})[keyOf(x.id)]}

@@ -57,6 +57,7 @@ export function nextAction(x, kind = "barter", progress = {}) {
       return { turn: "brand", title: "Waiting for the brand", text: "The brand approves in their Approvals page.", acts: [["bpbrand", "✅ Approve for brand", 1], ["bpbrandno", "Brand said no"]] };
     case "brand_confirmed":
     case "accepted":
+      // ↩ Un-approve alag button hai row par (onUnapprove) — galti se approve hua ho to
       return ["paid", "barter_paid", "visit"].includes(kind)
         ? { turn: "you", title: "Set their fee — the contract goes out with it", text: "Open 💰 Payments, set this creator's fee & terms; the contract is sent automatically.", acts: [["bppay", "💰 Set fee", 1]] }
         : { turn: "you", title: "Send the contract", text: "Usually goes out on its own — send it now if it hasn't.", acts: [["bpcontract", "📜 Contract sent", 1]] };
@@ -90,6 +91,28 @@ export function nextAction(x, kind = "barter", progress = {}) {
       return { turn: "you", title: stepLabel(x.stage), text: "", acts: [] };
   }
 }
+
+/* ↩ Un-approve (api.admin_unapprove_participation) — admin chunta hai creator kahan wapas jaye. Creator / brand ko koi message nahi. */
+export const UNAPPROVE_TO = [
+  ["sent_to_brand", "📤 Sent to brand — waiting for the brand again"],
+  ["eligible", "✔ Eligible — screened, not sent to the brand yet"],
+  ["applied", "📝 Applied — screen them again from the start"],
+];
+export const askUnapprove = (ask, count, who) =>
+  ask({
+    title: count > 1 ? `Un-approve ${count} creators?` : `Un-approve ${who}?`,
+    text: "Use this when they were approved by mistake. They move back to the step you pick — nobody gets a message (not the creator, not the brand). Only works before the contract goes out.",
+    ok: count > 1 ? `↩ Un-approve ${count}` : "↩ Un-approve",
+    danger: true,
+    fields: [
+      { k: "to", label: "Move them back to", options: UNAPPROVE_TO, value: "sent_to_brand", required: true },
+      { k: "reason", label: "Why? (optional — shows in the activity log)", placeholder: "e.g. approved by mistake" },
+    ],
+  });
+const UNAPPROVE_LABEL = { sent_to_brand: "Sent to brand", eligible: "Eligible", applied: "Applied" };
+export const unapproveLabel = (to) => UNAPPROVE_LABEL[to] || to;
+/** Is row par Un-approve dikhe? (Approved, contract abhi nahi gaya — stage brand_confirmed / accepted) */
+export const canUnapprove = (x) => x && x.kind === "p" && ["brand_confirmed", "accepted"].includes(x.x?.stage);
 
 /* Purana ucStepMsg — creator ki baari ho to "Remind / Resend" (team_send_step) */
 export function stepMsg(x, nx, kind) {
@@ -615,6 +638,11 @@ export async function runAction(key, row, ctx) {
       if (!v) return;
       return call("api.screen_participation", { p_participation: P, p_eligible: false, p_reason: v.note || v.code }, `${who} marked not a fit`);
     }
+    case "bpunapprove": {
+      const v = await askUnapprove(ask, 1, who);
+      if (!v) return;
+      return call("api.admin_unapprove_participation", { p_participation: P, p_to: v.to, p_reason: String(v.reason || "").trim() || null }, `↩ ${who} un-approved — back on ${unapproveLabel(v.to)}`);
+    }
     case "bpsend":
       return call("api.advance_participation", { p_participation: P, p_to: "sent_to_brand", p_reason: "added to the brand's list" }, `📋 ${who} added to the brand's list`);
     case "bpbrand": {
@@ -912,7 +940,7 @@ function journeyDates(c, deliveredAt = null) {
   ];
 }
 
-export function CreatorRow({ c, href, checked, onCheck, onAction, onReject, onChat, open, busy, stats, match, unread = 0, unreadText = "", rating = null, backout = null, issue = null, overdue = null, delivered = null, datesOpen, thin = false, thinOpen = false, thinVer = 0 }) {
+export function CreatorRow({ c, href, checked, onCheck, onAction, onReject, onUnapprove = null, onChat, open, busy, stats, match, unread = 0, unreadText = "", rating = null, backout = null, issue = null, overdue = null, delivered = null, datesOpen, thin = false, thinOpen = false, thinVer = 0 }) {
   const [showMatch, setShowMatch] = useState(false);
   // dates wali patti: datesOpen na diya ho to hamesha (purana); diya ho to page ka "sab" + is row ka apna ▴/▾
   const [dOv, setDOv] = useState({ g: null, v: true });
@@ -1130,6 +1158,11 @@ export function CreatorRow({ c, href, checked, onCheck, onAction, onReject, onCh
           {onReject && (
             <button type="button" className="ga-btn ga-btn--ghost jr-mini jr-rej" onClick={onReject} disabled={busy} title="Reject — they stay in the campaign under Rejected">
               ✗ Reject
+            </button>
+          )}
+          {onUnapprove && (
+            <button type="button" className="ga-btn ga-btn--ghost jr-mini jr-rej" onClick={onUnapprove} disabled={busy} title="Approved by mistake? Move them back — no message goes out">
+              ↩ Un-approve
             </button>
           )}
           <button type="button" className={`jr-chat ${unread > 0 ? "has-new" : ""}`} onClick={onChat} aria-label={unread > 0 ? `Chat with ${c.name} — ${unread} new repl${unread === 1 ? "y" : "ies"}` : `Chat with ${c.name}`} title={unread > 0 ? `${unread} new repl${unread === 1 ? "y" : "ies"} — open the chat` : "Chat"}>
