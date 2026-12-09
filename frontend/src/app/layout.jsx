@@ -2,6 +2,7 @@ import { Cormorant_Garamond, Hanken_Grotesk } from "next/font/google";
 import { Suspense } from "react";
 import SiteChrome from "@/components/layout/SiteChrome";
 import Analytics from "@/components/layout/Analytics";
+import ChunkReload from "@/components/layout/ChunkReload";
 import "./globals.css";
 
 // Serif — headings ke liye (italic olive words bhi isi se)
@@ -31,6 +32,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${serif.variable} ${sans.variable}`}>
       <body>
+        <ChunkReload />
         {/* Suspense: dynamic routes (/kit/x, /vault/.../[id]) ka URL browser mein padha jata hai — build ke liye boundary zaroori */}
         <Suspense fallback={null}>
           <SiteChrome>{children}</SiteChrome>

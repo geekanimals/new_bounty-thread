@@ -784,7 +784,14 @@ export default function BountyShell({ children, tone = "paper" }) {
         {/* Sidekick ki baat — mobile par footer wale Rumi se, desktop par sidebar wale Rumi se (page par alag Rumi nahi) */}
         {!tipHidden && (pageTip || tip) && !tipGone(tipText) && (
           <div className={`bs-tip ${pathname.startsWith("/creator/messages") ? "bs-tip--msg" : ""}`} role="status">
-            <p>
+            {/* Clarity: log tip ki line par tap kar rahe the (kuch nahi hota tha) — ab tap = kaam wala page / sidekick se baat */}
+            <p
+              className="bs-tip__go"
+              role="button"
+              tabIndex={0}
+              onClick={() => (pageTip ? openRumi() : router.push(needWaOnly ? "/creator/profile/contact" : locked ? "/creator/media-kit" : "/creator/profile/finish"))}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.click()}
+            >
               {pageTip ? (
                 <>
                   <b>{sk.name}:</b> {pageTip.text}
@@ -1301,6 +1308,7 @@ export default function BountyShell({ children, tone = "paper" }) {
           .bs-tip--msg::before { display: none; }
         }
         .bs-tip p { flex: 1; margin: 0; font-family: var(--bx-serif); font-style: italic; font-size: 13.5px; line-height: 18.2px; color: #14231a; }
+        .bs-tip__go { cursor: pointer; }
         .bs-tip b { margin-right: 3px; font-style: normal; font-weight: 700; color: #b8452f; }
         .bs-tip button { border: 0; background: none; color: #8a7a5a; padding: 0 2px; font-family: var(--bx-jak); font-size: 20px; line-height: 18px; }
 

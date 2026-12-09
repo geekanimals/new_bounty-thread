@@ -25,6 +25,7 @@ export default function AddressStep() {
   const [f, setF] = useState({});
   const [pinMsg, setPinMsg] = useState("");
   const [err, setErr] = useState("");
+  const [bad, setBad] = useState({}); // galat dabbe → kya chahiye (laal)
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -80,7 +81,14 @@ export default function AddressStep() {
   const { c } = t;
   const P = t.m.participation_id;
   const onStep = t.step === "address" && t.m.stage === "contract_signed";
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const set = (k) => (e) => {
+    setF({ ...f, [k]: e.target.value });
+    if (bad[k]) setBad((b) => ({ ...b, [k]: "" }));
+  };
+  // Clarity: log "Save & ship here" baar baar daba rahe the — error ek line mein neeche tha, kaunsa dabba galat hai dikhta nahi tha.
+  // Ab galat dabba laal + uske neeche kya chahiye, aur pehle galat dabbe par le jaate hain.
+  const badMsg = (k) => (bad[k] ? <small className="ga-bad">{bad[k]}</small> : null);
+  const cls = (k) => `bx-input ${bad[k] ? "is-bad" : ""}`;
 
   const done = async () => {
     await t.reload();
@@ -121,15 +129,33 @@ export default function AddressStep() {
   const saveNew = async () => {
     setErr("");
     const miss = [];
-    if (f.name.trim().split(/\s+/).filter(Boolean).length < 2) miss.push("full name (first and last)");
-    if (!/^[6-9]\d{9}$/.test(phone10(f.phone))) miss.push("a 10-digit mobile number");
-    if (!/^[1-9]\d{5}$/.test(f.pin)) miss.push("a 6-digit PIN code");
-    if (f.l1.trim().length < 2) miss.push("flat / house no.");
-    if (f.l2.trim().length < 3) miss.push("area / street");
-    if (f.lm.trim().length < 3) miss.push("landmark");
-    if (f.city.trim().length < 2) miss.push("town / city");
-    if (!f.state) miss.push("state");
-    if (miss.length) return setErr("Please add " + miss.join(", ") + ".");
+    const b = {};
+    const chk = (ok, k, label, hint) => {
+      if (!ok) {
+        miss.push(label);
+        b[k] = hint;
+      }
+    };
+    chk(String(f.name || "").trim().split(/\s+/).filter(Boolean).length >= 2, "name", "full name (first and last)", "Write your first and last name, e.g. Priya Sharma");
+    chk(/^[6-9]\d{9}$/.test(phone10(f.phone)), "phone", "a 10-digit mobile number", "Enter a 10-digit mobile number");
+    chk(/^[1-9]\d{5}$/.test(f.pin || ""), "pin", "a 6-digit PIN code", "Enter the 6-digit PIN code");
+    chk(String(f.l1 || "").trim().length >= 2, "l1", "flat / house no.", "Add your flat / house number and building");
+    chk(String(f.l2 || "").trim().length >= 3, "l2", "area / street", "Add your area, street or sector");
+    chk(String(f.lm || "").trim().length >= 3, "lm", "landmark", "Add a landmark the courier can find, e.g. Near City Mall");
+    chk(String(f.city || "").trim().length >= 2, "city", "town / city", "Add your town or city");
+    chk(!!f.state, "state", "state", "Choose your state");
+    setBad(b);
+    if (miss.length) {
+      const first = Object.keys(b)[0];
+      setTimeout(() => {
+        const el = document.querySelector(`[data-f="${first}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.focus({ preventScroll: true });
+        }
+      }, 50);
+      return setErr("Please add " + miss.join(", ") + ".");
+    }
     const payload = {
       recipient_name: f.name.trim(),
       recipient_phone: "+91" + phone10(f.phone),
@@ -184,48 +210,60 @@ export default function AddressStep() {
           <div className="ga-form">
             <label className="ga-f ga-f--wide">
               <span>Full name *</span>
-              <input className="bx-input" autoComplete="name" value={f.name || ""} onChange={set("name")} />
+              <input className={cls("name")} data-f="name" autoComplete="name" value={f.name || ""} onChange={set("name")} />
+              {badMsg("name")}
             </label>
             <label className="ga-f">
               <span>Mobile number *</span>
-              <input className="bx-input" inputMode="tel" autoComplete="tel" maxLength={14} value={f.phone || ""} onChange={set("phone")} placeholder="10-digit number" />
+              <input className={cls("phone")} data-f="phone" inputMode="tel" autoComplete="tel" maxLength={14} value={f.phone || ""} onChange={set("phone")} placeholder="10-digit number" />
+              {badMsg("phone")}
             </label>
             <label className="ga-f">
               <span>PIN code *</span>
-              <input className="bx-input" inputMode="numeric" autoComplete="postal-code" maxLength={6} value={f.pin || ""} onChange={onPin} placeholder="6-digit PIN" />
+              <input className={cls("pin")} data-f="pin" inputMode="numeric" autoComplete="postal-code" maxLength={6} value={f.pin || ""} onChange={(e) => (onPin(e), bad.pin && setBad((b) => ({ ...b, pin: "" })))} placeholder="6-digit PIN" />
+              {badMsg("pin")}
               {pinMsg && <small className="ga-pin">{pinMsg}</small>}
             </label>
             <label className="ga-f ga-f--wide">
               <span>Flat / house no., building *</span>
-              <input className="bx-input" autoComplete="address-line1" value={f.l1 || ""} onChange={set("l1")} />
+              <input className={cls("l1")} data-f="l1" autoComplete="address-line1" value={f.l1 || ""} onChange={set("l1")} />
+              {badMsg("l1")}
             </label>
             <label className="ga-f ga-f--wide">
               <span>Area / street / sector *</span>
-              <input className="bx-input" autoComplete="address-line2" value={f.l2 || ""} onChange={set("l2")} />
+              <input className={cls("l2")} data-f="l2" autoComplete="address-line2" value={f.l2 || ""} onChange={set("l2")} />
+              {badMsg("l2")}
             </label>
             <label className="ga-f ga-f--wide">
               <span>Landmark *</span>
-              <input className="bx-input" value={f.lm || ""} onChange={set("lm")} placeholder="Near…" />
+              <input className={cls("lm")} data-f="lm" value={f.lm || ""} onChange={set("lm")} placeholder="Near…" />
+              {badMsg("lm")}
             </label>
             <label className="ga-f">
               <span>Town / city *</span>
-              <input className="bx-input" autoComplete="address-level2" value={f.city || ""} onChange={set("city")} />
+              <input className={cls("city")} data-f="city" autoComplete="address-level2" value={f.city || ""} onChange={set("city")} />
+              {badMsg("city")}
             </label>
             <label className="ga-f">
               <span>State *</span>
-              <select className="bx-input" value={f.state || ""} onChange={set("state")}>
+              <select className={cls("state")} data-f="state" value={f.state || ""} onChange={set("state")}>
                 <option value="">Choose a state</option>
                 {INDIA_STATES.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
+              {badMsg("state")}
             </label>
             <label className="ga-f ga-f--wide">
               <span>Delivery instructions (optional)</span>
               <input className="bx-input" value={f.di || ""} onChange={set("di")} />
             </label>
           </div>
-          {err && <p className="ts-err">{err}</p>}
+          {err && (
+            <p className="ts-err ga-errbox" role="alert">
+              ⚠ {err}
+            </p>
+          )}
           <button type="button" className="bx-btn bx-btn--dark ts-mt" disabled={busy} onClick={saveNew}>
             {busy ? "Saving…" : "Save & ship here →"}
           </button>
@@ -302,6 +340,9 @@ export default function AddressStep() {
         .ga-f span { font-size: 12px; font-weight: 700; color: #14231a; }
         .ga-f--wide { grid-column: 1 / -1; }
         .ga-pin { font-size: 11.5px; color: var(--bx-text); }
+        .bx-input.is-bad { border-color: var(--bx-red) !important; box-shadow: 0 0 0 2px rgba(184,64,31,.18); }
+        .ga-bad { font-size: 12px; font-weight: 700; color: var(--bx-red); }
+        .ga-errbox { padding: 10px 12px; border-radius: 10px; background: #fde7df; border: 1px solid rgba(184,64,31,.35); }
         @media (max-width: 640px) { .ga-form { grid-template-columns: 1fr; } }
       `}</style>
     </BountyShell>
