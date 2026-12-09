@@ -66,7 +66,10 @@ export default function DiscoverySearch() {
       s.source !== "platform" && append !== "p" ? ask("external", pE, 24) : Promise.resolve({ data: null }),
     ]);
     const error = P.error || X.error;
-    if (error) return setRes((r) => ({ ...r, loading: false, error }));
+    if (error) {
+      setRes((r) => ({ ...r, loading: false, error }));
+      return -1;
+    }
     const pr = ((P.data && P.data.rows) || []).map((r) => ({ ...r, onGeek: true }));
     const er = (X.data && X.data.rows) || [];
     setRes((r) => ({
@@ -79,6 +82,39 @@ export default function DiscoverySearch() {
       pageP: pP,
       pageE: pE,
     }));
+    return pr.length + er.length;
+  };
+
+  /* 9 Dec: akeli Instagram ID (shyam_se_suru… / @x / instagram.com/x) → username search; hamare data mein na ho
+     to Instagram se seedha laao (ig-discover lookup — discovery list mein save bhi hota hai) aur dikhao */
+  const handleOf = (text) => {
+    const raw = String(text || "").trim();
+    const h = raw.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@/, "");
+    if (!/^[A-Za-z0-9._]{2,30}$/.test(h)) return "";
+    // akela aam shabd ("fashion") username nahi — _ . ya number ho, ya @ / link se likha ho
+    return /^@|instagram\.com/i.test(raw) || /[._0-9]/.test(h) ? h.toLowerCase() : "";
+  };
+  const lookupHandle = async (h, base) => {
+    setBusy("look:" + h);
+    let r;
+    try {
+      r = await invoke("admin", "ig-discover", { action: "lookup", username: h, media_limit: 12 });
+    } catch (e) {
+      r = { error: e };
+    }
+    const d = (r && r.data) || {};
+    const n = await run({ ...base, q: h });
+    setBusy("");
+    pool.reload(true);
+    const why = String(d.error || errText(r && r.error) || "");
+    if (d.profile) say(`@${h} fetched from Instagram — ${kNum(d.profile.followers || 0)} followers · added to your search`);
+    else if (/request limit|\(#(4|17|32|613)\)/i.test(why)) say(`@${h} is added to your list. Instagram's hourly limit is used up — press 🔄 Live stats on it in about an hour for the numbers.`);
+    else say(why || `Couldn't reach Instagram for @${h}.`);
+    return n;
+  };
+  const searchHandle = async (h, base) => {
+    const n = await run({ ...base, q: h });
+    if (n === 0) await lookupHandle(h, base);
   };
   useEffect(() => {
     run(NEW);
@@ -86,6 +122,12 @@ export default function DiscoverySearch() {
   }, []);
 
   const smart = (text) => {
+    const h = handleOf(text);
+    if (h) {
+      const n = { ...NEW, source: S.source, sort: S.sort, smart: text, q: h, chips: [["handle", `👤 @${h}`]] };
+      setS(n);
+      return searchHandle(h, n);
+    }
     const p = CS_SMART(text);
     const n = { ...NEW, source: S.source, sort: S.sort, smart: text, chips: p.chips, location: p.location, gender: p.gender, gender_soft: p.gender ? "yes" : "", categories: p.categories.filter((c) => CATS.includes(c)), words: p.words, min_engagement: p.min_engagement, min_age: p.min_age, max_age: p.max_age, language: p.language };
     if (p.min || p.max) Object.assign(n, { tier: "custom", min: p.min, max: p.max });
@@ -103,6 +145,7 @@ export default function DiscoverySearch() {
     if (k === "language") n.language = "";
     if (k === "categories") n.categories = [];
     if (k === "pet" || k === "extra") n.words = [];
+    if (k === "handle") n.q = "";
     setS(n);
     run(n);
   };
@@ -217,7 +260,9 @@ export default function DiscoverySearch() {
           className="ds-row"
           onSubmit={(e) => {
             e.preventDefault();
-            run();
+            const h = handleOf(S.q);
+            if (h) searchHandle(h, S);
+            else run();
           }}
         >
           <input className="ga-input ds-q" value={S.q} onChange={(e) => set("q", e.target.value)} placeholder="🔎 Search @username, name, a word from their posts, or #hashtag" aria-label="Search" />
@@ -415,7 +460,7 @@ export default function DiscoverySearch() {
         )}
 
         <div className="ds-bar">
-          <span className="ds-count">{res.loading ? "Searching…" : `${(res.total || 0).toLocaleString("en-IN")} creators found`}</span>
+          <span className="ds-count">{busy.startsWith("look:") ? `📸 Not in your list yet — fetching @${busy.slice(5)} from Instagram…` : res.loading ? "Searching…" : `${(res.total || 0).toLocaleString("en-IN")} creators found`}</span>
           <span className="ds-pool">
             👥 {kNum(p.on_platform || 0)} on Geek OS · 📸 {kNum(p.pool || 0)} found on Instagram ({kNum(p.with_stats || 0)} with numbers)
             {p.needs_permission ? " · ⚠️ Instagram stats lookup needs Meta approval (business discovery)" : p.last_run_at ? ` · 🔄 auto-filling numbers, last run ${new Date(p.last_run_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
