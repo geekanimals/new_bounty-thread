@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uploadMedia } from "@/lib/media";
-import { useRpc } from "@/lib/supabase";
+import { useRpc, cacheGet, cacheSet, useBeforePaint } from "@/lib/supabase";
 import { gaEvent, gaOnOk } from "@/lib/ga";
 import { DOOR, sb, call, api, apiCreator, myUserId, K, ls } from "./core";
 import { useCreator } from "./auth";
@@ -54,13 +54,22 @@ export function useJoinGate() {
  * publicList = guest / locked → explore_campaigns (purane bxMemberExplore jaisa), warna api.list_open_campaigns.
  */
 export function useOpenCampaigns({ publicList = false, skip = false } = {}) {
+  // 9 Dec 2026 (speed): pichli baar ki list phone par yaad — page turant khule, naya data peeche se (logout par saaf)
+  const ck = `${DOOR}|${publicList ? "explore_campaigns" : "list_open_campaigns"}`;
   const [st, setSt] = useState({ loading: !skip, list: [], error: null });
+  useBeforePaint(() => {
+    if (skip) return;
+    const c = cacheGet(ck);
+    if (Array.isArray(c)) setSt((s) => (s.list.length ? s : { loading: false, list: c, error: null }));
+  }, [ck, skip]);
   const load = useCallback(async () => {
     if (skip) return;
-    setSt((s) => ({ ...s, loading: true }));
+    const c = cacheGet(ck);
+    setSt((s) => (Array.isArray(c) ? { loading: false, list: s.list.length ? s.list : c, error: null } : { ...s, loading: true }));
     const r = publicList ? await call("explore_campaigns") : await api("list_open_campaigns");
-    setSt({ loading: false, list: (!r.error && r.data) || [], error: r.error });
-  }, [publicList, skip]);
+    if (!r.error && r.data) cacheSet(ck, r.data);
+    setSt((s) => (r.error && s.list.length ? { ...s, loading: false } : { loading: false, list: (!r.error && r.data) || [], error: r.error }));
+  }, [publicList, skip, ck]);
   useEffect(() => {
     load();
   }, [load]);
@@ -76,20 +85,26 @@ export const useMyCampaignRows = ({ skip = false } = {}) => useRpc(DOOR, "api.ge
  * live = har 20 sec chupke se refresh (sirf tab visible ho aur koi input focus mein na ho).
  */
 export function useMyCampaigns({ skip = false, live = true } = {}) {
+  const CK = `${DOOR}|my_campaigns_full`;
   const [st, setSt] = useState({ loading: !skip, list: [], error: null });
   const sig = useRef("");
+  // pichli baar ki list turant (phir peeche se naya)
+  useBeforePaint(() => {
+    if (skip) return;
+    const c = cacheGet(CK);
+    if (Array.isArray(c)) setSt((s) => (s.list.length ? s : { loading: false, list: c, error: null }));
+  }, [skip]);
   const load = useCallback(
     async (silent = false) => {
       if (skip) return;
-      if (!silent) setSt((s) => ({ ...s, loading: true }));
-      const r = await apiCreator("get_my_campaigns");
+      if (!silent && !Array.isArray(cacheGet(CK))) setSt((s) => ({ ...s, loading: true }));
+      // teeno ek saath (pehle ek ke baad ek)
+      const [r, fl, tk] = await Promise.all([apiCreator("get_my_campaigns"), apiCreator("my_campaign_flows"), apiCreator("my_track_links")]);
       if (r.error) {
-        if (!silent) setSt({ loading: false, list: [], error: r.error });
+        if (!silent) setSt((s) => (s.list.length ? { ...s, loading: false } : { loading: false, list: [], error: r.error }));
         return;
       }
-      const fl = await apiCreator("my_campaign_flows");
       const flows = (!fl.error && fl.data) || {};
-      const tk = await apiCreator("my_track_links");
       const tks = {};
       ((!tk.error && tk.data) || []).forEach((t) => (tks[t.participation_id] = t));
       // Physical visit: kab aana hai (date + slot) · visited
@@ -97,6 +112,7 @@ export function useMyCampaigns({ skip = false, live = true } = {}) {
       const visits = (vs && !vs.error && vs.data) || {};
       const list = (r.data || []).map((c) => ({ ...c, _flow: flows[c.participation_id] || null, _trk: tks[c.participation_id] || null, _visit: visits[c.participation_id] || null }));
       const s = JSON.stringify(list);
+      cacheSet(CK, list);
       if (silent && s === sig.current) return;
       sig.current = s;
       setSt({ loading: false, list, error: null });

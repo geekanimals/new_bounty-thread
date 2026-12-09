@@ -145,6 +145,10 @@ export function loadCreator({ force = false } = {}) {
         return state;
       }
       const user = session.user;
+      // 9 Dec 2026 (speed): member row + invites + Instagram + requirements + join status + profile — sab EK SAATH
+      // (pehle member → invites → baaki, teen round-trip ek ke baad ek)
+      const restP = Promise.all([claimInvites(), loadIg(user.id), api("get_profile_requirements"), api("my_join_status"), loadProfileData()]);
+      restP.catch(() => {});
       const { data: m } = await sb().from("members").select("*").eq("id", user.id).maybeSingle();
       // member row nahi mili → admin ne user delete kiya ho sakta hai: server se login check karo.
       // Login hi nahi bacha (user delete) → is phone ka saara purana data hatao, logout → WhatsApp login se naya shuru
@@ -173,8 +177,7 @@ export function loadCreator({ force = false } = {}) {
       // agli baar loader (login check se pehle) isi sidekick ko dikhaye
       ls.set(K.prefsLast, JSON.stringify(fixPrefs(prefs)));
 
-      const inviteGo = await claimInvites();
-      const [ig, rq, js, mp] = await Promise.all([loadIg(user.id), api("get_profile_requirements"), api("my_join_status"), loadProfileData()]);
+      const [inviteGo, ig, rq, js, mp] = await restP;
       const igRows = ig || [];
       const hasIg = ig === null ? true : igRows.length > 0;
       const joinNeeds = !js.error && js.data ? js.data.needs || [] : []; // network error → khula rakho
