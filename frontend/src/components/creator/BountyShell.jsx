@@ -530,7 +530,7 @@ export default function BountyShell({ children, tone = "paper" }) {
   }
 
   return (
-    <div className={`bs bs--${tone}`}>
+    <div className={`bs bs--${tone} ${!tipHidden && (pageTip || tip) && !tipGone(tipText) ? "bs--tip" : ""}`}>
       {/* ---------- Desktop sidebar ---------- */}
       <aside className="bs-side" aria-label="Creator menu">
         <div className="bs-side__top">
@@ -1489,6 +1489,8 @@ export default function BountyShell({ children, tone = "paper" }) {
           .bs-top__right { gap: 8px; }
           .bs-top__right { right: 10px; top: 10px; }
           .bs-content { padding: 78px 16px 104px; }
+          /* Clarity: Pip ki tip page ke neeche wale card / button ko dhak leti thi — tip ho to neeche itni jagah ki sab upar scroll ho jaye */
+          .bs--tip .bs-content { padding-bottom: 230px; }
           .bs-alerts { position: fixed; left: 18px; right: 18px; top: 68px; width: auto; padding: 16px 18px 18px; }
           .bs-alerts__head { gap: 10px; }
           .bs-alerts__empty { margin-top: 24px; padding: 0 20px; }

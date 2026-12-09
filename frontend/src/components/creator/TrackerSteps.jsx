@@ -142,7 +142,12 @@ export default function TrackerFrame({ t, step, overview = false, children }) {
 
         <aside className="ts-side">
           <div className="bx-card ts-sum">
-            <img src={c.img} alt="" />
+            {/* Clarity: log photo par tap kar rahe the — ab tap = poori photo */}
+            {c.img ? (
+              <a href={c.img} target="_blank" rel="noreferrer" aria-label="Open the product photo">
+                <img src={c.img} alt="" />
+              </a>
+            ) : null}
             <div className="ts-sum__body">
               <p className="ts-sum__brand">
                 {c.brand} · {TYPE_LABEL[c.type]}
@@ -204,7 +209,7 @@ export default function TrackerFrame({ t, step, overview = false, children }) {
 
         .ts-side { display: grid; gap: 14px; position: sticky; top: 90px; }
         .ts-sum { overflow: hidden; }
-        .ts-sum img { width: 100%; height: 140px; object-fit: cover; }
+        .ts-sum img { display: block; width: 100%; height: 140px; object-fit: cover; }
         .ts-sum__body { padding: 14px 16px 16px; }
         .ts-sum__brand { margin: 0; font-family: var(--bx-jak); font-size: 10.5px; font-weight: 800; letter-spacing: 1.1px; text-transform: uppercase; color: #7a6a4a; }
         .ts-sum h1 { margin: 4px 0 8px; font-family: var(--bx-serif); font-size: 19px; font-weight: 600; line-height: 1.25; color: #14231a; }
