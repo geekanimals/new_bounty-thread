@@ -57,11 +57,11 @@ export function useOpenCampaigns({ publicList = false, skip = false } = {}) {
   // 9 Dec 2026 (speed): pichli baar ki list phone par yaad — page turant khule, naya data peeche se (logout par saaf)
   const ck = `${DOOR}|${publicList ? "explore_campaigns" : "list_open_campaigns"}`;
   const [st, setSt] = useState({ loading: !skip, list: [], error: null });
+  // cache skip ke waqt bhi dikhao (login check chal raha ho tab bhi page turant) — naya data skip hatne par
   useBeforePaint(() => {
-    if (skip) return;
     const c = cacheGet(ck);
     if (Array.isArray(c)) setSt((s) => (s.list.length ? s : { loading: false, list: c, error: null }));
-  }, [ck, skip]);
+  }, [ck]);
   const load = useCallback(async () => {
     if (skip) return;
     const c = cacheGet(ck);

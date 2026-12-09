@@ -241,7 +241,7 @@ export default function CampaignBrief() {
     };
   }, [full]);
 
-  if (gate.loading || loading)
+  if ((gate.loading && !x) || (loading && !x))
     return (
       <BountyShell>
         {autoMode ? (

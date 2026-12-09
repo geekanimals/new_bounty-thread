@@ -130,6 +130,28 @@ export async function reloadProfile() {
   return state;
 }
 
+// 9 Dec 2026 (speed): pichli baar ka creator state is phone par (sirf usi user ka, 1 din tak) — app turant khule,
+// naya state peeche se. "stale" ke waqt gateRoute koi redirect nahi karta (galat page par na bheje). Logout par saaf.
+const SNAP_KEY = "bx_creator_snap";
+function saveSnap(st) {
+  try {
+    if (!st.loggedIn || !st.user) return;
+    const { error, inviteGo, ...keep } = st; // eslint-disable-line no-unused-vars
+    ls.set(SNAP_KEY, JSON.stringify({ t: Date.now(), uid: st.user.id, s: keep }));
+  } catch {
+    /* ignore */
+  }
+}
+function readSnap(uid) {
+  try {
+    const j = JSON.parse(ls.get(SNAP_KEY) || "null");
+    if (!j || j.uid !== uid || Date.now() - j.t > 86400000) return null;
+    return j.s;
+  } catch {
+    return null;
+  }
+}
+
 let loading = null;
 /** Poora creator load (session → member → invites → Instagram → profile gate). force = dobara */
 export function loadCreator({ force = false } = {}) {
@@ -145,6 +167,13 @@ export function loadCreator({ force = false } = {}) {
         return state;
       }
       const user = session.user;
+      if (!state.ready) {
+        const snap = readSnap(user.id);
+        if (snap) {
+          state = { ...EMPTY, ...snap, ready: true, stale: true };
+          emit();
+        }
+      }
       // 9 Dec 2026 (speed): member row + invites + Instagram + requirements + join status + profile — sab EK SAATH
       // (pehle member → invites → baaki, teen round-trip ek ke baad ek)
       const restP = Promise.all([claimInvites(), loadIg(user.id), api("get_profile_requirements"), api("my_join_status"), loadProfileData()]);
@@ -195,12 +224,14 @@ export function loadCreator({ force = false } = {}) {
         locked: joinNeeds.length > 0,
         inviteGo: inviteGo || state.inviteGo,
         error: null,
+        stale: false,
       };
       emit();
+      saveSnap(state);
       waOptin();
       return state;
     } catch (e) {
-      state = { ...state, ready: true, error: e?.message || String(e) };
+      state = { ...state, ready: true, stale: false, error: e?.message || String(e) };
       emit();
       return state;
     } finally {
@@ -258,6 +289,7 @@ export async function signOut() {
   state = { ...EMPTY, ready: true };
   emit();
   clearRpcCache(DOOR);
+  ls.del(SNAP_KEY);
   try {
     await sb().auth.signOut({ scope: "local" });
   } catch {
@@ -349,6 +381,7 @@ export const isActionPath = (p) => ACTION_RE.test(String(p || "")) && !String(p)
 
 export function gateRoute(c, mode, pathname = "") {
   if (!c.ready) return null;
+  if (c.stale) return null; // purane (phone par yaad) state se redirect nahi — naya aane do
   if (mode === "guest") return c.loggedIn ? afterLoginRoute(c) : null;
   if (!c.loggedIn) return "/creator/login";
   if (mode === "member") return null;
