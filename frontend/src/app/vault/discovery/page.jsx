@@ -7,6 +7,7 @@ import DiscoveryHead from "@/components/admin/discovery/DiscoveryHead";
 import { rpc, invoke, useRpc, errText, sbFor } from "@/lib/supabase";
 import { kNum, cap1 } from "@/components/admin/creator/live";
 import { CS_SMART } from "@/components/admin/discovery/csSmart";
+import IgImg from "@/lib/igFresh";
 
 /* Discovery → Creator search — purane mountCreatorSearch jaisa:
  *  ✨ Describe who you need (English / Hinglish) · search · categories · location / followers / engagement / gender / source / sort
@@ -20,6 +21,8 @@ const FORMATS = ["reels", "stories", "posts", "carousel", "ugc", "youtube", "sho
 const SORTS = [["followers_desc", "Followers: high → low"], ["followers_asc", "Followers: low → high"], ["engagement_desc", "Engagement: high → low"], ["engagement_asc", "Engagement: low → high"], ["active", "Recently active"], ["campaigns", "Most campaigns done"], ["recent", "Recently found"]];
 const EXAMPLES = ["Female fashion creators in Mumbai, 50k+", "Jaipur mai male creators jinke paas dog ho", "Food bloggers in Bengaluru under 20k followers", "Fitness creators 18-25 age, 3% engagement", "Moms in Delhi who speak Hindi", "Cat parents in Pune"];
 const NEW = { q: "", categories: [], location: "", tier: "", min: "", max: "", min_engagement: "", gender: "", source: "all", sort: "followers_desc", state: "", language: "", content_format: "", skill: "", min_age: "", max_age: "", active_days: "", max_engagement: "", flags: [], words: [], gender_soft: "", smart: "", chips: [] };
+
+const avInit = (c) => (String(c.name || c.handle || "?").replace(/^@/, "").match(/[A-Za-z0-9]/) || ["?"])[0].toUpperCase();
 
 export default function DiscoverySearch() {
   const [S, setS] = useState(NEW);
@@ -491,6 +494,14 @@ export default function DiscoverySearch() {
               {rows.map((c, i) => (
                 <tr key={(c.member_id || c.handle || "") + i}>
                   <td>
+                    <span className="ds-who">
+                    {/* photo: link ho to dikhe (expire ho to ek baar Instagram se naya); link hi na ho to initial — bina link wali rows par lookup nahi (Instagram ki limit bachi rahe) */}
+                    {c.profile_picture_url ? (
+                      <IgImg className="ds-av ds-av--img" handle={c.handle} src={c.profile_picture_url} fallback={<span className="ds-av">{avInit(c)}</span>} />
+                    ) : (
+                      <span className="ds-av">{avInit(c)}</span>
+                    )}
+                    <span className="ds-whotxt">
                     {c.member_id ? (
                       <Link href={`/vault/creators/${c.member_id}/profile`} className="ds-name">
                         {c.name || "@" + c.handle}
@@ -503,6 +514,8 @@ export default function DiscoverySearch() {
                     <span className="ds-handle">
                       {c.handle ? "@" + c.handle : ""}
                       {c.onGeek ? " · On Geek OS" : " · Instagram"}
+                    </span>
+                    </span>
                     </span>
                   </td>
                   <td>{kNum(c.followers)}</td>
@@ -636,6 +649,10 @@ export default function DiscoverySearch() {
         .ds-table .ga-table th { background: transparent; padding: 12px 11px; }
         .ds-table .ga-table td { padding: 12px 11px; }
         .ds-name { display: block; font-weight: 800; }
+        .ds-who { display: flex; align-items: center; gap: 11px; min-width: 0; }
+        .ds-whotxt { min-width: 0; }
+        .ds-av { width: 40px; height: 40px; min-width: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--ad-soft, #efeafe); color: var(--ad-ink, #3b2f8f); font-weight: 800; font-size: 15px; object-fit: cover; border: 1px solid rgba(0,0,0,.06); }
+        .ds-av--img { background: #f3f1fb; }
         .ds-handle { display: block; margin-top: 4px; font-size: 11px; color: #9aa1b3; }
         .ds-cacts { display: flex; gap: 6px; flex-wrap: nowrap; }
         .ds-empty { padding: 26px 0; text-align: center; color: var(--ad-muted); }
