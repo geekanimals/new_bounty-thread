@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 /**
  * Purane app ke links ka router.
@@ -32,7 +32,18 @@ const GO = {
 };
 const HOME = { creator: "/creator", brand: "/brands", admin: "/vault", owner: "/" };
 
+const noSub = () => () => {};
+const isIgReturn = () => {
+  try {
+    return /^instagram:/.test(new URLSearchParams(window.location.search).get("state") || "");
+  } catch {
+    return false;
+  }
+};
+
 export default function LegacyRouter() {
+  // Instagram se wapsi? (state "instagram:…") → connecting jaisi screen dikhe
+  const igBack = useSyncExternalStore(noSub, isIgReturn, () => false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const roundTrip = ["code", "state", "error", "error_description", "error_reason"].some((k) => q.has(k));
@@ -78,13 +89,37 @@ export default function LegacyRouter() {
     if (roundTrip) ["code", "state", "error", "error_description", "error_reason"].forEach((k) => q.has(k) && keep.set(k, q.get(k)));
     ["t", "invite", "from"].forEach((k) => q.has(k) && keep.set(k, q.get(k)));
 
+    // 9 Dec 2026 speed: creator ka Instagram connect wapsi → seedha connecting loader (beech ka /creator page-load hata)
+    if (door === "creator" && /^instagram:/.test(q.get("state") || "")) to = "/creator/onboarding/connecting";
     const qs = keep.toString();
     window.location.replace(to + (qs ? `?${qs}` : "") + window.location.hash);
   }, []);
 
+  if (igBack) return <IgBack />;
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#fcfdef", color: "#6b6d5c", fontSize: 15 }}>
       Opening Geek…
+    </main>
+  );
+}
+
+/** Instagram se wapsi par pehli screen — connecting loader jaisi (dark green), "Opening Geek…" ki jagah */
+function IgBack() {
+  return (
+    <main className="lg-ig" role="status" aria-live="polite">
+      <span className="lg-ig__logo" aria-hidden="true" />
+      <span className="lg-ig__spin" aria-hidden="true" />
+      <p>Connecting your Instagram…</p>
+      <small>Instagram said yes ✓ Saving it to your Bounty profile</small>
+      <style>{`
+        .lg-ig { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 35%, #1d4a35 0%, #0f2e22 70%); color: #fbf3e2; font-family: var(--bx-jak, system-ui); }
+        .lg-ig__logo { width: 58px; height: 58px; border-radius: 17px; position: relative; background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%); box-shadow: 0 12px 26px -12px rgba(214,36,159,.8); }
+        .lg-ig__logo::after { content: ""; position: absolute; inset: 15px; border: 3px solid #fff; border-radius: 50%; }
+        .lg-ig__spin { width: 30px; height: 30px; margin-top: 14px; border-radius: 50%; border: 3px solid rgba(251,243,226,.2); border-top-color: #e8b04a; animation: lgSpin .8s linear infinite; }
+        @keyframes lgSpin { to { transform: rotate(360deg); } }
+        .lg-ig p { margin: 8px 0 0; font-size: 19px; font-weight: 800; }
+        .lg-ig small { font-size: 13px; color: rgba(251,243,226,.75); }
+      `}</style>
     </main>
   );
 }

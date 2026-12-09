@@ -63,7 +63,8 @@ export default function ConnectingLoader() {
 
   // Dikhawe ke steps: aakhri step tabhi jab server ne connect kar diya
   useEffect(() => {
-    const t = setInterval(() => setDone((d) => Math.min(d + 1, ok ? STEPS.length + 1 : STEPS.length - 1)), 900);
+    // 9 Dec: server ka kaam ho gaya → baaki steps jaldi tick (pehle har step 900ms, khaali intezaar)
+    const t = setInterval(() => setDone((d) => Math.min(d + 1, ok ? STEPS.length + 1 : STEPS.length - 1)), ok ? 280 : 750);
     return () => clearInterval(t);
   }, [ok]);
 

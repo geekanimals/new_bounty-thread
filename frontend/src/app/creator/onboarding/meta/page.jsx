@@ -31,7 +31,7 @@ export default function MetaConnect() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const t = setTimeout(go, 600); // "Opening…" ek pal dikhe
+    const t = setTimeout(go, 250); // "Opening…" ek pal dikhe (9 Dec: 600 → 250ms, jaldi Instagram)
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
