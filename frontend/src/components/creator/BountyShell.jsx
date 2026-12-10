@@ -263,6 +263,13 @@ export default function BountyShell({ children, tone = "paper" }) {
     setTipHidden(false);
   }, [pathname]);
 
+  // sidekick ki baat turant nahi — creator is screen par thodi der (8 sec) ruke tab hi (har naye page par phir se ginti)
+  const [dwellPath, setDwellPath] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDwellPath(pathname), 8000);
+    return () => clearTimeout(t);
+  }, [pathname]);
+
   // Pehli baar setup ke baad cookie popup + mobile tip
   useEffect(() => {
     let seen = false;
@@ -530,7 +537,7 @@ export default function BountyShell({ children, tone = "paper" }) {
   }
 
   return (
-    <div className={`bs bs--${tone} ${!tipHidden && (pageTip || tip) && !tipGone(tipText) ? "bs--tip" : ""}`}>
+    <div className={`bs bs--${tone} ${dwellPath === pathname && !tipHidden && (pageTip || tip) && !tipGone(tipText) ? "bs--tip" : ""}`}>
       {/* ---------- Desktop sidebar ---------- */}
       <aside className="bs-side" aria-label="Creator menu">
         <div className="bs-side__top">
@@ -782,7 +789,7 @@ export default function BountyShell({ children, tone = "paper" }) {
         )}
 
         {/* Sidekick ki baat — mobile par footer wale Rumi se, desktop par sidebar wale Rumi se (page par alag Rumi nahi) */}
-        {!tipHidden && (pageTip || tip) && !tipGone(tipText) && (
+        {dwellPath === pathname && !tipHidden && (pageTip || tip) && !tipGone(tipText) && (
           <div className={`bs-tip ${pathname.startsWith("/creator/messages") ? "bs-tip--msg" : ""}`} role="status">
             {/* Clarity: log tip ki line par tap kar rahe the (kuch nahi hota tha) — ab tap = kaam wala page / sidekick se baat */}
             <p

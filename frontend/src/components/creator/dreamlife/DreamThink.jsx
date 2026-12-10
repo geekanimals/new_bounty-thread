@@ -6,6 +6,7 @@ import { saveDream, saveDreamAnswers, addDreamBrand, errText } from "@/services/
 import { QUESTIONS, labelOf, reactionOf } from "./questions";
 import { DETAILS, detailKeyOf, detailReaction, applyDetail } from "./details";
 import { suggestDreams, thinkingLines } from "./suggest";
+import { optImg, dreamImg } from "./media";
 
 const ICON = { travel: "✈️", money: "💰", things: "🎁", skill: "📚", lifestyle: "🏡" };
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
@@ -52,20 +53,20 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
     if (window.history.state && window.history.state.dreamThink) window.history.back();
     else fn();
   };
-  // body scroll band jab tak khula hai; Esc = band
+  // page ke andar khulta hai (header, sidebar, neeche ka menu dikhte rahein); Esc = band
   useEffect(() => {
-    const o = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const k = (e) => e.key === "Escape" && !busy && shut(onClose);
     window.addEventListener("keydown", k);
-    return () => {
-      document.body.style.overflow = o;
-      window.removeEventListener("keydown", k);
-    };
+    return () => window.removeEventListener("keydown", k);
   }, [busy, onClose]);
-  useEffect(() => {
-    if (box.current) box.current.scrollTop = 0;
-  }, [step]);
+  // har naye sawaal par wizard ka upar wala hissa dikhe
+  const toTop = () => {
+    const el = box.current;
+    if (!el) return;
+    const y = el.getBoundingClientRect().top + window.scrollY - 80;
+    if (window.scrollY > y) window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+  };
+  useEffect(toTop, [step]);
 
   const keep = (next) => {
     next = { ...next, details: Object.keys(det).length ? det : undefined };
@@ -129,7 +130,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
     keep(a);
     if (dIdx < chosen.length - 1) {
       setDIdx(dIdx + 1);
-      if (box.current) box.current.scrollTop = 0;
+      toTop();
     } else {
       setReview(chosen.map((d) => ({ ...applyDetail(d, det[detailKeyOf(d, a)] || {}, a), on: true })));
       go(11);
@@ -171,7 +172,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   const pct = step < 0 ? 0 : step <= 6 ? Math.round(((step + 1) / (QS.length + 3)) * 100) : step === 10 ? Math.round(((QS.length + 1 + (dIdx + 1) / Math.max(1, chosen.length)) / (QS.length + 3)) * 100) : step === 11 ? 96 : 90;
 
   return (
-    <div className="dt" role="dialog" aria-modal="true" aria-label="Think about your dream with Sprout">
+    <section className="dt" aria-label={`Find your dream with ${sk.name}`}>
       <div className="dt-in" ref={box}>
         <div className="dt-top">
           {(step >= 0 && step <= 6) || step === 10 || step === 11 ? (
@@ -221,12 +222,9 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             <p className="dt-sub">{Q.sub}</p>
 
             {Q.kind === "single" && (
-              <div className="dt-tiles">
+              <div className="dt-tiles has-img">
                 {Q.options.map((o) => (
-                  <button key={o.v} type="button" className={`dt-tile ${a[Q.key] === o.v ? "is-on" : ""}`} onClick={() => (Q.text ? setA({ ...a, [Q.key]: o.v }) : next({ [Q.key]: o.v }))}>
-                    <span className="dt-tile__i">{o.icon}</span>
-                    {o.t}
-                  </button>
+                  <Tile key={o.v} img={optImg(Q.key, o.v)} icon={o.icon} t={o.t} on={a[Q.key] === o.v} onClick={() => (Q.text ? setA({ ...a, [Q.key]: o.v }) : next({ [Q.key]: o.v }))} />
                 ))}
               </div>
             )}
@@ -244,12 +242,9 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
 
             {Q.kind === "multi" && (
               <>
-                <div className="dt-tiles">
+                <div className="dt-tiles has-img">
                   {Q.options.map((o) => (
-                    <button key={o.v} type="button" className={`dt-tile ${(a[Q.key] || []).includes(o.v) ? "is-on" : ""}`} onClick={() => toggle(Q.key, o.v, Q.max)}>
-                      <span className="dt-tile__i">{o.icon}</span>
-                      {o.t}
-                    </button>
+                    <Tile key={o.v} img={optImg(Q.key, o.v)} icon={o.icon} t={o.t} on={(a[Q.key] || []).includes(o.v)} check onClick={() => toggle(Q.key, o.v, Q.max)} />
                   ))}
                 </div>
                 <button type="button" className="dt-go" disabled={!(a[Q.key] || []).length} onClick={() => next()}>
@@ -333,6 +328,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
               <div key={d.key} className={`dt-dream ${d.on ? "is-on" : ""}`}>
                 <label className="dt-dream__head">
                   <input type="checkbox" checked={d.on} onChange={() => setPicks(picks.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))} />
+                  <img className="dt-dream__img" src={dreamImg(d)} alt="" />
                   <span className="dt-dream__i">{ICON[d.category]}</span>
                   <input className="dt-dream__t" value={d.title} maxLength={80} onChange={(e) => setPicks(picks.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} aria-label="Dream title" />
                 </label>
@@ -378,12 +374,9 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
               <div key={f.k} className="dt-field">
                 <p className="dt-mini">{f.q}</p>
                 {f.kind === "tiles" && (
-                  <div className="dt-tiles">
+                  <div className="dt-tiles has-img">
                     {f.options.map((o) => (
-                      <button key={o.v} type="button" className={`dt-tile ${dv[f.k] === o.v ? "is-on" : ""}`} onClick={() => setDv(f.k, dv[f.k] === o.v ? "" : o.v)}>
-                        <span className="dt-tile__i">{o.icon}</span>
-                        {o.t || o.v}
-                      </button>
+                      <Tile key={o.v} img={optImg(f.k, o.v)} icon={o.icon} t={o.t || o.v} on={dv[f.k] === o.v} onClick={() => setDv(f.k, dv[f.k] === o.v ? "" : o.v)} />
                     ))}
                   </div>
                 )}
@@ -433,6 +426,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
               <div key={d.key} className={`dt-dream ${d.on ? "is-on" : ""}`}>
                 <label className="dt-dream__head">
                   <input type="checkbox" checked={d.on} onChange={() => setReview(review.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))} />
+                  <img className="dt-dream__img" src={dreamImg(d)} alt="" />
                   <span className="dt-dream__i">{ICON[d.category]}</span>
                   <input className="dt-dream__t" value={d.title} maxLength={80} onChange={(e) => setReview(review.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} aria-label="Dream title" />
                 </label>
@@ -474,9 +468,9 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
       </div>
 
       <style>{`
-        .dt { position: fixed; inset: 0; z-index: 130; display: flex; justify-content: center; background: radial-gradient(circle at 50% 20%, #1d4a35 0%, #0f2e22 70%); color: #fbf3e2; }
-        .dt-in { width: 100%; max-width: 560px; height: 100%; overflow-y: auto; padding: 14px 18px 40px; -webkit-overflow-scrolling: touch; }
-        .dt-top { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; padding: 4px 0 10px; background: linear-gradient(#173f2d 70%, transparent); z-index: 2; }
+        .dt { position: relative; display: flex; justify-content: center; margin: 4px 0 24px; border-radius: 20px; border: 1.5px solid rgba(232,176,74,.45); background: radial-gradient(circle at 50% 10%, #1d4a35 0%, #0f2e22 75%); color: #fbf3e2; box-shadow: 0 18px 40px -28px rgba(0,0,0,.7); }
+        .dt-in { width: 100%; max-width: 620px; padding: 14px 16px 28px; }
+        .dt-top { display: flex; align-items: center; gap: 12px; padding: 4px 0 10px; }
         .dt-back, .dt-x { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; border: 1px solid rgba(251,243,226,.35); background: rgba(10,34,25,.5); color: #fbf3e2; font-size: 16px; cursor: pointer; }
         .dt-x { margin-left: auto; }
         .dt-bar { flex: 1; height: 6px; border-radius: 6px; background: rgba(255,255,255,.14); overflow: hidden; }
@@ -504,6 +498,16 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
         .dt-tile:active { transform: scale(.97); }
         .dt-tile.is-on { border-color: #e8b04a; background: rgba(232,176,74,.18); box-shadow: 0 0 0 3px rgba(232,176,74,.18); }
         .dt-tile__i { font-size: 26px; line-height: 1; }
+        .dt-tiles.has-img { grid-template-columns: 1fr; }
+        .dt-tile--img { flex-direction: row; align-items: center; gap: 12px; min-height: 76px; padding: 0 12px 0 0; overflow: hidden; }
+        .dt-tile__ph { position: relative; align-self: stretch; width: 96px; min-height: 76px; flex-shrink: 0; background: #123524; }
+        .dt-tile__ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .dt-tile__em { position: absolute; left: 6px; bottom: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(10,34,25,.8); font-size: 14px; }
+        .dt-tile__t { flex: 1; min-width: 0; font-size: 14.5px; }
+        .dt-tile__ck { display: grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; border: 1.5px solid rgba(251,243,226,.4); font-size: 13px; color: #14231a; }
+        .dt-tile.is-on .dt-tile__ck { background: #e8b04a; border-color: #e8b04a; }
+        .dt-field .dt-tile--img { padding: 0 12px 0 0; min-height: 68px; }
+        .dt-field .dt-tile--img .dt-tile__ph { width: 84px; min-height: 68px; }
         .dt-brands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
         .dt-brand { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 14px; border: 1.5px solid rgba(251,243,226,.22); background: rgba(10,34,25,.55); color: #fbf3e2; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; cursor: pointer; }
         .dt-brand img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
@@ -528,14 +532,36 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
         .dt-dream.is-on { opacity: 1; border-color: #e8b04a; }
         .dt-dream__head { display: flex; align-items: center; gap: 10px; }
         .dt-dream__head input[type=checkbox] { width: 20px; height: 20px; accent-color: #e8b04a; flex-shrink: 0; }
-        .dt-dream__i { font-size: 24px; }
+        .dt-dream__i { display: none; }
+        .dt-dream__head { flex-wrap: wrap; }
+        .dt-dream__head .dt-dream__t { flex: 1 1 200px; }
+        .dt-dream__img { width: 56px; height: 56px; flex-shrink: 0; border-radius: 10px; object-fit: cover; background: #123524; }
         .dt-dream__t { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(251,243,226,.25); background: rgba(0,0,0,.18); color: #fbf3e2; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; }
         .dt-why { margin: 10px 0 4px; font-size: 13.5px; font-style: italic; color: rgba(251,243,226,.85); }
         .dt-meta { margin: 0 0 8px; font-size: 13px; color: #f6d98b; font-weight: 700; }
         .dt-steps { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.7; color: rgba(251,243,226,.92); }
         .dt-steps li.is-done { color: #9be3b5; }
-        @media (min-width: 768px) { .dt-tiles { grid-template-columns: repeat(3, 1fr); } .dt-in { padding-top: 28px; } }
+        @media (min-width: 768px) { .dt-tiles { grid-template-columns: repeat(3, 1fr); } .dt-tiles.has-img { grid-template-columns: repeat(2, 1fr); } .dt-in { padding: 22px 24px 32px; } }
       `}</style>
-    </div>
+    </section>
   );
 }
+
+/** photo-left tile (campaign card jaisa); photo na ho to sirf emoji */
+function Tile({ img, icon, t, on, check = false, onClick }) {
+  return (
+    <button type="button" className={`dt-tile ${img ? "dt-tile--img" : ""} ${on ? "is-on" : ""}`} onClick={onClick} aria-pressed={on}>
+      {img ? (
+        <span className="dt-tile__ph">
+          <img src={img} alt="" loading="lazy" />
+          <span className="dt-tile__em">{icon}</span>
+        </span>
+      ) : (
+        <span className="dt-tile__i">{icon}</span>
+      )}
+      <span className="dt-tile__t">{t}</span>
+      {check && <span className="dt-tile__ck" aria-hidden="true">{on ? "✓" : ""}</span>}
+    </button>
+  );
+}
+

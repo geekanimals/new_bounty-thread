@@ -3,9 +3,14 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useMyIg, useMyCampaignRows, useMyProfile, useProfileRequirements, profileProgress, useMyDreams, saveDream, deleteDream, errText, useSession, useDreamAccess, useDreamAnswers } from "@/services/creator";
+import { useMyIg, useMyCampaignRows, useMyProfile, useProfileRequirements, profileProgress, useMyDreams, saveDream, deleteDream, errText, useSession, useDreamAccess, useDreamAnswers, useJoinGate, useOpenCampaigns, useCovers, useCampaignFlows } from "@/services/creator";
 import { DREAM_BRANDS, getSidekick } from "@/components/creator/data";
 import DreamThink from "@/components/creator/dreamlife/DreamThink";
+import DreamCampaigns from "@/components/creator/dreamlife/DreamCampaigns";
+import { campaignsFor, picksForJoy, earnPlan, FEE_DATA } from "@/components/creator/dreamlife/match";
+import { dreamImg } from "@/components/creator/dreamlife/media";
+import { RumiTip } from "@/components/creator/OnboardShell";
+import { holdSteps } from "@/components/creator/ApplySteps";
 import { ArrowRight, Close } from "@/components/ui/Icons";
 
 /* sapno ke type — photo hamari theme ke public/creator se */
@@ -22,6 +27,14 @@ const ORDER = ["applied", "eligible", "shortlisted", "sent_to_brand", "brand_con
 const at = (st) => ORDER.indexOf(String(st || ""));
 const fmtD = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 const money = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+// Discover ke "For you" jaisa: jo campaign creator ke profile se pakka match nahi (followers, shehar, gender…) wo sujhav mein nahi
+const OUT = ["ineligible", "rejected", "brand_declined", "dropped"];
+const fitsMe = (x) => {
+  if (x.my_stage) return !OUT.includes(String(x.my_stage));
+  const el = x.eligibility;
+  if (!el || el.eligible !== false) return true;
+  return holdSteps(el).mismatch.length === 0;
+};
 const blank = (k = "travel") => ({ category: k, title: "", note: "", target_date: "", target_amount: "", status: "dreaming", steps: [] });
 
 /**
@@ -106,6 +119,49 @@ export default function MyDreams() {
   );
   const won = badges.filter((b) => b.ok).length;
 
+  // ---------- Sapna poora karne mein madad: abhi khuli campaigns + asli kamai ----------
+  const gate = useJoinGate();
+  const open = useOpenCampaigns({ publicList: gate.locked, skip: gate.loading });
+  const covers = useCovers();
+  const flows = useCampaignFlows();
+  const followers = Number(ig.acct?.followers_count) || 0;
+  const brandNames = brands.map((x) => x.submitted_brand_name).filter(Boolean);
+  const joy = (answers.data && answers.data.answers && Array.isArray(answers.data.answers.joy) && answers.data.answers.joy) || [];
+  const fit = open.list.filter((x) => gate.locked || fitsMe(x));
+  const unfit = open.list.filter((x) => !gate.locked && !fitsMe(x));
+  const matchOf = {};
+  const notYet = {}; // is sapne se judi par abhi profile fit nahi (jaise followers kam)
+  view.forEach((d) => {
+    matchOf[d.dream_id] = d.status === "achieved" ? [] : campaignsFor(d, fit, { brands: brandNames });
+    notYet[d.dream_id] = d.status === "achieved" ? 0 : campaignsFor(d, unfit, { brands: brandNames }).length;
+  });
+  const joyPicks = dlOn && (joy.length || brandNames.length) ? picksForJoy(joy, fit, new Set(), brandNames) : [];
+  // Bounty se mili asli kamai (payouts "paid") — kul aur is mahine
+  const earned = { all: 0, month: 0 };
+  {
+    const F = flows.data || {};
+    const now = new Date();
+    rows.forEach((c) => {
+      const pay = (F[c.participation_id] || {}).payment;
+      ((pay && pay.payouts) || []).forEach((o) => {
+        if (o.status !== "paid") return;
+        const v = Number(o.amount) || 0;
+        earned.all += v;
+        const t = o.paid_at ? new Date(o.paid_at) : null;
+        if (t && t.getMonth() === now.getMonth() && t.getFullYear() === now.getFullYear()) earned.month += v;
+      });
+    });
+  }
+  // sidekick ka ek sujhav (shell ka sidekick thodi der ruko to bolta hai)
+  const topPick = (() => {
+    for (const d of view) {
+      const m = matchOf[d.dream_id] && matchOf[d.dream_id].find((x) => !x.c.my_stage);
+      if (m) return { d, m };
+    }
+    const j = joyPicks.find((x) => !x.c.my_stage);
+    return j ? { d: null, m: j } : null;
+  })();
+
   // #journey se aaye to wahan scroll
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash === "#journey") setTimeout(() => document.getElementById("journey")?.scrollIntoView({ behavior: "smooth" }), 400);
@@ -169,7 +225,7 @@ export default function MyDreams() {
       <p className="bx-lede dr-lede">Big dreams. Real steps. Your journey.</p>
 
       {/* Dream Life (pilot): ek hi shuruaat — sapna nahi to sirf "find your dream" card (khud likhne ka chhota link); sapne hon to Dream Board mein chhota "Rethink" */}
-      {dlOn && !list.length && !dreams.loading && (
+      {dlOn && !list.length && !dreams.loading && !showThink && (
         <section className="dr-card dr-think">
           <img src={getSidekick(sess.sidekick).img} alt="" />
           <span className="dr-think__mid">
@@ -208,6 +264,12 @@ export default function MyDreams() {
         />
       )}
 
+      {!showThink && topPick && (
+        <RumiTip text={topPick.d ? `“${topPick.m.c.name}” can move your dream “${topPick.d.title}” forward — tap Apply on that dream.` : `You love ${topPick.m.joy} — “${topPick.m.c.name}” is open right now. Have a look below!`} />
+      )}
+
+      {!showThink && (
+      <>
       {/* Dream Board */}
       {!(dlOn && !list.length && !dreams.loading) && (
       <section className="dr-card dr-hero">
@@ -288,24 +350,40 @@ export default function MyDreams() {
             const pct = d.status === "achieved" ? 100 : st.length ? Math.round((100 * st.filter((s) => s.done).length) / st.length) : 0;
             return (
               <li key={d.dream_id} className={`dr-card dr-item ${d.status === "achieved" ? "is-won" : ""}`}>
-                <div className="dr-item__top">
-                  <span className="dr-chip">
-                    {c.icon} {c.t}
-                  </span>
-                  <span className={`dr-pill dr-pill--${d.status}`}>{STATUS[d.status] || d.status}</span>
+                <div className="dr-item__head">
+                  <img className="dr-item__img" src={dreamImg(d)} alt="" loading="lazy" />
+                  <div className="dr-item__hd">
+                    <div className="dr-item__top">
+                      <span className="dr-chip">
+                        {c.icon} {c.t}
+                      </span>
+                      <span className={`dr-pill dr-pill--${d.status}`}>{STATUS[d.status] || d.status}</span>
+                    </div>
+                    <h3>{d.title}</h3>
+                    {(d.target_date || d.target_amount) && (
+                      <p className="dr-meta">
+                        {d.target_amount ? `🎯 ${money(d.target_amount)}` : ""}
+                        {d.target_amount && d.target_date ? " · " : ""}
+                        {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <h3>{d.title}</h3>
                 {d.note && <p className="dr-note">{d.note}</p>}
-                {(d.target_date || d.target_amount) && (
-                  <p className="dr-meta">
-                    {d.target_amount ? `🎯 ${money(d.target_amount)}` : ""}
-                    {d.target_amount && d.target_date ? " · " : ""}
-                    {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
-                  </p>
-                )}
                 <span className="dr-bar" aria-label={`${pct}% done`}>
                   <i style={{ width: `${pct}%` }} />
                 </span>
+                {/* asli kamai se apne aap progress (paise / kharide wale sapne) */}
+                {d.status !== "achieved" && Number(d.target_amount) > 0 && ["money", "things", "travel"].includes(d.category) && (
+                  <p className="dr-live">
+                    {d.category === "money"
+                      ? `💸 Earned on Bounty this month: ${money(earned.month)} of ${money(d.target_amount)}`
+                      : `💰 Earned on Bounty so far: ${money(earned.all)} — ${earned.all >= Number(d.target_amount) ? "enough for this dream! 🎉" : `${money(Number(d.target_amount) - earned.all)} to go`}`}
+                    <span className="dr-bar dr-bar--live">
+                      <i style={{ width: `${Math.min(100, Math.round((100 * (d.category === "money" ? earned.month : earned.all)) / Number(d.target_amount)))}%` }} />
+                    </span>
+                  </p>
+                )}
                 {st.length > 0 && (
                   <ul className="dr-steps">
                     {st.map((s, i) => (
@@ -318,6 +396,7 @@ export default function MyDreams() {
                     ))}
                   </ul>
                 )}
+                {d.category === "money" && d.status !== "achieved" && Number(d.target_amount) > 0 && <EarnPlan target={Number(d.target_amount)} followers={followers} />}
                 <div className="dr-item__acts">
                   <button type="button" className="dr-link" onClick={() => { setErr(""); setEdit({ ...blank(), ...d, note: d.note || "", target_date: d.target_date || "", target_amount: d.target_amount ?? "", steps: st }); }}>
                     Edit
@@ -332,10 +411,29 @@ export default function MyDreams() {
                     </button>
                   )}
                 </div>
+                {d.status !== "achieved" && (
+                  <DreamCampaigns
+                    items={matchOf[d.dream_id] || []}
+                    covers={covers}
+                    empty={
+                      open.loading
+                        ? ""
+                        : notYet[d.dream_id]
+                          ? `${notYet[d.dream_id]} open campaign${notYet[d.dream_id] === 1 ? " matches" : "s match"} this dream but need${notYet[d.dream_id] === 1 ? "s" : ""} something your profile doesn't have yet (like more followers). Keep growing — they'll show up here with an Apply button as soon as you fit.`
+                          : "No open campaign fits this dream right now — new ones are added every week, and they'll show up here."
+                    }
+                  />
+                )}
               </li>
             );
           })}
         </ul>
+      )}
+
+      {joyPicks.length > 0 && (
+        <section className="dr-card dr-joy">
+          <DreamCampaigns items={joyPicks} covers={covers} title="Picked for you — your dream brands and what you love" max={3} />
+        </section>
       )}
 
       {/* My Journey */}
@@ -373,6 +471,9 @@ export default function MyDreams() {
           );
         })}
       </div>
+
+      </>
+      )}
 
       {/* Add / edit sheet */}
       {edit && (
@@ -501,6 +602,20 @@ export default function MyDreams() {
         .dr-pill--working { background: rgba(46,156,148,.15); color: #1f7a73; }
         .dr-pill--achieved { background: rgba(232,176,74,.25); color: #8a5a12; }
         .dr-item h3 { margin: 6px 0 2px; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; color: #14231a; }
+        .dr-item__head { display: flex; gap: 12px; align-items: flex-start; }
+        .dr-item__img { width: 92px; height: 92px; flex-shrink: 0; border-radius: 12px; object-fit: cover; background: #123524; }
+        .dr-item__hd { flex: 1; min-width: 0; }
+        .dr-item__head + .dr-note { margin-top: 8px; }
+        .dr-live { margin: 8px 0 0; font-size: 12.5px; font-weight: 700; color: #24533b; }
+        .dr-bar--live { margin-top: 5px; }
+        .dr-bar--live i { background: #e8b04a; }
+        .dr-plan { margin-top: 10px; border-radius: 12px; background: rgba(46,107,74,.08); border: 1px solid rgba(46,107,74,.2); }
+        .dr-plan__h { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 12px; border: 0; background: none; color: #24533b; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 800; text-align: left; cursor: pointer; }
+        .dr-plan__h span { font-size: 10px; }
+        .dr-plan__p { margin: 0 12px 8px; font-size: 13px; line-height: 1.45; color: #2d3b33; }
+        .dr-plan__steps { margin: 0 12px 10px; padding-left: 20px; font-size: 13px; line-height: 1.55; color: #2d3b33; }
+        .dr-joy { margin-top: 14px; padding: 4px 16px 14px; }
+        .dr-joy .dc2 { border-top: 0; }
         .dr-note { margin: 0; font-size: 13px; color: #3e4b52; }
         .dr-meta { margin: 4px 0 0; font-size: 12.5px; color: #3e4b52; }
         .dr-bar { display: block; height: 6px; margin: 10px 0 2px; border-radius: 999px; background: #e6d8b8; overflow: hidden; }
@@ -559,6 +674,11 @@ export default function MyDreams() {
           .dr-pill--achieved { background: rgba(232,176,74,.25); color: #f6d98b; }
           .dr-item h3 { color: #fbf3e2; }
           .dr-note, .dr-meta { color: #d9cdb2; }
+          .dr-item__img { width: 78px; height: 78px; }
+          .dr-live { color: #9be3b5; }
+          .dr-plan { background: rgba(155,227,181,.08); border-color: rgba(155,227,181,.25); }
+          .dr-plan__h { color: #9be3b5; }
+          .dr-plan__p, .dr-plan__steps { color: #e9dfc6; }
           .dr-bar { background: rgba(251,243,226,.16); }
           .dr-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .dr-badge { background: rgba(10,34,25,.6); border-color: rgba(232,176,74,.35); color: #fbf3e2; }
@@ -576,3 +696,36 @@ export default function MyDreams() {
     </BountyShell>
   );
 }
+
+/** Paise wale sapne ka seedha, sachcha rasta — Bounty ke asli paid collabs ke average se */
+function EarnPlan({ target, followers }) {
+  const [open, setOpen] = useState(false);
+  const p = earnPlan(target, followers);
+  const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+  return (
+    <div className="dr-plan">
+      <button type="button" className="dr-plan__h" onClick={() => setOpen(!open)} aria-expanded={open}>
+        🧭 How you&apos;ll reach {inr(target)} a month <span>{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <>
+          <p className="dr-plan__p">
+            On Bounty, a paid collab pays about {inr(FEE_DATA.all)} on average ({inr(FEE_DATA.small)} under 5K followers, {inr(FEE_DATA.mid)} at 5K–20K). With your {followers ? followers.toLocaleString("en-IN") : "current"} followers, that&apos;s about <b>{p.per} paid collabs a month</b> for {inr(target)} — so let&apos;s climb step by step:
+          </p>
+          <ol className="dr-plan__steps">
+            {p.ladder.map((x, i) => (
+              <li key={x.amt}>
+                <b>{inr(x.amt)} a month</b> — about {x.n} paid collab{x.n === 1 ? "" : "s"}
+                {i === 0 ? ". Apply to every paid campaign that fits (they show up below)." : i === 1 && p.tier === "small" ? ". Grow past 5K followers — fees go up." : i === p.ladder.length - 1 ? ". Bigger accounts get bigger fees — keep growing past 20K." : "."}
+              </li>
+            ))}
+          </ol>
+          <p className="dr-plan__p">
+            <b>More ways to get there:</b> affiliate links on products you love, UGC videos for brands (no posting needed), and editing reels for other creators.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+

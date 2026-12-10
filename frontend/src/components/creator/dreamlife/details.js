@@ -301,7 +301,10 @@ export const detailReaction = (dk, det) => {
   const f = def && def.fields[0];
   const v = det && det[f && f.k];
   const o = f && (f.options || []).find((x) => x.v === v);
-  return (o && o.r) || (v ? `${v} — love that. ✨` : "");
+  if (o && o.r) return o.r;
+  if (dk === "money" && v) return `${inr(Number(v))} a month — a goal worth chasing! 💸`;
+  const label = o ? String(o.t || o.v).replace(/^[^A-Za-z0-9₹]+/, "") : v;
+  return label ? `${label} — love that! ✨` : "";
 };
 
 // jagah ke hisaab se ek seedha andaaza (safar + rehna + khana, 1 insaan) — sirf shuruaati target, creator badal sakta hai
@@ -366,7 +369,6 @@ export function applyDetail(d, det = {}, a = {}) {
       out.target_amount = amt;
       out.steps = out.steps.map((s) => (/^Reach /.test(s.t) ? { ...s, t: `Reach ${inr(amt)} in a single month` } : s));
       if (det.for && det.for.length) {
-        notes.push(`It will help me: ${labels("money", "for", det.for).toLowerCase()}`);
         out.why = `${inr(amt)} a month — so I can ${det.for.map((x) => ({ save: "save for my future", family: "help my family", rent: "pay rent / EMI", quit: "quit my job", travel: "travel more", gear: "buy better gear" })[x] || x).join(", ")}. 💸`;
       }
       break;
