@@ -213,11 +213,23 @@ export default function MyDreams() {
     dreams.reload();
   };
 
+  // har category card: sapna hai to uski photo + naam + ginti + Edit; nahi to saaf "+ Add" (example text ab nahi — lagta tha kuch add hai)
+  const EMPTY_TXT = { travel: "No travel dream yet", skill: "No skill dream yet", money: "No money goal yet", things: "Nothing on your wishlist yet", lifestyle: "No lifestyle dream yet" };
+  const catCard = (c) => {
+    const mine = view.filter((d) => d.category === c.k);
+    const first = mine[0];
+    return { ...c, n: mine.length, first, img: first ? dreamImg(first) : c.img, sub: first ? first.title + (mine.length > 1 ? ` +${mine.length - 1} more` : "") : EMPTY_TXT[c.k] };
+  };
+  const brandNamesTxt = brands.map((x) => x.submitted_brand_name).filter(Boolean);
   const cards = [
-    ...CATS.slice(0, 1).map((c) => ({ ...c, sub: view.find((d) => d.category === c.k)?.title || "Where do you want to go?" })),
-    { k: "brand", icon: "⭐", t: "Dream Brands", img: (brands[0] && brandImg(brands[0])) || "/creator/brand-nike.jpg", sub: brands.length ? `Work with ${brands[0].submitted_brand_name}` : "Brands you'd love to work with", href: "/creator/profile/dream-brands" },
-    ...CATS.slice(1).map((c) => ({ ...c, sub: view.find((d) => d.category === c.k)?.title || c.ph.replace(/^e\.g\. /, "") })),
+    catCard(CATS[0]),
+    { k: "brand", icon: "⭐", t: "Dream Brands", n: brandNamesTxt.length, img: (brands[0] && brandImg(brands[0])) || "/creator/brand-nike.jpg", sub: brandNamesTxt.length ? brandNamesTxt.slice(0, 3).join(", ") : "No dream brands yet", href: "/creator/profile/dream-brands" },
+    ...CATS.slice(1).map(catCard),
   ];
+  const openEdit = (d) => {
+    setErr("");
+    setEdit({ ...blank(), ...d, note: d.note || "", target_date: d.target_date || "", target_amount: d.target_amount ?? "", steps: d.steps || [] });
+  };
 
   return (
     <BountyShell tone="forest">
@@ -297,9 +309,11 @@ export default function MyDreams() {
       <p className="dr-label">— My dreams —</p>
       <div className="dr-row">
         {cards.map((c) => {
-          const inner = (
+          const has = c.n > 0;
+          const body = (
             <>
               <img src={c.img} alt="" />
+              {has && <span className="dr-cat__n">✓ {c.n}</span>}
               <span className="dr-cat__txt">
                 <strong>
                   {c.icon} {c.t}
@@ -308,14 +322,30 @@ export default function MyDreams() {
               </span>
             </>
           );
-          return c.href ? (
-            <Link key={c.k} href={c.href} className="dr-cat">
-              {inner}
-            </Link>
-          ) : (
-            <button key={c.k} type="button" className={`dr-cat ${filter === c.k ? "is-on" : ""}`} onClick={() => setFilter(filter === c.k ? "all" : c.k)}>
-              {inner}
-            </button>
+          // brands: apne page par (pick / edit)
+          if (c.href)
+            return (
+              <div key={c.k} className={`dr-cat ${has ? "is-has" : "is-empty"}`}>
+                <Link href={c.href} className="dr-cat__hit" aria-label={has ? `Edit your dream brands` : "Pick your dream brands"} />
+                {body}
+                <Link href={c.href} className="dr-cat__act">
+                  {has ? "✏️ Edit" : "+ Pick brands"}
+                </Link>
+              </div>
+            );
+          // sapna hai: card = list filter, button = edit (ek ho to) / dekho (zyada hon) · nahi hai: card + button = naya sapna is category mein
+          const add = () => {
+            setErr("");
+            setEdit(blank(c.k));
+          };
+          return (
+            <div key={c.k} className={`dr-cat ${has ? "is-has" : "is-empty"} ${filter === c.k ? "is-on" : ""}`}>
+              <button type="button" className="dr-cat__hit" aria-label={has ? `Show my ${c.t.toLowerCase()} dreams` : `Add a ${c.t.toLowerCase()} dream`} onClick={() => (has ? setFilter(filter === c.k ? "all" : c.k) : add())} />
+              {body}
+              <button type="button" className="dr-cat__act" onClick={() => (!has ? add() : c.n === 1 ? openEdit(c.first) : setFilter(c.k))}>
+                {!has ? "+ Add" : c.n === 1 ? "✏️ Edit" : `View ${c.n}`}
+              </button>
+            </div>
           );
         })}
       </div>
@@ -400,18 +430,21 @@ export default function MyDreams() {
                 )}
                 {d.category === "money" && d.status !== "achieved" && Number(d.target_amount) > 0 && <EarnPlan target={Number(d.target_amount)} followers={followers} />}
                 <div className="dr-item__acts">
-                  <button type="button" className="dr-link" onClick={() => { setErr(""); setEdit({ ...blank(), ...d, note: d.note || "", target_date: d.target_date || "", target_amount: d.target_amount ?? "", steps: st }); }}>
-                    Edit
+                  <button type="button" className="dr-act" onClick={() => openEdit({ ...d, steps: st })}>
+                    ✏️ Edit
                   </button>
                   {d.status !== "achieved" ? (
-                    <button type="button" className="dr-link" onClick={() => quick(d, { status: "achieved" })}>
-                      Mark achieved 🎉
+                    <button type="button" className="dr-act dr-act--gold" onClick={() => quick(d, { status: "achieved" })}>
+                      🎉 Mark achieved
                     </button>
                   ) : (
-                    <button type="button" className="dr-link" onClick={() => quick(d, { status: "working" })}>
-                      Not yet
+                    <button type="button" className="dr-act" onClick={() => quick(d, { status: "working" })}>
+                      ↩ Not achieved yet
                     </button>
                   )}
+                  <button type="button" className="dr-act dr-act--del" onClick={() => remove(d)} aria-label={`Remove “${d.title}”`}>
+                    🗑 Remove
+                  </button>
                 </div>
                 {d.status !== "achieved" && (
                   <DreamCampaigns
@@ -628,7 +661,16 @@ export default function MyDreams() {
         .dr-steps label { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; font-size: 13.5px; cursor: pointer; }
         .dr-steps input { margin-top: 3px; accent-color: #2e9c94; }
         .dr-steps .is-done { text-decoration: line-through; opacity: .6; }
-        .dr-item__acts { display: flex; gap: 16px; margin-top: 10px; }
+        .dr-item__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .dr-act { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(20,35,26,.2); background: #fffdf6; color: #14231a; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; cursor: pointer; }
+        .dr-act--gold { background: #e8b04a; border-color: #e8b04a; }
+        .dr-act--del { margin-left: auto; color: #b8401f; border-color: rgba(184,64,31,.3); }
+        .dr-cat__hit { position: absolute; inset: 0; z-index: 2; border: 0; padding: 0; background: none; cursor: pointer; }
+        .dr-cat__n { position: absolute; top: 8px; right: 8px; z-index: 1; padding: 3px 8px; border-radius: 999px; background: #e8b04a; color: #14231a; font-family: var(--bx-jak); font-size: 11px; font-weight: 800; }
+        .dr-cat.is-empty img { filter: saturate(.35) brightness(.7); }
+        .dr-cat.is-empty small { font-style: italic; }
+        .dr-cat__act { position: absolute; top: 8px; left: 8px; z-index: 3; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(251,243,226,.5); background: rgba(10,34,25,.75); color: #fbf3e2; font-family: var(--bx-jak); font-size: 11.5px; font-weight: 800; text-decoration: none; cursor: pointer; }
+        .dr-cat.is-empty .dr-cat__act { background: #e8b04a; border-color: #e8b04a; color: #14231a; }
         .dr-journey { margin-top: 26px; }
         .dr-badges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
         .dr-badge { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border-radius: 14px; background: #fbf1dc; border: 1px dashed #d9c79e; text-align: center; color: #14231a; opacity: .75; }
@@ -667,6 +709,9 @@ export default function MyDreams() {
           .dr-cat { height: 140px; }
           .dr-listhead h2 { color: #fbf3e2; }
           .dr-link { color: #3fd9e8; }
+          .dr-act { background: rgba(251,243,226,.08); border-color: rgba(251,243,226,.3); color: #fbf3e2; }
+          .dr-act--gold { background: #e8b04a; border-color: #e8b04a; color: #14231a; }
+          .dr-act--del { color: #f3a08f; border-color: rgba(243,160,143,.4); }
           .dr-empty, .dr-emptycard p { color: #d9cdb2; }
           .dr-emptycard { flex-direction: column; align-items: flex-start; }
           .dr-cream--dark { background: #fbf3e2; color: #14231a; }
