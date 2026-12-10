@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DREAM_BRANDS } from "@/components/creator/data";
-import { saveDream, saveDreamAnswers, addDreamBrand, errText } from "@/services/creator";
+import { saveDream, deleteDream, saveDreamAnswers, addDreamBrand, errText } from "@/services/creator";
 import { QUESTIONS, labelOf, reactionOf } from "./questions";
-import { DETAILS, detailKeyOf, detailReaction, applyDetail } from "./details";
+import { DETAILS, detailKeyOf, detailReaction, applyDetail, withOwn } from "./details";
 import { suggestDreams, thinkingLines } from "./suggest";
 import { optImg, dreamImg } from "./media";
 
@@ -21,8 +21,12 @@ const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
  * props: sk (sidekick), ctx (asli Bounty data), start (pehle ke jawab), haveTitles, haveBrands, onClose, onDone
  */
 export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveBrands = [], onClose, onDone }) {
-  const [step, setStep] = useState(-1); // -1 intro · 0..6 sawaal · 7 soch · 8 sapne chuno · 10 detail · 11 review · 9 ho gaya
-  const [a, setA] = useState(() => ({ ...start }));
+  const saved = start.progress && typeof start.progress === "object" ? start.progress : null; // pichli baar jahan chhoda
+  const [step, setStep] = useState(saved && saved.step >= 0 ? -2 : -1); // -2 "wapas aaye" · -1 intro · 0..6 sawaal · 7 soch · 8 sapne chuno · 10 detail · 11 review · 9 ho gaya
+  const [a, setA] = useState(() => {
+    const { progress, ...rest } = start; // eslint-disable-line no-unused-vars
+    return rest;
+  });
   const [line, setLine] = useState(0);
   const [picks, setPicks] = useState([]); // suggestions (editable) + on
   const [busy, setBusy] = useState(false);
@@ -31,11 +35,109 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   const [react, setReact] = useState(""); // pichhle jawab par sidekick ka reaction
   const [dIdx, setDIdx] = useState(0); // detail screen: chune sapnon mein kaunsa
   const [det, setDet] = useState(() => ({ ...(start.details || {}) })); // { travel: {place, with, do}, … }
+  const [review, setReview] = useState([]);
   const box = useRef(null);
   // jisne onboarding mein dream brands chun liye — brand wala sawaal dobara nahi
   const QS = haveBrands.length ? QUESTIONS.filter((q) => q.key !== "brands") : QUESTIONS;
   const Q = step >= 0 && step < QS.length ? QS[step] : null;
   const chosen = picks.filter((p) => p.on);
+
+  /* ---------- auto-save: jawab + progress har kadam par, chune sapne seedha Dream Board par ----------
+   * ids = { sapne ki key: dream_id } — dobara save par wahi sapna update (duplicate nahi), uncheck kiya to board se hata
+   * Chhod ke gaye (X, phone Back, doosra page, app band / background) tab bhi aakhri haal save. */
+  const ids = useRef({ ...((saved && saved.ids) || {}) });
+  const brandsDone = useRef(new Set([...haveBrands.map(norm), ...((saved && saved.brands_done) || [])]));
+  const live = useRef({ a, det, picks, review, step, dIdx });
+  useEffect(() => {
+    live.current = { a, det, picks, review, step, dIdx };
+  });
+  const chain = useRef(Promise.resolve());
+  const finished = useRef(false);
+
+  const progressOf = (s = live.current) => ({
+    step: s.step === 7 ? 8 : s.step === 9 ? -1 : s.step < 0 ? 0 : s.step,
+    d: s.dIdx,
+    picks: (s.picks || []).map((p) => ({ k: p.key, t: String(p.title || "").slice(0, 80), on: !!p.on })),
+    titles: (s.review || []).map((p) => ({ k: p.key, t: String(p.title || "").slice(0, 80), on: !!p.on })),
+    ids: ids.current,
+    brands_done: [...brandsDone.current].slice(0, 20),
+  });
+  const cleanAns = (x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)));
+  const keep = (next = live.current.a, s = live.current) => {
+    if (finished.current) return;
+    const body = cleanAns({ ...next, details: s.det, progress: progressOf(s) });
+    saveDreamAnswers(body).catch(() => {}); // beech ka save — fail ho to bhi aage chalo
+  };
+  // sapne (abhi jaise dikh rahe) → Dream Board. Ek ke baad ek (chain) taaki do baar na bane.
+  const listNow = (s = live.current) => {
+    if (s.step === 11 && s.review.length) return s.review;
+    if (s.step === 10 || s.step === 8) return s.picks.map((d) => ({ ...applyDetail(d, s.det[detailKeyOf(d, s.a)] || {}, s.a), on: d.on }));
+    return [];
+  };
+  const syncDreams = (list) => {
+    const run = async () => {
+      for (const d of list) {
+        const id = ids.current[d.key];
+        const title = String(d.title || "").trim();
+        if (!d.on || title.length < 2) {
+          if (id) {
+            await deleteDream(id).catch(() => {});
+            delete ids.current[d.key];
+          }
+          continue;
+        }
+        const body = {
+          category: d.category,
+          title: title.slice(0, 80),
+          note: [d.why, d.note].filter(Boolean).join(" · ").slice(0, 500),
+          target_date: d.target_date || "",
+          target_amount: d.target_amount ? String(d.target_amount) : "",
+          status: "dreaming",
+          steps: d.steps.map((x) => ({ t: x.t, done: !!x.done })),
+        };
+        let r = await saveDream(id ? { dream_id: id, ...body } : body);
+        if (r.error && id) r = await saveDream(body); // board se khud hata diya tha → naya
+        if (r.error) {
+          const m = "Couldn't save “" + title + "”: " + errText(r.error);
+          setErr(m);
+          return m;
+        }
+        if (r.data) ids.current[d.key] = String(r.data);
+      }
+      // dream brands → wishlist (ek baar)
+      const want = (live.current.a.brands || []).filter((b) => !brandsDone.current.has(norm(b)));
+      for (const b of want) {
+        await addDreamBrand(b, brandsDone.current.size + 1, { corr: "dreamlife", reload: false }).catch(() => {});
+        brandsDone.current.add(norm(b));
+      }
+      return "";
+    };
+    chain.current = chain.current.then(run, run).catch(() => "Couldn't save — please check your internet and try again.");
+    return chain.current;
+  };
+  // jahan bhi chhode — aakhri haal save
+  const flush = () => {
+    if (finished.current) return Promise.resolve();
+    const s = live.current;
+    const list = listNow(s);
+    const p = list.length ? syncDreams(list) : Promise.resolve();
+    return p.then(() => keep(s.a, s));
+  };
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    flushRef.current = flush;
+  });
+  useEffect(() => {
+    const hide = () => document.visibilityState === "hidden" && flushRef.current();
+    const ph = () => flushRef.current();
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", ph);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", ph);
+      flushRef.current(); // doosre page par gaye (component hata)
+    };
+  }, []);
 
   // phone ka Back = wizard band (page se bahar nahi)
   const closeRef = useRef(onClose);
@@ -44,21 +146,28 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   }, [onClose]);
   useEffect(() => {
     window.history.pushState({ ...(window.history.state || {}), dreamThink: 1 }, "");
-    const pop = () => closeRef.current();
+    const pop = () => flushRef.current().finally(() => closeRef.current());
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  // X / Done: apni history entry hata ke band (Back dabane par dobara wizard na aaye)
+  // X / Done: pehle save, phir apni history entry hata ke band (Back dabane par dobara wizard na aaye)
   const shut = (fn) => {
-    if (window.history.state && window.history.state.dreamThink) window.history.back();
-    else fn();
+    const go = () => {
+      if (window.history.state && window.history.state.dreamThink) window.history.back();
+      else fn();
+    };
+    setBusy(true);
+    flush().finally(() => {
+      setBusy(false);
+      go();
+    });
   };
   // page ke andar khulta hai (header, sidebar, neeche ka menu dikhte rahein); Esc = band
   useEffect(() => {
     const k = (e) => e.key === "Escape" && !busy && shut(onClose);
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [busy, onClose]);
+  });
   // har naye sawaal par wizard ka upar wala hissa dikhe
   const toTop = () => {
     const el = box.current;
@@ -68,34 +177,61 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   };
   useEffect(toTop, [step]);
 
-  const keep = (next) => {
-    next = { ...next, details: Object.keys(det).length ? det : undefined };
-    const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length)));
-    saveDreamAnswers(clean).catch(() => {}); // beech ka save — fail ho to bhi aage chalo
-    return clean;
-  };
   const go = (n) => {
     setErr("");
     setStep(n);
+    keep(live.current.a, { ...live.current, step: n });
   };
   const next = (patch = {}) => {
     const n = { ...a, ...patch };
     setA(n);
-    keep(n);
     setReact(reactionOf(Q, n[Q.key]));
-    if (step < QS.length - 1) go(step + 1);
-    else think(n);
+    if (step < QS.length - 1) {
+      keep(n, { ...live.current, a: n, step: step + 1 });
+      setErr("");
+      setStep(step + 1);
+    } else think(n);
   };
+  const suggestFor = (n) => suggestDreams(n, ctx).map((d) => ({ ...d, on: !!ids.current[d.key] || !haveTitles.map(norm).includes(norm(d.title)) }));
   const think = (n) => {
-    go(7);
+    setErr("");
+    setStep(7);
     setLine(0);
     const L = thinkingLines(n, labelOf);
     L.forEach((_, i) => setTimeout(() => setLine(i + 1), 700 * (i + 1)));
     setTimeout(() => {
-      const s = suggestDreams(n, ctx).map((d) => ({ ...d, on: !haveTitles.map(norm).includes(norm(d.title)) }));
+      const s = suggestFor(n);
       setPicks(s);
-      go(8);
+      setStep(8);
+      keep(n, { ...live.current, a: n, picks: s, step: 8 });
     }, 700 * (L.length + 1) + 300);
+  };
+
+  // "wapas aaye": pichhli baar wala haal wapas
+  const resume = () => {
+    const p = saved || {};
+    const st = Number(p.step) || 0;
+    if (st < 7) return go(Math.min(st, QS.length - 1));
+    const base = suggestFor(a);
+    const pk = base.map((d) => {
+      const o = (p.picks || []).find((x) => x.k === d.key);
+      return o ? { ...d, title: o.t || d.title, on: !!o.on } : d;
+    });
+    setPicks(pk);
+    if (st === 8 || !pk.some((x) => x.on)) return go(8);
+    const ch = pk.filter((x) => x.on);
+    if (st === 10) {
+      setDIdx(Math.min(Number(p.d) || 0, ch.length - 1));
+      return go(10);
+    }
+    setReview(
+      ch.map((d) => {
+        const o = (p.titles || []).find((x) => x.k === d.key);
+        const r = applyDetail(d, det[detailKeyOf(d, a)] || {}, a);
+        return { ...r, title: (o && o.t) || r.title, on: o ? !!o.on : true };
+      })
+    );
+    go(11);
   };
 
   const toggle = (key, v, max) => {
@@ -106,16 +242,17 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
     setA({ ...a, [key]: has ? cur.filter((x) => x !== v) : [...cur, v] });
   };
 
-  // chune sapne → har ek ki detail screen → review
+  // chune sapne → seedha Dream Board par (auto-save) → har ek ki detail screen → review
   const toDetails = () => {
     if (!chosen.length) return setErr("Pick at least one dream — or close and come back anytime.");
+    syncDreams(picks.map((d) => ({ ...applyDetail(d, det[detailKeyOf(d, a)] || {}, a), on: d.on })));
     setDIdx(0);
     setReact("");
     go(10);
   };
   const dreamNow = chosen[dIdx];
   const dk = dreamNow ? detailKeyOf(dreamNow, a) : null;
-  const D = dk ? DETAILS[dk] : null;
+  const D = dk ? withOwn(DETAILS[dk]) : null;
   const dv = (dk && det[dk]) || {};
   const setDv = (k, v) => setDet({ ...det, [dk]: { ...dv, [k]: v } });
   const togDv = (k, v, max) => {
@@ -127,46 +264,37 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   const detailNext = () => {
     setErr("");
     setReact(detailReaction(dk, dv));
-    keep(a);
+    syncDreams(picks.map((d) => ({ ...applyDetail(d, det[detailKeyOf(d, a)] || {}, a), on: d.on })));
     if (dIdx < chosen.length - 1) {
       setDIdx(dIdx + 1);
+      keep(a, { ...live.current, dIdx: dIdx + 1 });
       toTop();
     } else {
-      setReview(chosen.map((d) => ({ ...applyDetail(d, det[detailKeyOf(d, a)] || {}, a), on: true })));
-      go(11);
+      const rv = chosen.map((d) => ({ ...applyDetail(d, det[detailKeyOf(d, a)] || {}, a), on: true }));
+      setReview(rv);
+      setErr("");
+      setStep(11);
+      keep(a, { ...live.current, review: rv, step: 11 });
     }
   };
-  const [review, setReview] = useState([]);
 
   const create = async () => {
-    const chosen = review.filter((p) => p.on && String(p.title || "").trim().length > 1);
-    if (!chosen.length) return setErr("Pick at least one dream — or close and come back anytime.");
+    const list = review.filter((p) => p.on && String(p.title || "").trim().length > 1);
+    if (!list.length) return setErr("Pick at least one dream — or close and come back anytime.");
     setBusy(true);
     setErr("");
-    let n = 0;
-    for (const d of chosen) {
-      const { error } = await saveDream({
-        category: d.category,
-        title: String(d.title).trim().slice(0, 80),
-        note: (d.why + " · " + d.note).slice(0, 500),
-        target_date: d.target_date || "",
-        target_amount: d.target_amount ? String(d.target_amount) : "",
-        status: "dreaming",
-        steps: d.steps.map((s) => ({ t: s.t, done: !!s.done })),
-      });
-      if (error) {
-        setBusy(false);
-        return setErr("Couldn't save “" + d.title + "”: " + errText(error));
-      }
-      n++;
+    const failed = await syncDreams(review);
+    if (failed) {
+      setErr(failed);
+      setBusy(false);
+      return;
     }
-    // dream brands → brand wishlist (pehle se ho to chhod do)
-    const want = (a.brands || []).filter((b) => !haveBrands.map(norm).includes(norm(b)));
-    for (let i = 0; i < want.length; i++) await addDreamBrand(want[i], haveBrands.length + i + 1, { corr: "dreamlife", reload: false }).catch(() => {});
-    await saveDreamAnswers(Object.fromEntries(Object.entries({ ...a, details: det }).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length))), true).catch(() => {});
+    // poora hua: progress hata ke jawab "finished"
+    finished.current = true;
+    await saveDreamAnswers(cleanAns({ ...a, details: det }), true).catch(() => {});
     setBusy(false);
-    setMade(n);
-    go(9);
+    setMade(list.length);
+    setStep(9);
   };
 
   const pct = step < 0 ? 0 : step <= 6 ? Math.round(((step + 1) / (QS.length + 3)) * 100) : step === 10 ? Math.round(((QS.length + 1 + (dIdx + 1) / Math.max(1, chosen.length)) / (QS.length + 3)) * 100) : step === 11 ? 96 : 90;
@@ -191,6 +319,24 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             ✕
           </button>
         </div>
+
+        {step === -2 && (
+          <div className="dt-intro">
+            <img className="dt-sk dt-sk--big" src={sk.img} alt="" />
+            <h2>Welcome back! 👋</h2>
+            <p>
+              {saved && saved.ids && Object.keys(saved.ids).length
+                ? "Your dreams are already saved on your Dream Board. Let's finish the details and make them real."
+                : "Your answers are saved. Pick up right where you left off — it only takes a minute."}
+            </p>
+            <button type="button" className="dt-go" onClick={resume}>
+              Continue where I left off →
+            </button>
+            <button type="button" className="dt-skip" onClick={() => go(-1)}>
+              Start over
+            </button>
+          </div>
+        )}
 
         {step === -1 && (
           <div className="dt-intro">
@@ -392,6 +538,9 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
                     ))}
                   </div>
                 )}
+                {f.kind === "text" && (
+                  <input className="dt-text dt-text--solo" value={dv[f.k] || ""} maxLength={f.max || 120} placeholder={f.ph} onChange={(e) => setDv(f.k, e.target.value)} />
+                )}
                 {f.kind === "multi" && (
                   <div className="dt-chips">
                     {f.options.map((o) => (
@@ -410,6 +559,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             <button type="button" className="dt-skip" onClick={detailNext}>
               Skip the details
             </button>
+            <p className="dt-saved">✓ Saved to your Dream Board as you go — you can leave anytime.</p>
           </div>
         )}
 
@@ -448,8 +598,9 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             ))}
             {err && <p className="dt-err">{err}</p>}
             <button type="button" className="dt-go" disabled={busy || !review.some((x) => x.on)} onClick={create}>
-              {busy ? "Building your board…" : `Add ${review.filter((x) => x.on).length} to my Dream Board 🌱`}
+              {busy ? "Saving your board…" : `Finish my Dream Board — ${review.filter((x) => x.on).length} dream${review.filter((x) => x.on).length === 1 ? "" : "s"} 🌱`}
             </button>
+            <p className="dt-saved">✓ Already saved as you go — this just finishes your board.</p>
           </div>
         )}
 
@@ -492,6 +643,8 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
         .dt-field .dt-tile__i { font-size: 22px; }
         .dt-text { width: 100%; height: 44px; margin-top: 10px; padding: 0 14px; border-radius: 12px; border: 1.5px solid rgba(251,243,226,.3); background: rgba(10,34,25,.6); color: #fbf3e2; font-size: 15px; }
         .dt-sub b { color: #f6d98b; }
+        .dt-text--solo { margin-top: 0; }
+        .dt-saved { margin: 10px 0 0; text-align: center; font-size: 12.5px; color: rgba(251,243,226,.7); }
         .dt-sub { margin: 12px 0 14px; font-size: 14px; color: rgba(251,243,226,.8); }
         .dt-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .dt-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 92px; padding: 12px; border-radius: 16px; border: 1.5px solid rgba(251,243,226,.22); background: rgba(10,34,25,.55); color: #fbf3e2; font-family: var(--bx-jak); font-size: 14px; font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer; transition: transform .12s, border-color .12s, background .12s; }

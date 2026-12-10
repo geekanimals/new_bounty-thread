@@ -35,6 +35,27 @@ export const DETAILS = {
         ],
       },
       {
+        k: "when",
+        kind: "chips",
+        q: "When would you love to go?",
+        options: [
+          { v: "q1", t: "❄️ Jan – Mar" },
+          { v: "q2", t: "☀️ Apr – Jun" },
+          { v: "q3", t: "🌧️ Jul – Sep" },
+          { v: "q4", t: "🪔 Oct – Dec" },
+        ],
+      },
+      {
+        k: "style",
+        kind: "chips",
+        q: "What kind of trip?",
+        options: [
+          { v: "budget", t: "🎒 Budget" },
+          { v: "comfort", t: "🙂 Comfortable" },
+          { v: "luxury", t: "✨ Luxury" },
+        ],
+      },
+      {
         k: "with",
         kind: "chips",
         q: "Who's coming along?",
@@ -120,6 +141,17 @@ export const DETAILS = {
         ],
       },
       {
+        k: "now",
+        kind: "chips",
+        q: "And how much do you earn from collabs right now?",
+        options: [
+          { v: "0", t: "₹0 so far" },
+          { v: "2500", t: "Under ₹5,000" },
+          { v: "10000", t: "₹5,000 – ₹15,000" },
+          { v: "20000", t: "₹15,000+" },
+        ],
+      },
+      {
         k: "for",
         kind: "multi",
         max: 3,
@@ -152,6 +184,7 @@ export const DETAILS = {
           { v: "Something for home", icon: "🛋️", r: "Making home cosier — love it. 🛋️" },
         ],
       },
+      { k: "model", kind: "text", q: "Which one exactly? (optional)", ph: "e.g. iPhone 15, Sony ZV-E10, Activa 6G", max: 60 },
       { k: "budget", kind: "chips", q: "Roughly how much does it cost?", options: BUDGET },
     ],
   },
@@ -181,6 +214,18 @@ export const DETAILS = {
           { v: "Phone / TV", icon: "📺", r: "A tech upgrade for them — so sweet. 📺" },
           { v: "Something for home", icon: "🛋️", r: "Making their home special. 🛋️" },
           { v: "A surprise party", icon: "🎉", r: "A surprise party! They'll never forget it. 🎉" },
+        ],
+      },
+      { k: "model", kind: "text", q: "Anything specific in mind? (optional)", ph: "e.g. gold earrings, a Goa trip, a 55-inch TV", max: 60 },
+      {
+        k: "occasion",
+        kind: "chips",
+        q: "For which occasion?",
+        options: [
+          { v: "birthday", t: "🎂 Their birthday" },
+          { v: "anniversary", t: "💞 Anniversary" },
+          { v: "festival", t: "🪔 Diwali / a festival" },
+          { v: "surprise", t: "🎁 Just because" },
         ],
       },
       { k: "budget", kind: "chips", q: "Roughly how much?", options: BUDGET },
@@ -281,6 +326,10 @@ export const DETAILS = {
   },
 };
 
+/** har sapne ke aakhir mein: "apne shabdon mein" (optional) */
+export const OWN = { k: "own", kind: "text", q: "In your own words — why does this dream matter to you? (optional)", ph: "e.g. I promised my mom we'd see the snow together", max: 200 };
+export const withOwn = (def) => (def ? { ...def, fields: [...def.fields, OWN] } : def);
+
 /** chune options ke saaf naam (emoji ke bina) — note mein code-word nahi */
 const labels = (dk, k, vals) => {
   const f = ((DETAILS[dk] || {}).fields || []).find((x) => x.k === k);
@@ -311,6 +360,20 @@ export const detailReaction = (dk, det) => {
 const PLACE_COST = { Goa: 15000, Manali: 18000, Kashmir: 25000, Kerala: 20000, Ladakh: 30000, Rajasthan: 15000, Dubai: 60000, Thailand: 50000, Bali: 70000, Japan: 150000, Europe: 200000 };
 const WITH_TXT = { friends: " with friends", family: " with family", partner: " with my partner", solo: " solo" };
 const WITH_X = { friends: 1, family: 2, partner: 1.8, solo: 1 };
+const STYLE_X = { budget: 0.7, comfort: 1, luxury: 2 };
+const WHEN_TXT = { q1: "Jan – Mar", q2: "Apr – Jun", q3: "Jul – Sep", q4: "Oct – Dec" };
+const STYLE_TXT = { budget: "budget", comfort: "comfortable", luxury: "luxury" };
+const OCC_TXT = { birthday: "on their birthday", anniversary: "on their anniversary", festival: "this Diwali / festival", surprise: "as a surprise" };
+/** us quarter ka agla mauka (beech wale mahine ki 15 tareekh; 30 din se kam bache to agle saal) */
+const dateForQuarter = (q) => {
+  const m = { q1: 1, q2: 4, q3: 7, q4: 10 }[q];
+  if (m == null) return "";
+  const now = new Date();
+  let y = now.getFullYear();
+  const at = (yy) => new Date(yy, m, 15);
+  if (at(y) - now < 30 * 864e5) y += 1;
+  return `${y}-${String(m + 1).padStart(2, "0")}-15`;
+};
 const SKILL_STEPS = {
   "Video editing": ["Pick one free editor (CapCut / VN)", "Learn cuts, captions and music sync", "Edit 4 reels — one a week", "Try one transition trend"],
   Photography: ["Learn light: shoot near a window", "Practise the rule of thirds for a week", "Shoot 20 photos of one theme", "Edit and post a carousel"],
@@ -332,19 +395,24 @@ export function applyDetail(d, det = {}, a = {}) {
       const place = String(det.place || "").trim();
       if (place) {
         const base = PLACE_COST[place] || d.target_amount || 20000;
-        const amt = Math.round((base * (WITH_X[det.with] || 1)) / 1000) * 1000;
+        const amt = Math.round((base * (WITH_X[det.with] || 1) * (STYLE_X[det.style] || 1)) / 1000) * 1000;
         out.title = `Trip to ${place}${WITH_TXT[det.with] || ""}`.slice(0, 80);
         out.target_amount = amt;
+        const td = dateForQuarter(det.when);
+        if (td) out.target_date = td;
+        const mLeft = td ? Math.max(1, Math.round((new Date(td + "T00:00:00") - new Date()) / (30 * 864e5))) : months;
         const doTxt = (det.do || []).length ? labels("travel", "do", det.do).toLowerCase() : "";
+        if (det.when) notes.push(`When: ${WHEN_TXT[det.when]}`);
+        if (det.style) notes.push(`A ${STYLE_TXT[det.style]} trip`);
         out.steps = [
-          { t: `Pick dates for ${place}`, done: false },
-          { t: `Set the budget — ${inr(amt)} (travel, stay, food)`, done: false },
+          { t: det.when ? `Pick exact dates for ${place} (${WHEN_TXT[det.when]})` : `Pick dates for ${place}`, done: false },
+          { t: `Set the budget — ${inr(amt)} for a ${STYLE_TXT[det.style] || "comfortable"} trip (travel, stay, food)`, done: false },
           { t: `Do 2 travel / hotel collabs — ideally in ${place}`, done: false },
-          { t: `Save ${inr(amt / months)} a month from collabs`, done: false },
+          { t: `Save ${inr(amt / mLeft)} a month from collabs`, done: false },
           { t: `Plan the ${place} content: 3 reels + 1 vlog`, done: false },
         ];
         if (doTxt) notes.push(`There: ${doTxt}`);
-        out.why = `${place}${WITH_TXT[det.with] || ""}${doTxt ? " — " + doTxt : ""}. Let's make it happen. ✈️`.replace(" solo", " on my own");
+        out.why = `A trip to ${place}${WITH_TXT[det.with] || ""}${doTxt ? " — " + doTxt : ""}. Let's make it happen! ✈️`.replace(" solo", " on my own");
       }
       break;
     }
@@ -368,6 +436,14 @@ export function applyDetail(d, det = {}, a = {}) {
       out.title = `Earn ${inr(amt)} a month from collabs`;
       out.target_amount = amt;
       out.steps = out.steps.map((s) => (/^Reach /.test(s.t) ? { ...s, t: `Reach ${inr(amt)} in a single month` } : s));
+      const now = det.now != null && det.now !== "" ? Number(det.now) : null;
+      if (now != null) {
+        const nowTxt = labels("money", "now", det.now);
+        notes.push(`Earning now: ${nowTxt}`);
+        // agla padaav abhi ki kamai se (₹0 → pehli kamai, warna double)
+        const nextStop = now === 0 ? 5000 : Math.min(amt, Math.max(5000, Math.round((now * 2) / 1000) * 1000));
+        if (nextStop < amt) out.steps = [{ t: now === 0 ? "Get your first paid collab" : `Reach ${inr(nextStop)} a month first`, done: false }, ...out.steps].slice(0, 12);
+      }
       if (det.for && det.for.length) {
         out.why = `${inr(amt)} a month — so I can ${det.for.map((x) => ({ save: "save for my future", family: "help my family", rent: "pay rent / EMI", quit: "quit my job", travel: "travel more", gear: "buy better gear" })[x] || x).join(", ")}. 💸`;
       }
@@ -378,10 +454,11 @@ export function applyDetail(d, det = {}, a = {}) {
       const amt = Number(det.budget) || d.target_amount;
       if (item) {
         const tech = /phone|camera|light|mic|laptop/i.test(item);
-        out.title = `Get my ${item.toLowerCase()}`.slice(0, 80);
+        const model = String(det.model || "").trim();
+        out.title = (model ? `Get my ${model}` : `Get my ${item.toLowerCase()}`).slice(0, 80);
         out.target_amount = amt;
         out.steps = [
-          { t: `Choose the exact ${item.toLowerCase()} I want`, done: false },
+          { t: model ? `Check the best price for the ${model}` : `Choose the exact ${item.toLowerCase()} I want`, done: false },
           { t: `Save ${inr(amt)} from collabs (${inr(amt / months)} a month)`, done: false },
           { t: tech ? "Look for tech / gadget barter collabs" : "Look for collabs in this category", done: false },
           { t: `Unbox it on camera 🎉`, done: false },
@@ -391,14 +468,17 @@ export function applyDetail(d, det = {}, a = {}) {
     }
     case "gift": {
       const who = det.who || "my family";
-      const item = String(det.item || "").trim();
+      const model = String(det.model || "").trim();
+      const item = model || String(det.item || "").trim();
       const amt = Number(det.budget) || d.target_amount;
-      out.title = `${item ? item : "A special gift"} for ${who.replace(/^My /, "my ")}`.replace(/^a /, "A ").slice(0, 80);
+      const occ = OCC_TXT[det.occasion];
+      out.title = `${item ? item.charAt(0).toUpperCase() + item.slice(1) : "A special gift"} for ${who.replace(/^My /, "my ")}`.slice(0, 80);
       out.target_amount = amt;
+      if (occ) notes.push(`Giving it ${occ}`);
       out.steps = [
         { t: `Decide the exact gift${item ? ` (${item.toLowerCase()})` : ""}`, done: false },
         { t: `Save ${inr(amt)} from collabs`, done: false },
-        { t: "Pick a day that matters (birthday / anniversary)", done: false },
+        { t: occ ? `Plan to give it ${occ}` : "Pick a day that matters (birthday / anniversary)", done: false },
         { t: "Give it — and capture their reaction ❤️", done: false },
       ];
       break;
@@ -431,6 +511,8 @@ export function applyDetail(d, det = {}, a = {}) {
     const o = f && f.options.find((x) => x.v === det[f.k]);
     if (o && o.r) out.why = o.r;
   }
+  const own = String(det.own || "").trim();
+  if (own) out.why = `“${own.slice(0, 200)}”`;
   out.note = [d.note, ...notes].filter(Boolean).join(" · ");
   return out;
 }

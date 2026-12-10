@@ -71,6 +71,8 @@ export default function MyDreams() {
   const [think, setThink] = useState(false);
   const dlOn = !!(access.data && access.data.enabled);
   const thought = !!(answers.data && answers.data.finished_at);
+  // beech mein chhoda tha (auto-save) → "wahi se shuru"
+  const resumable = !!(answers.data && answers.data.answers && answers.data.answers.progress);
   // home se ?think=1 → access aate hi wizard khud khule; band karne par URL se param hata do (refresh par dobara na khule)
   const wantThink = useSyncExternalStore(noSub, readThink, () => false);
   const [thinkDismissed, setThinkDismissed] = useState(false);
@@ -229,12 +231,12 @@ export default function MyDreams() {
         <section className="dr-card dr-think">
           <img src={getSidekick(sess.sidekick).img} alt="" />
           <span className="dr-think__mid">
-            <strong>{thought ? "Let's find your dream again" : "Let's find your dream together 🌱"}</strong>
-            <small>{`A few quick taps with ${getSidekick(sess.sidekick).name} — then a Dream Board made for you, with real steps. Only you see it.`}</small>
+            <strong>{resumable ? "Pick up where you left off 🌱" : thought ? "Let's find your dream again" : "Let's find your dream together 🌱"}</strong>
+            <small>{resumable ? `Your answers are saved. Finish with ${getSidekick(sess.sidekick).name} in a minute.` : `A few quick taps with ${getSidekick(sess.sidekick).name} — then a Dream Board made for you, with real steps. Only you see it.`}</small>
           </span>
           <span className="dr-think__go">
             <button type="button" className="dr-cream dr-cream--gold" onClick={() => setThink(true)}>
-              Start 🌱
+              {resumable ? "Continue →" : "Start 🌱"}
             </button>
             <button type="button" className="dr-link dr-think__own" onClick={() => { setErr(""); setEdit(blank("travel")); }}>
               or add one yourself
@@ -285,7 +287,7 @@ export default function MyDreams() {
         </button>
         {dlOn && list.length > 0 && (
           <button type="button" className="dr-rethink" onClick={() => setThink(true)}>
-            🌱 Rethink with {getSidekick(sess.sidekick).name}
+            {resumable ? `🌱 Finish your Dream Board with ${getSidekick(sess.sidekick).name} →` : `🌱 Rethink with ${getSidekick(sess.sidekick).name}`}
           </button>
         )}
       </section>
