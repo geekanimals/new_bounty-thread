@@ -66,6 +66,7 @@ export default function MyDreams() {
   const [err, setErr] = useState("");
   const [local, setLocal] = useState({}); // dream_id → turant dikhane wala badlav (steps / status)
   const [openId, setOpenId] = useState(null); // board par khula sapna
+  const [skTip, setSkTip] = useState(0); // board wale sidekick ki baat (tap par agli)
   // Dream Life (pilot): "pehle socho, phir Sprout Dream Board banaye"
   const [sess] = useSession();
   const access = useDreamAccess();
@@ -99,6 +100,15 @@ export default function MyDreams() {
   const shown = filter === "all" || filter === "brand" ? view : view.filter((d) => d.category === filter);
   const openIdx = shown.findIndex((d) => d.dream_id === openId);
   const openD = openIdx >= 0 ? shown[openIdx] : view.find((d) => d.dream_id === openId) || null;
+  // board wale sidekick ki baatein: asli agle kaam pehle, phir hausla
+  const skTips = [
+    ...view.filter((d) => d.status !== "achieved").map((d) => {
+      const nx = (d.steps || []).find((x) => !x.done);
+      return nx ? `Next for “${d.title}”: ${nx.t}.` : `“${d.title}” — all steps done! Mark it achieved 🎉`;
+    }),
+    "Small steps every week beat one big jump. You've got this! 💪",
+    "Every campaign you finish gets you closer — check Discover for new ones.",
+  ];
   // "Ideas for action": har sapne ka pehla adhoora step (achieved chhod ke), max 3
   const nextSteps = view
     .filter((d) => d.status !== "achieved")
@@ -411,18 +421,37 @@ export default function MyDreams() {
       {!(dlOn && !list.length && !dreams.loading) && (
         <section className="db" aria-label="My Dream Board">
           <div className="db-head">
-            <h2 className="db-title">
-              My Dream
-              <br />
-              Board
-            </h2>
             <div className="db-headr">
+              <h2 className="db-title">My Dream Board</h2>
               <p className="db-tag">✍️ A place for my dreams &amp; goals</p>
               <p className="db-stats">
                 {list.length ? `${list.length} dream${list.length === 1 ? "" : "s"} · ${achieved} achieved · ${stepsDone}/${stepsAll} steps` : "Private to you"}
               </p>
             </div>
+            {/* board par Rumi — tap = agla kaam / hausla */}
+            <button type="button" className="db-sk" onClick={() => setSkTip((n) => n + 1)} aria-label={`Tip from ${getSidekick(sess.sidekick).name}`}>
+              <img src={getSidekick(sess.sidekick).img} alt="" />
+            </button>
           </div>
+          {skTip > 0 && (
+            <p className="db-sktip" key={skTip} role="status">
+              <b>{getSidekick(sess.sidekick).name}:</b> {skTips[(skTip - 1) % skTips.length]}
+            </p>
+          )}
+          {/* journey path — har sapna ek tara: poora = jalta, chal raha = aadha */}
+          {list.length > 0 && (
+            <div className="db-path" aria-label={`${achieved} of ${list.length} dreams achieved`}>
+              <span className="db-path__line">
+                <i style={{ width: `${Math.round((100 * (stepsDone + achieved)) / Math.max(1, stepsAll + list.length))}%` }} />
+              </span>
+              {view.map((d) => (
+                <span key={d.dream_id} className={`db-path__dot ${d.status === "achieved" ? "is-won" : (d.steps || []).some((x) => x.done) ? "is-go" : ""}`} title={d.title}>
+                  {d.status === "achieved" ? "★" : ""}
+                </span>
+              ))}
+              <span className="db-path__end">🏆</span>
+            </div>
+          )}
           {filter !== "all" && filter !== "brand" && (
             <button type="button" className="db-filter" onClick={() => setFilter("all")}>
               Showing {catOf(filter).t.toLowerCase()} dreams · Show all ✕
@@ -440,9 +469,10 @@ export default function MyDreams() {
                 return (
                   <Fragment key={d.dream_id}>
                     {i > 0 && i % 2 === 0 && <span className={`db-bubble db-bubble--${(i / 2) % 4}`}>{CHEERS[(i / 2 - 1) % CHEERS.length]}</span>}
-                    <button type="button" className={`db-cloud db-cloud--${i % 3} ${d.status === "achieved" ? "is-won" : ""}`} onClick={() => setOpenId(d.dream_id)}>
+                    <button type="button" className={`db-cloud db-cloud--${i % 3} ${d.status === "achieved" ? "is-won" : ""}`} style={{ "--i": i }} onClick={() => setOpenId(d.dream_id)}>
                       <span className="db-cloud__img">
                         <img src={dreamImg(d)} alt="" loading="lazy" />
+                        {d.status === "achieved" && <span className="db-spark" aria-hidden="true">✨</span>}
                         <span className="db-ring" style={{ "--p": pct }} aria-label={`${pct}% done`}>
                           {d.status === "achieved" ? "🎉" : `${pct}%`}
                         </span>
@@ -455,7 +485,7 @@ export default function MyDreams() {
                   </Fragment>
                 );
               })}
-              <button type="button" className="db-cloud db-cloud--add" onClick={() => { setErr(""); setEdit(blank(filter !== "all" && filter !== "brand" ? filter : "travel")); }}>
+              <button type="button" className="db-cloud db-cloud--add" style={{ "--i": shown.length }} onClick={() => { setErr(""); setEdit(blank(filter !== "all" && filter !== "brand" ? filter : "travel")); }}>
                 <span className="db-plus">+</span>
                 <span className="db-cloud__t">{shown.length ? "Add a dream" : filter !== "all" ? `Add a ${catOf(filter).t.toLowerCase()} dream` : "Add your first dream"}</span>
                 <span className="db-cloud__m">A trip, a skill, a goal…</span>
@@ -759,6 +789,45 @@ export default function MyDreams() {
         .db-ideas button span { font-family: var(--bx-jak); font-size: 13px; font-weight: 700; color: #fbf3e2; }
         .db-ideas button small { font-size: 11.5px; color: #d9cdb2; }
         .db-rethink { display: block; margin: 12px 0 0; padding: 0; border: 0; background: none; color: #f6d98b; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; cursor: pointer; }
+        /* ---------- cool: polaroid tiles, pop-in, chamak, Rumi, journey path ---------- */
+        .db { overflow: hidden; }
+        .db::after { content: "✦  ·  ✧    ·   ✦ ·    ✧  ·"; position: absolute; top: 8px; left: 0; right: 0; text-align: center; color: rgba(246,217,139,.35); font-size: 12px; letter-spacing: 6px; pointer-events: none; }
+        .db-head { position: relative; z-index: 1; align-items: center; }
+        .db-headr { flex: 1; min-width: 0; text-align: left; }
+        .db-headr .db-title { margin-bottom: 4px; }
+        .db-headr .db-tag { display: inline-block; padding: 0; transform: none; background: none; color: #d9cdb2; font-size: 12px; font-weight: 600; }
+        .db-sk { flex-shrink: 0; width: 58px; height: 58px; padding: 0; border: 0; background: none; cursor: pointer; animation: dbBob 2.6s ease-in-out infinite; }
+        .db-sk img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); }
+        .db-sktip { position: relative; margin: -4px 0 10px; padding: 9px 12px; border-radius: 14px 4px 14px 14px; background: #fbf1dc; color: #14231a; font-family: var(--bx-serif); font-size: 14px; line-height: 1.35; animation: dbPop .35s ease both; }
+        .db-sktip b { color: #b8452f; }
+        .db-path { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 2px 14px; height: 24px; }
+        .db-path__line { position: absolute; left: 10px; right: 14px; top: 50%; height: 4px; margin-top: -2px; border-radius: 4px; background: rgba(251,243,226,.15); }
+        .db-path__line i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #e8b04a, #f6d98b); box-shadow: 0 0 10px rgba(246,217,139,.7); animation: dbGrow 1.2s ease both; }
+        .db-path__dot { position: relative; z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(251,243,226,.4); background: #123524; font-size: 10px; color: #14231a; }
+        .db-path__dot.is-go { border-color: #f6d98b; background: radial-gradient(circle, #f6d98b 0 35%, #123524 40%); }
+        .db-path__dot.is-won { border-color: #f6d98b; background: #f6d98b; box-shadow: 0 0 10px #f6d98b; }
+        .db-path__end { position: relative; z-index: 1; font-size: 16px; }
+        .db-cloud { padding: 8px 8px 10px; border-radius: 6px; background: #fffdf6; gap: 4px; justify-content: flex-start; transform: rotate(-1.5deg); animation: dbPop .45s cubic-bezier(.2,.9,.3,1.3) both; animation-delay: calc(var(--i, 0) * 70ms); box-shadow: 0 10px 18px -12px rgba(0,0,0,.7); }
+        .db-cloud--1 { transform: rotate(1.5deg); }
+        .db-cloud--2 { transform: rotate(-.6deg); }
+        .db-cloud::before { content: ""; position: absolute; top: -7px; left: 50%; width: 46px; height: 14px; margin-left: -23px; background: rgba(232,176,74,.75); transform: rotate(-3deg); border-radius: 2px; }
+        .db-cloud { position: relative; }
+        .db-grid { gap: 18px 12px; padding-top: 6px; }
+        .db-cloud__img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; overflow: hidden; }
+        .db-cloud__img img { width: 100%; height: 100%; border-radius: 3px; border: 0; object-fit: cover; }
+        .db-ring { right: 6px; bottom: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+        .db-cloud__t { margin-top: 4px; font-size: 14px; }
+        .db-cloud:hover { transform: rotate(0deg) translateY(-3px); }
+        .db-cloud.is-won { box-shadow: 0 0 0 2.5px #e8b04a, 0 0 22px rgba(246,217,139,.55); }
+        .db-spark { position: absolute; left: 6px; top: 4px; font-size: 18px; animation: dbTwinkle 1.4s ease-in-out infinite; }
+        .db-cloud.db-cloud--add { border-radius: 6px; transform: rotate(1deg); background: rgba(251,243,226,.06); border: 1.5px dashed rgba(232,176,74,.7); box-shadow: none; justify-content: center; }
+        .db-cloud--add::before { display: none; }
+        .db-cloud--add .db-plus { margin-top: 18px; }
+        @keyframes dbPop { from { opacity: 0; translate: 0 14px; scale: .92; } to { opacity: 1; translate: 0 0; scale: 1; } }
+        @keyframes dbBob { 50% { transform: translateY(-5px); } }
+        @keyframes dbGrow { from { width: 0; } }
+        @keyframes dbTwinkle { 50% { opacity: .35; scale: .8; } }
+        @media (prefers-reduced-motion: reduce) { .db-cloud, .db-sk, .db-spark, .db-path__line i, .db-sktip { animation: none; } }
         @media (min-width: 768px) { .db { padding: 20px 20px 16px; } .db-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } .db-title { font-size: 24px; } .db-ideas ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         /* sapne ki sheet (ek-ek karke) */
         .dr-dsheet { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 12px 14px 16px; border-radius: 18px; background: #fbf1dc; box-shadow: 0 24px 60px -20px rgba(0,0,0,.6); }
