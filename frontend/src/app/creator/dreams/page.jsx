@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useMyIg, useMyCampaignRows, useMyProfile, useProfileRequirements, profileProgress, useMyDreams, saveDream, deleteDream, errText } from "@/services/creator";
-import { DREAM_BRANDS } from "@/components/creator/data";
+import { useMyIg, useMyCampaignRows, useMyProfile, useProfileRequirements, profileProgress, useMyDreams, saveDream, deleteDream, errText, useSession, useDreamAccess, useDreamAnswers } from "@/services/creator";
+import { DREAM_BRANDS, getSidekick } from "@/components/creator/data";
+import DreamThink from "@/components/creator/dreamlife/DreamThink";
 import { ArrowRight, Close } from "@/components/ui/Icons";
 
 /* sapno ke type — photo hamari theme ke public/creator se */
@@ -41,6 +42,13 @@ export default function MyDreams() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [local, setLocal] = useState({}); // dream_id → turant dikhane wala badlav (steps / status)
+  // Dream Life (pilot): "pehle socho, phir Sprout Dream Board banaye"
+  const [sess] = useSession();
+  const access = useDreamAccess();
+  const answers = useDreamAnswers();
+  const [think, setThink] = useState(false);
+  const dlOn = !!(access.data && access.data.enabled);
+  const thought = !!(answers.data && answers.data.finished_at);
 
   const p = prof.data || {};
   const brands = Array.isArray(p.dream_brands) ? p.dream_brands : [];
@@ -137,6 +145,40 @@ export default function MyDreams() {
 
       <h1 className="bx-title dr-title">My Dreams ⭐</h1>
       <p className="bx-lede dr-lede">Big dreams. Real steps. Your journey.</p>
+
+      {/* Dream Life (pilot) — Sprout ke saath socho, phir Dream Board */}
+      {dlOn && (
+        <section className="dr-card dr-think">
+          <img src={getSidekick(sess.sidekick).img} alt="" />
+          <span className="dr-think__mid">
+            <strong>{thought ? "Want to rethink your dreams?" : "Not sure what to dream? Let's think together."}</strong>
+            <small>{thought ? `${getSidekick(sess.sidekick).name} can suggest new dreams from fresh answers.` : `7 quick taps with ${getSidekick(sess.sidekick).name} — then a Dream Board made for you. Only you see it.`}</small>
+          </span>
+          <button type="button" className="dr-cream dr-cream--gold" onClick={() => setThink(true)}>
+            {thought ? "Think again" : "Start 🌱"}
+          </button>
+        </section>
+      )}
+      {think && (
+        <DreamThink
+          sk={getSidekick(sess.sidekick)}
+          ctx={{ followers: Number(ig.acct?.followers_count) || 0, done: doneN, hasKit: !!ig.acct }}
+          start={(answers.data && answers.data.answers) || {}}
+          haveTitles={list.map((d) => d.title)}
+          haveBrands={brands.map((x) => x.submitted_brand_name).filter(Boolean)}
+          onClose={() => {
+            setThink(false);
+            answers.reload();
+            dreams.reload();
+          }}
+          onDone={() => {
+            setThink(false);
+            answers.reload();
+            dreams.reload();
+            prof.reload && prof.reload();
+          }}
+        />
+      )}
 
       {/* Dream Board */}
       <section className="dr-card dr-hero">
@@ -384,6 +426,13 @@ export default function MyDreams() {
         .dr-hero__mid { flex: 1; min-width: 0; }
         .dr-hero strong { display: block; font-family: var(--bx-serif); font-size: 20px; font-weight: 600; color: #fbf3e2; }
         .dr-hero small { display: block; font-size: 13px; color: #d9cdb2; }
+        .dr-think { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding: 14px 16px; background: linear-gradient(120deg, #1d4a35, #123524); border: 1.5px solid #e8b04a; color: #fbf3e2; }
+        .dr-think img { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+        .dr-think__mid { flex: 1; min-width: 0; }
+        .dr-think__mid strong { display: block; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; line-height: 1.25; }
+        .dr-think__mid small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; color: rgba(251,243,226,.85); }
+        .dr-cream--gold { background: #e8b04a !important; color: #14231a !important; }
+        @media (max-width: 767px) { .dr-think { flex-wrap: wrap; } .dr-think .dr-cream { width: 100%; justify-content: center; } }
         .dr-cream { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: #fbf3e2; color: #14231a; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 700; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
         .dr-cream--dark { background: #123524; color: #fbf3e2; }
         .dr-cream:disabled { opacity: .6; cursor: default; }

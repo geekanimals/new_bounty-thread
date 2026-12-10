@@ -1,0 +1,379 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { DREAM_BRANDS } from "@/components/creator/data";
+import { saveDream, saveDreamAnswers, addDreamBrand, errText } from "@/services/creator";
+import { QUESTIONS, labelOf } from "./questions";
+import { suggestDreams, thinkingLines } from "./suggest";
+
+const ICON = { travel: "✈️", money: "💰", things: "🎁", skill: "📚", lifestyle: "🏡" };
+const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+const fmtD = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "");
+const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Dream Life — "Pehle socho, phir Sprout Dream Board banaye" (pilot).
+ * intro → 7 sawaal (tiles) → Sprout soch raha hai → 2–3 sapne (badal sakte ho) → Dream Board mein save.
+ * Jawab har kadam par private save (api.save_dream_answers), sapne api.save_dream se, brands api.upsert_dream_brand se.
+ * props: sk (sidekick), ctx (asli Bounty data), start (pehle ke jawab), haveTitles, haveBrands, onClose, onDone
+ */
+export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveBrands = [], onClose, onDone }) {
+  const [step, setStep] = useState(-1); // -1 intro · 0..6 sawaal · 7 soch · 8 suggestions · 9 ho gaya
+  const [a, setA] = useState(() => ({ ...start }));
+  const [line, setLine] = useState(0);
+  const [picks, setPicks] = useState([]); // suggestions (editable) + on
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [made, setMade] = useState(0);
+  const box = useRef(null);
+  const Q = QUESTIONS[step];
+
+  // body scroll band jab tak khula hai; Esc = band
+  useEffect(() => {
+    const o = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const k = (e) => e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", k);
+    return () => {
+      document.body.style.overflow = o;
+      window.removeEventListener("keydown", k);
+    };
+  }, [busy, onClose]);
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = 0;
+  }, [step]);
+
+  const keep = (next) => {
+    const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length)));
+    saveDreamAnswers(clean).catch(() => {}); // beech ka save — fail ho to bhi aage chalo
+    return clean;
+  };
+  const go = (n) => {
+    setErr("");
+    setStep(n);
+  };
+  const next = (patch = {}) => {
+    const n = { ...a, ...patch };
+    setA(n);
+    keep(n);
+    if (step < QUESTIONS.length - 1) go(step + 1);
+    else think(n);
+  };
+  const think = (n) => {
+    go(7);
+    setLine(0);
+    const L = thinkingLines(n, labelOf);
+    L.forEach((_, i) => setTimeout(() => setLine(i + 1), 700 * (i + 1)));
+    setTimeout(() => {
+      const s = suggestDreams(n, ctx).map((d) => ({ ...d, on: !haveTitles.map(norm).includes(norm(d.title)) }));
+      setPicks(s);
+      go(8);
+    }, 700 * (L.length + 1) + 300);
+  };
+
+  const toggle = (key, v, max) => {
+    const cur = Array.isArray(a[key]) ? a[key] : [];
+    const has = cur.includes(v);
+    if (!has && cur.length >= max) return setErr(`Pick up to ${max}.`);
+    setErr("");
+    setA({ ...a, [key]: has ? cur.filter((x) => x !== v) : [...cur, v] });
+  };
+
+  const create = async () => {
+    const chosen = picks.filter((p) => p.on && String(p.title || "").trim().length > 1);
+    if (!chosen.length) return setErr("Pick at least one dream — or close and come back anytime.");
+    setBusy(true);
+    setErr("");
+    let n = 0;
+    for (const d of chosen) {
+      const { error } = await saveDream({
+        category: d.category,
+        title: String(d.title).trim().slice(0, 80),
+        note: (d.why + " · " + d.note).slice(0, 500),
+        target_date: d.target_date || "",
+        target_amount: d.target_amount ? String(d.target_amount) : "",
+        status: "dreaming",
+        steps: d.steps.map((s) => ({ t: s.t, done: !!s.done })),
+      });
+      if (error) {
+        setBusy(false);
+        return setErr("Couldn't save “" + d.title + "”: " + errText(error));
+      }
+      n++;
+    }
+    // dream brands → brand wishlist (pehle se ho to chhod do)
+    const want = (a.brands || []).filter((b) => !haveBrands.map(norm).includes(norm(b)));
+    for (let i = 0; i < want.length; i++) await addDreamBrand(want[i], haveBrands.length + i + 1, { corr: "dreamlife", reload: false }).catch(() => {});
+    await saveDreamAnswers(Object.fromEntries(Object.entries(a).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length))), true).catch(() => {});
+    setBusy(false);
+    setMade(n);
+    go(9);
+  };
+
+  const pct = step < 0 ? 0 : Math.min(100, Math.round(((Math.min(step, QUESTIONS.length) + 1) / (QUESTIONS.length + 1)) * 100));
+
+  return (
+    <div className="dt" role="dialog" aria-modal="true" aria-label="Think about your dream with Sprout">
+      <div className="dt-in" ref={box}>
+        <div className="dt-top">
+          {step >= 0 && step <= 6 ? (
+            <button type="button" className="dt-back" onClick={() => go(step - 1)} aria-label="Back">
+              ←
+            </button>
+          ) : (
+            <span />
+          )}
+          {step >= 0 && step <= 8 && (
+            <span className="dt-bar" aria-hidden="true">
+              <i style={{ width: `${pct}%` }} />
+            </span>
+          )}
+          <button type="button" className="dt-x" onClick={onClose} disabled={busy} aria-label="Close">
+            ✕
+          </button>
+        </div>
+
+        {step === -1 && (
+          <div className="dt-intro">
+            <img className="dt-sk dt-sk--big" src={sk.img} alt="" />
+            <h2>Let&apos;s think about your dream first.</h2>
+            <p>
+              I&apos;ll ask you 7 quick questions — just tap. Then I&apos;ll suggest a Dream Board made for you, with real steps.
+            </p>
+            <ul className="dt-promise">
+              <li>🔒 Only you see your answers — never brands.</li>
+              <li>⏱️ About 2 minutes. Skip anything.</li>
+              <li>✏️ You can change everything later.</li>
+            </ul>
+            <button type="button" className="dt-go" onClick={() => go(0)}>
+              Let&apos;s start 🌱
+            </button>
+          </div>
+        )}
+
+        {Q && (
+          <div className="dt-q">
+            <div className="dt-say">
+              <img className="dt-sk" src={sk.img} alt="" />
+              <p>
+                <b>{sk.name}:</b> {Q.title}
+              </p>
+            </div>
+            <p className="dt-sub">{Q.sub}</p>
+
+            {Q.kind === "single" && (
+              <div className="dt-tiles">
+                {Q.options.map((o) => (
+                  <button key={o.v} type="button" className={`dt-tile ${a[Q.key] === o.v ? "is-on" : ""}`} onClick={() => (Q.text ? setA({ ...a, [Q.key]: o.v }) : next({ [Q.key]: o.v }))}>
+                    <span className="dt-tile__i">{o.icon}</span>
+                    {o.t}
+                  </button>
+                ))}
+              </div>
+            )}
+            {Q.kind === "single" && Q.text && (
+              <>
+                <label className="dt-own">
+                  Or in your own words <small>(optional)</small>
+                  <input value={a[Q.text] || ""} maxLength={300} onChange={(e) => setA({ ...a, [Q.text]: e.target.value })} placeholder="e.g. Take my parents to Kedarnath" />
+                </label>
+                <button type="button" className="dt-go" disabled={!a[Q.key] && !String(a[Q.text] || "").trim()} onClick={() => next()}>
+                  Next
+                </button>
+              </>
+            )}
+
+            {Q.kind === "multi" && (
+              <>
+                <div className="dt-tiles">
+                  {Q.options.map((o) => (
+                    <button key={o.v} type="button" className={`dt-tile ${(a[Q.key] || []).includes(o.v) ? "is-on" : ""}`} onClick={() => toggle(Q.key, o.v, Q.max)}>
+                      <span className="dt-tile__i">{o.icon}</span>
+                      {o.t}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="dt-go" disabled={!(a[Q.key] || []).length} onClick={() => next()}>
+                  Next
+                </button>
+              </>
+            )}
+
+            {Q.kind === "brands" && (
+              <>
+                <div className="dt-brands">
+                  {DREAM_BRANDS.map((b) => (
+                    <button key={b.id} type="button" className={`dt-brand ${(a.brands || []).includes(b.name) ? "is-on" : ""}`} onClick={() => toggle("brands", b.name, Q.max)}>
+                      <img src={b.img} alt="" />
+                      <span>{b.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="dt-go" onClick={() => next()}>
+                  {(a.brands || []).length ? "Next" : "None of these — next"}
+                </button>
+              </>
+            )}
+
+            {Q.kind === "plan" && (
+              <>
+                <p className="dt-mini">Time I can give</p>
+                <div className="dt-chips">
+                  {Q.time.map((o) => (
+                    <button key={o.v} type="button" className={`dt-chip ${a.time_week === o.v ? "is-on" : ""}`} onClick={() => setA({ ...a, time_week: o.v })}>
+                      {o.t}
+                    </button>
+                  ))}
+                </div>
+                <p className="dt-mini">I want it within</p>
+                <div className="dt-chips">
+                  {Q.horizon.map((o) => (
+                    <button key={o.v} type="button" className={`dt-chip ${a.horizon === o.v ? "is-on" : ""}`} onClick={() => setA({ ...a, horizon: o.v })}>
+                      {o.t}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="dt-go" disabled={!a.time_week || !a.horizon} onClick={() => next()}>
+                  Show me my Dream Board ✨
+                </button>
+              </>
+            )}
+
+            {err && <p className="dt-err">{err}</p>}
+            {Q.kind !== "plan" && (
+              <button type="button" className="dt-skip" onClick={() => next({ [Q.key]: Q.kind === "single" ? "" : [] })}>
+                Skip this one
+              </button>
+            )}
+          </div>
+        )}
+
+        {step === 7 && (
+          <div className="dt-think" aria-live="polite">
+            <img className="dt-sk dt-sk--big dt-bob" src={sk.img} alt="" />
+            <h2>{sk.name} is thinking…</h2>
+            <ul>
+              {thinkingLines(a, labelOf).map((t, i) => (
+                <li key={i} className={i < line ? "is-in" : ""}>
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {step === 8 && (
+          <div className="dt-sug">
+            <div className="dt-say">
+              <img className="dt-sk" src={sk.img} alt="" />
+              <p>
+                <b>{sk.name}:</b> Here&apos;s what I think you&apos;re working towards. Keep the ones that feel right — change anything.
+              </p>
+            </div>
+            {picks.map((d, i) => (
+              <div key={d.key} className={`dt-dream ${d.on ? "is-on" : ""}`}>
+                <label className="dt-dream__head">
+                  <input type="checkbox" checked={d.on} onChange={() => setPicks(picks.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))} />
+                  <span className="dt-dream__i">{ICON[d.category]}</span>
+                  <input className="dt-dream__t" value={d.title} maxLength={80} onChange={(e) => setPicks(picks.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} aria-label="Dream title" />
+                </label>
+                <p className="dt-why">{d.why}</p>
+                <p className="dt-meta">
+                  {d.target_amount ? `🎯 ${inr(d.target_amount)}` : ""}
+                  {d.target_amount && d.target_date ? " · " : ""}
+                  {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
+                </p>
+                <ol className="dt-steps">
+                  {d.steps.map((s) => (
+                    <li key={s.t} className={s.done ? "is-done" : ""}>
+                      {s.done ? "✓ " : ""}
+                      {s.t}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+            {err && <p className="dt-err">{err}</p>}
+            <button type="button" className="dt-go" disabled={busy} onClick={create}>
+              {busy ? "Building your board…" : `Add ${picks.filter((p) => p.on).length || ""} to my Dream Board 🌱`}
+            </button>
+            <button type="button" className="dt-skip" disabled={busy} onClick={() => go(0)}>
+              Answer again
+            </button>
+          </div>
+        )}
+
+        {step === 9 && (
+          <div className="dt-intro">
+            <img className="dt-sk dt-sk--big dt-bob" src={sk.img} alt="" />
+            <h2>Your Dream Board is ready! 🎉</h2>
+            <p>
+              {made} dream{made === 1 ? "" : "s"} added{(a.brands || []).length ? ` and ${a.brands.length} dream brand${a.brands.length === 1 ? "" : "s"} saved` : ""}. Every campaign you finish moves you closer — tick the steps as you go.
+            </p>
+            <button type="button" className="dt-go" onClick={onDone}>
+              See my Dream Board
+            </button>
+          </div>
+        )}
+      </div>
+
+      <style>{`
+        .dt { position: fixed; inset: 0; z-index: 80; display: flex; justify-content: center; background: radial-gradient(circle at 50% 20%, #1d4a35 0%, #0f2e22 70%); color: #fbf3e2; }
+        .dt-in { width: 100%; max-width: 560px; height: 100%; overflow-y: auto; padding: 14px 18px 40px; -webkit-overflow-scrolling: touch; }
+        .dt-top { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; padding: 4px 0 10px; background: linear-gradient(#173f2d 70%, transparent); z-index: 2; }
+        .dt-back, .dt-x { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; border: 1px solid rgba(251,243,226,.35); background: rgba(10,34,25,.5); color: #fbf3e2; font-size: 16px; cursor: pointer; }
+        .dt-x { margin-left: auto; }
+        .dt-bar { flex: 1; height: 6px; border-radius: 6px; background: rgba(255,255,255,.14); overflow: hidden; }
+        .dt-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e8b04a, #f6d98b); transition: width .4s ease; }
+        .dt-sk { width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+        .dt-sk--big { display: block; width: 130px; height: 130px; margin: 18px auto 6px; }
+        .dt-bob { animation: dtBob 2.2s ease-in-out infinite; }
+        @keyframes dtBob { 50% { transform: translateY(-8px); } }
+        .dt-intro { text-align: center; padding-top: 10px; }
+        .dt-intro h2, .dt-think h2 { margin: 8px 0 10px; font-family: var(--bx-serif); font-size: 28px; font-weight: 600; line-height: 1.2; }
+        .dt-intro p { margin: 0 auto 16px; max-width: 420px; font-size: 15px; line-height: 1.5; color: rgba(251,243,226,.9); }
+        .dt-promise { list-style: none; margin: 0 auto 22px; padding: 12px 16px; max-width: 380px; border-radius: 14px; border: 1px solid rgba(232,176,74,.35); background: rgba(10,34,25,.55); text-align: left; font-size: 14px; line-height: 1.9; }
+        .dt-say { display: flex; align-items: flex-end; gap: 10px; margin-top: 6px; }
+        .dt-say p { margin: 0; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: #fbf1dc; color: #14231a; font-family: var(--bx-serif); font-size: 17px; line-height: 1.35; }
+        .dt-say b { color: #b8452f; font-weight: 700; }
+        .dt-sub { margin: 12px 0 14px; font-size: 14px; color: rgba(251,243,226,.8); }
+        .dt-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .dt-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 92px; padding: 12px; border-radius: 16px; border: 1.5px solid rgba(251,243,226,.22); background: rgba(10,34,25,.55); color: #fbf3e2; font-family: var(--bx-jak); font-size: 14px; font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer; transition: transform .12s, border-color .12s, background .12s; }
+        .dt-tile:active { transform: scale(.97); }
+        .dt-tile.is-on { border-color: #e8b04a; background: rgba(232,176,74,.18); box-shadow: 0 0 0 3px rgba(232,176,74,.18); }
+        .dt-tile__i { font-size: 26px; line-height: 1; }
+        .dt-brands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .dt-brand { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 14px; border: 1.5px solid rgba(251,243,226,.22); background: rgba(10,34,25,.55); color: #fbf3e2; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; cursor: pointer; }
+        .dt-brand img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+        .dt-brand.is-on { border-color: #e8b04a; background: rgba(232,176,74,.18); }
+        .dt-own { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; font-weight: 600; color: rgba(251,243,226,.9); }
+        .dt-own small { font-weight: 400; color: rgba(251,243,226,.6); }
+        .dt-own input { height: 46px; padding: 0 14px; border-radius: 12px; border: 1.5px solid rgba(251,243,226,.3); background: rgba(10,34,25,.6); color: #fbf3e2; font-size: 15px; }
+        .dt-mini { margin: 14px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .4px; color: #f6d98b; }
+        .dt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .dt-chip { height: 42px; padding: 0 16px; border-radius: 999px; border: 1.5px solid rgba(251,243,226,.3); background: rgba(10,34,25,.55); color: #fbf3e2; font-family: var(--bx-jak); font-size: 14px; font-weight: 700; cursor: pointer; }
+        .dt-chip.is-on { border-color: #e8b04a; background: rgba(232,176,74,.2); }
+        .dt-go { display: block; width: 100%; height: 52px; margin-top: 20px; border: 0; border-radius: 16px; background: #e8b04a; color: #14231a; font-family: var(--bx-jak); font-size: 16px; font-weight: 800; cursor: pointer; }
+        .dt-go:disabled { opacity: .45; cursor: default; }
+        .dt-skip { display: block; margin: 14px auto 0; border: 0; background: none; color: rgba(251,243,226,.75); font-family: var(--bx-jak); font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+        .dt-err { margin: 12px 0 0; color: #ffd0bf; font-size: 13.5px; }
+        .dt-think { text-align: center; }
+        .dt-think ul { list-style: none; margin: 10px auto 0; padding: 0; max-width: 420px; text-align: left; }
+        .dt-think li { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: rgba(10,34,25,.55); font-size: 14.5px; line-height: 1.4; opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; }
+        .dt-think li.is-in { opacity: 1; transform: none; }
+        .dt-sug .dt-say { margin-bottom: 14px; }
+        .dt-dream { margin: 0 0 12px; padding: 14px; border-radius: 16px; border: 1.5px solid rgba(251,243,226,.2); background: rgba(10,34,25,.55); opacity: .65; transition: opacity .15s, border-color .15s; }
+        .dt-dream.is-on { opacity: 1; border-color: #e8b04a; }
+        .dt-dream__head { display: flex; align-items: center; gap: 10px; }
+        .dt-dream__head input[type=checkbox] { width: 20px; height: 20px; accent-color: #e8b04a; flex-shrink: 0; }
+        .dt-dream__i { font-size: 24px; }
+        .dt-dream__t { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(251,243,226,.25); background: rgba(0,0,0,.18); color: #fbf3e2; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; }
+        .dt-why { margin: 10px 0 4px; font-size: 13.5px; font-style: italic; color: rgba(251,243,226,.85); }
+        .dt-meta { margin: 0 0 8px; font-size: 13px; color: #f6d98b; font-weight: 700; }
+        .dt-steps { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.7; color: rgba(251,243,226,.92); }
+        .dt-steps li.is-done { color: #9be3b5; }
+        @media (min-width: 768px) { .dt-tiles { grid-template-columns: repeat(3, 1fr); } .dt-in { padding-top: 28px; } }
+      `}</style>
+    </div>
+  );
+}
