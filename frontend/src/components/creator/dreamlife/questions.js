@@ -34,7 +34,7 @@ export const QUESTIONS = [
     key: "joy",
     kind: "multi",
     max: 3,
-    title: "Now tell me — what makes you lose track of time?",
+    title: "What makes you lose track of time?",
     sub: "Pick up to 3 things that make you happiest.",
     r: "Noted — those are your happy places. ✨",
     options: [
@@ -107,11 +107,14 @@ export const QUESTIONS = [
 
 const ALL = Object.fromEntries(QUESTIONS.filter((q) => q.options).flatMap((q) => q.options.map((o) => [q.key + ":" + o.v, o])));
 /** jawab ka label (sidekick ke "soch raha hoon" lines ke liye) */
-export const labelOf = (key, v) => (ALL[key + ":" + v] || {}).t || "";
+export const labelOf = (key, v) => (ALL[key + ":" + v] || {}).t || (typeof v === "string" ? v : ""); // apna likha jawab = wahi text
 /** sawaal ke jawab par sidekick ka reaction (agle sawaal ke upar) */
 export const reactionOf = (q, val) => {
   if (!q) return "";
-  if (q.kind === "single") return (q.options.find((o) => o.v === val) || {}).r || "";
+  if (q.kind === "single") {
+    const o = q.options.find((x) => x.v === val);
+    return o ? o.r || "" : val ? `“${val}” — I love that! ✨` : "";
+  }
   if (Array.isArray(val) ? val.length : val) return q.r || "";
   return "";
 };

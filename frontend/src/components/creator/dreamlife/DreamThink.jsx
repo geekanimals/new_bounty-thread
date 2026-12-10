@@ -20,7 +20,7 @@ const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
  * Jawab har kadam par private save (api.save_dream_answers), sapne api.save_dream se, brands api.upsert_dream_brand se.
  * props: sk (sidekick), ctx (asli Bounty data), start (pehle ke jawab), haveTitles, haveBrands, onClose, onDone
  */
-export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveBrands = [], onClose, onDone }) {
+export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveBrands = [], liveBrands = [], onClose, onDone }) {
   const saved = start.progress && typeof start.progress === "object" ? start.progress : null; // pichli baar jahan chhoda
   const [step, setStep] = useState(saved && saved.step >= 0 ? -2 : -1); // -2 "wapas aaye" · -1 intro · 0..6 sawaal · 7 soch · 8 sapne chuno · 10 detail · 11 review · 9 ho gaya
   const [a, setA] = useState(() => {
@@ -34,6 +34,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   const [made, setMade] = useState(0);
   const [react, setReact] = useState(""); // pichhle jawab par sidekick ka reaction
   const [dIdx, setDIdx] = useState(0); // detail screen: chune sapnon mein kaunsa
+  const [fIdx, setFIdx] = useState(0); // us sapne ka kaunsa sawaal (ek screen = ek sawaal, mobile par scroll nahi)
   const [det, setDet] = useState(() => ({ ...(start.details || {}) })); // { travel: {place, with, do}, … }
   const [review, setReview] = useState([]);
   const box = useRef(null);
@@ -41,6 +42,21 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   const QS = haveBrands.length ? QUESTIONS.filter((q) => q.key !== "brands") : QUESTIONS;
   const Q = step >= 0 && step < QS.length ? QS[step] : null;
   const chosen = picks.filter((p) => p.on);
+  // brands: software wale dream brands (photo ke saath) + abhi Bounty par campaign chala rahe brands + creator ke apne likhe
+  const brandList = (() => {
+    const out = [];
+    const seen = new Set();
+    const push = (b) => {
+      const k = norm(b.name);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      out.push(b);
+    };
+    DREAM_BRANDS.forEach((b) => push({ name: b.name, img: b.img }));
+    liveBrands.forEach((b) => push({ name: b.name, img: b.img, live: true }));
+    (a.brands || []).forEach((n) => push({ name: n }));
+    return out;
+  })();
 
   /* ---------- auto-save: jawab + progress har kadam par, chune sapne seedha Dream Board par ----------
    * ids = { sapne ki key: dream_id } — dobara save par wahi sapna update (duplicate nahi), uncheck kiya to board se hata
@@ -254,6 +270,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   const dk = dreamNow ? detailKeyOf(dreamNow, a) : null;
   const D = dk ? withOwn(DETAILS[dk]) : null;
   const dv = (dk && det[dk]) || {};
+  const fNow = D ? D.fields[Math.min(fIdx, D.fields.length - 1)] : null;
   const setDv = (k, v) => setDet({ ...det, [dk]: { ...dv, [k]: v } });
   const togDv = (k, v, max) => {
     const cur = Array.isArray(dv[k]) ? dv[k] : [];
@@ -276,6 +293,31 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
       setStep(11);
       keep(a, { ...live.current, review: rv, step: 11 });
     }
+  };
+
+  // agla sawaal (isi sapne ka) — aakhri ho to agla sapna / review
+  const fieldNext = () => {
+    setErr("");
+    if (D && fIdx < D.fields.length - 1) {
+      setFIdx(fIdx + 1);
+      keep(a, live.current);
+      toTop();
+    } else {
+      setFIdx(0);
+      detailNext();
+    }
+  };
+  const fieldNextRef = useRef(fieldNext);
+  useEffect(() => {
+    fieldNextRef.current = fieldNext;
+  });
+  // ek-tap wale jawab (tile / chip) → chuna aur thodi der mein agla sawaal
+  const pickDv = (k, v, r) => {
+    const off = dv[k] === v;
+    setDv(k, off ? "" : v);
+    if (off) return;
+    if (r) setReact(r);
+    setTimeout(() => fieldNextRef.current(), 300);
   };
 
   const create = async () => {
@@ -304,7 +346,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
       <div className="dt-in" ref={box}>
         <div className="dt-top">
           {(step >= 0 && step <= 6) || step === 10 || step === 11 ? (
-            <button type="button" className="dt-back" onClick={() => (step === 10 ? (dIdx > 0 ? setDIdx(dIdx - 1) : go(8)) : step === 11 ? (setDIdx(chosen.length - 1), go(10)) : go(step - 1))} aria-label="Back">
+            <button type="button" className="dt-back" onClick={() => (step === 10 ? (fIdx > 0 ? setFIdx(fIdx - 1) : dIdx > 0 ? setDIdx(dIdx - 1) : go(8)) : step === 11 ? (setDIdx(chosen.length - 1), go(10)) : go(step - 1))} aria-label="Back">
               ←
             </button>
           ) : (
@@ -372,8 +414,10 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
                 {Q.options.map((o) => (
                   <Tile key={o.v} img={optImg(Q.key, o.v)} icon={o.icon} t={o.t} on={a[Q.key] === o.v} onClick={() => (Q.text ? setA({ ...a, [Q.key]: o.v }) : next({ [Q.key]: o.v }))} />
                 ))}
+                {!Q.text && a[Q.key] && !Q.options.some((o) => o.v === a[Q.key]) && <Tile icon="✍️" t={a[Q.key]} on onClick={() => next()} />}
               </div>
             )}
+            {Q.kind === "single" && !Q.text && <OwnInput key={Q.key} ph="Something else? Type it" onAdd={(v) => next({ [Q.key]: v })} btn="Next" />}
             {Q.kind === "single" && Q.text && (
               <>
                 <label className="dt-own">
@@ -392,7 +436,11 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
                   {Q.options.map((o) => (
                     <Tile key={o.v} img={optImg(Q.key, o.v)} icon={o.icon} t={o.t} on={(a[Q.key] || []).includes(o.v)} check onClick={() => toggle(Q.key, o.v, Q.max)} />
                   ))}
+                  {(a[Q.key] || []).filter((v) => !Q.options.some((o) => o.v === v)).map((v) => (
+                    <Tile key={v} icon="✍️" t={v} on check onClick={() => toggle(Q.key, v, Q.max)} />
+                  ))}
                 </div>
+                <OwnInput key={Q.key} ph="Add your own…" onAdd={(v) => toggle(Q.key, v, Q.max)} />
                 <button type="button" className="dt-go" disabled={!(a[Q.key] || []).length} onClick={() => next()}>
                   Next
                 </button>
@@ -402,13 +450,15 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             {Q.kind === "brands" && (
               <>
                 <div className="dt-brands">
-                  {DREAM_BRANDS.map((b) => (
-                    <button key={b.id} type="button" className={`dt-brand ${(a.brands || []).includes(b.name) ? "is-on" : ""}`} onClick={() => toggle("brands", b.name, Q.max)}>
-                      <img src={b.img} alt="" />
+                  {brandList.map((b) => (
+                    <button key={b.name} type="button" className={`dt-brand ${(a.brands || []).includes(b.name) ? "is-on" : ""}`} onClick={() => toggle("brands", b.name, Q.max)}>
+                      {b.img ? <img src={b.img} alt="" /> : <span className="dt-brand__ph">{b.name.slice(0, 1)}</span>}
                       <span>{b.name}</span>
+                      {b.live && <small>On Bounty now</small>}
                     </button>
                   ))}
                 </div>
+                <OwnInput key="brands" ph="Another brand? Type its name" onAdd={(v) => toggle("brands", v, Q.max)} />
                 <button type="button" className="dt-go" onClick={() => next()}>
                   {(a.brands || []).length ? "Next" : "None of these — next"}
                 </button>
@@ -483,6 +533,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
                   {d.target_amount ? `🎯 ${inr(d.target_amount)}` : ""}
                   {d.target_amount && d.target_date ? " · " : ""}
                   {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
+                  {d.steps.length ? ` · 🪜 ${d.steps.length} steps` : ""}
                 </p>
                 <ol className="dt-steps">
                   {d.steps.map((s) => (
@@ -510,32 +561,39 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
               <img className="dt-sk" src={sk.img} alt="" />
               <p>
                 {react && <span className="dt-react">{react}</span>}
-                <b>{sk.name}:</b> {D.title}
+                <b>{sk.name}:</b> {fIdx === 0 ? D.title + " " : ""}
+                {fNow.q}
               </p>
             </div>
             <p className="dt-sub">
-              Dream {dIdx + 1} of {chosen.length}: <b>{dreamNow.title}</b>
+              Dream {dIdx + 1} of {chosen.length}: <b>{dreamNow.title}</b> · {Math.min(fIdx, D.fields.length - 1) + 1}/{D.fields.length}
             </p>
-            {D.fields.map((f) => (
+            {[fNow].map((f) => (
               <div key={f.k} className="dt-field">
-                <p className="dt-mini">{f.q}</p>
                 {f.kind === "tiles" && (
-                  <div className="dt-tiles has-img">
+                  <div className={`dt-tiles has-img ${f.options.length > 9 ? "is-xl" : ""}`}>
                     {f.options.map((o) => (
-                      <Tile key={o.v} img={optImg(f.k, o.v)} icon={o.icon} t={o.t || o.v} on={dv[f.k] === o.v} onClick={() => setDv(f.k, dv[f.k] === o.v ? "" : o.v)} />
+                      <Tile key={o.v} img={optImg(f.k, o.v)} icon={o.icon} t={o.t || o.v} on={dv[f.k] === o.v} onClick={() => pickDv(f.k, o.v, o.r)} />
                     ))}
                   </div>
                 )}
+                {f.kind === "tiles" && !f.text && <OwnInput key={dk + f.k} ph="Something else? Type it" onAdd={(v) => setDv(f.k, v)} />}
                 {f.kind === "tiles" && f.text && (
                   <input className="dt-text" value={f.options.some((o) => o.v === dv[f.k]) ? "" : dv[f.k] || ""} maxLength={60} placeholder={f.text} onChange={(e) => setDv(f.k, e.target.value)} />
                 )}
                 {f.kind === "chips" && (
                   <div className="dt-chips">
                     {f.options.map((o) => (
-                      <button key={o.v} type="button" className={`dt-chip ${dv[f.k] === o.v ? "is-on" : ""}`} onClick={() => setDv(f.k, dv[f.k] === o.v ? "" : o.v)}>
+                      <button key={o.v} type="button" className={`dt-chip ${dv[f.k] === o.v ? "is-on" : ""}`} onClick={() => pickDv(f.k, o.v)}>
                         {o.t}
                       </button>
                     ))}
+                    {dv[f.k] && !f.options.some((o) => o.v === dv[f.k]) && (
+                      <button type="button" className="dt-chip is-on" onClick={() => setDv(f.k, "")}>
+                        ✍️ {MONEY_K.has(f.k) ? "₹" + Number(dv[f.k]).toLocaleString("en-IN") : dv[f.k]}
+                      </button>
+                    )}
+                    <OwnChip key={dk + f.k} money={MONEY_K.has(f.k)} onAdd={(v) => setDv(f.k, v)} />
                   </div>
                 )}
                 {f.kind === "text" && (
@@ -548,17 +606,28 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
                         {o.t}
                       </button>
                     ))}
+                    {(dv[f.k] || []).filter((v) => !f.options.some((o) => o.v === v)).map((v) => (
+                      <button key={v} type="button" className="dt-chip is-on" onClick={() => togDv(f.k, v, f.max)}>
+                        ✍️ {v}
+                      </button>
+                    ))}
+                    <OwnChip key={dk + f.k} onAdd={(v) => togDv(f.k, v, f.max)} />
                   </div>
                 )}
               </div>
             ))}
             {err && <p className="dt-err">{err}</p>}
-            <button type="button" className="dt-go" onClick={detailNext}>
-              {dIdx < chosen.length - 1 ? "Next dream →" : "Show my Dream Board ✨"}
+            <button type="button" className="dt-go" onClick={fieldNext}>
+              {fIdx < D.fields.length - 1 ? "Next" : dIdx < chosen.length - 1 ? "Next dream →" : "Show my Dream Board ✨"}
             </button>
-            <button type="button" className="dt-skip" onClick={detailNext}>
-              Skip the details
-            </button>
+            <div className="dt-skips">
+              <button type="button" className="dt-skip" onClick={fieldNext}>
+                Skip this one
+              </button>
+              <button type="button" className="dt-skip" onClick={() => { setFIdx(0); detailNext(); }}>
+                Skip the rest
+              </button>
+            </div>
             <p className="dt-saved">✓ Saved to your Dream Board as you go — you can leave anytime.</p>
           </div>
         )}
@@ -585,6 +654,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
                   {d.target_amount ? `🎯 ${inr(d.target_amount)}` : ""}
                   {d.target_amount && d.target_date ? " · " : ""}
                   {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
+                  {d.steps.length ? ` · 🪜 ${d.steps.length} steps` : ""}
                 </p>
                 <ol className="dt-steps">
                   {d.steps.map((s) => (
@@ -656,7 +726,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
         .dt-tile__ph { position: relative; align-self: stretch; width: 96px; min-height: 76px; flex-shrink: 0; background: #123524; }
         .dt-tile__ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
         .dt-tile__em { position: absolute; left: 6px; bottom: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(10,34,25,.8); font-size: 14px; }
-        .dt-tile__t { flex: 1; min-width: 0; font-size: 14.5px; }
+        .dt-tile__t { flex: 1; min-width: 0; font-size: 14px; }
         .dt-tile__ck { display: grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; border: 1.5px solid rgba(251,243,226,.4); font-size: 13px; color: #14231a; }
         .dt-tile.is-on .dt-tile__ck { background: #e8b04a; border-color: #e8b04a; }
         .dt-field .dt-tile--img { padding: 0 12px 0 0; min-height: 68px; }
@@ -668,7 +738,16 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
         .dt-own { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; font-weight: 600; color: rgba(251,243,226,.9); }
         .dt-own small { font-weight: 400; color: rgba(251,243,226,.6); }
         .dt-own input { height: 46px; padding: 0 14px; border-radius: 12px; border: 1.5px solid rgba(251,243,226,.3); background: rgba(10,34,25,.6); color: #fbf3e2; font-size: 15px; }
-        .dt-mini { margin: 14px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .4px; color: #f6d98b; }
+        .dt-mini { margin: 18px 0 10px; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; line-height: 1.35; color: #fbf3e2; }
+        .dt-own2 { display: flex; gap: 8px; margin-top: 10px; }
+        .dt-own2 input, .dt-ownchip input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px dashed rgba(251,243,226,.4); background: rgba(10,34,25,.6); color: #fbf3e2; font-family: var(--bx-jak); font-size: 14px; }
+        .dt-own2 button, .dt-ownchip button { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #e8b04a; color: #14231a; font-family: var(--bx-jak); font-size: 14px; font-weight: 800; cursor: pointer; }
+        .dt-own2 button:disabled { opacity: .4; cursor: default; }
+        .dt-ownchip { display: inline-flex; gap: 6px; flex: 1 1 220px; }
+        .dt-ownchip input, .dt-ownchip button { height: 42px; }
+        .dt-chip--add { border-style: dashed !important; color: #f6d98b !important; }
+        .dt-brand small { font-size: 10px; font-weight: 700; color: #9be3b5; }
+        .dt-brand__ph { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 10px; background: rgba(232,176,74,.25); font-family: var(--bx-serif); font-size: 26px; font-weight: 700; }
         .dt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
         .dt-chip { height: 42px; padding: 0 16px; border-radius: 999px; border: 1.5px solid rgba(251,243,226,.3); background: rgba(10,34,25,.55); color: #fbf3e2; font-family: var(--bx-jak); font-size: 14px; font-weight: 700; cursor: pointer; }
         .dt-chip.is-on { border-color: #e8b04a; background: rgba(232,176,74,.2); }
@@ -694,7 +773,75 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
         .dt-meta { margin: 0 0 8px; font-size: 13px; color: #f6d98b; font-weight: 700; }
         .dt-steps { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.7; color: rgba(251,243,226,.92); }
         .dt-steps li.is-done { color: #9be3b5; }
+        .dt-skips { display: flex; justify-content: center; gap: 22px; }
         @media (min-width: 768px) { .dt-tiles { grid-template-columns: repeat(3, 1fr); } .dt-tiles.has-img { grid-template-columns: repeat(2, 1fr); } .dt-in { padding: 22px 24px 32px; } }
+        /* mobile: ek sawaal ek screen mein (scroll ke bina) */
+        @media (max-width: 767px) {
+          .dt { margin: 0 0 12px; border-radius: 18px; }
+          .dt-in { padding: 10px 12px 16px; }
+          .dt-top { padding: 0 0 6px; }
+          .dt-back, .dt-x { width: 32px; height: 32px; font-size: 14px; }
+          .dt-sk { width: 42px; height: 42px; }
+          .dt-sk--big { width: 70px; height: 70px; margin: 0 auto 2px; }
+          .dt-intro { padding-top: 0; }
+          .dt-say p, .dt-mini { font-size: 16px; }
+          .dt-say p { padding: 10px 12px; }
+          .dt-react { font-size: 12.5px; margin-bottom: 4px; }
+          .dt-sub { margin: 8px 0 10px; font-size: 13px; }
+          .dt-tiles.has-img { grid-template-columns: 1fr 1fr; gap: 8px; }
+          .dt-tile--img { min-height: 62px; gap: 8px; padding: 0 8px 0 0; border-radius: 14px; }
+          .dt-tile__ph { width: 54px; min-height: 62px; }
+          .dt-field .dt-tile--img .dt-tile__ph { width: 54px; min-height: 58px; }
+          .dt-field .dt-tile--img { min-height: 58px; }
+          .dt-tile__em { width: 20px; height: 20px; font-size: 11px; left: 4px; bottom: 4px; }
+          .dt-tile__t { font-size: 13px; line-height: 1.2; }
+          .dt-tile__ck { width: 18px; height: 18px; font-size: 11px; }
+          .dt-brands { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+          .dt-brand { padding: 5px; font-size: 11px; border-radius: 12px; }
+          .dt-chip { height: 38px; padding: 0 13px; font-size: 13.5px; }
+          .dt-own2, .dt-text { margin-top: 8px; }
+          .dt-own2 input, .dt-own2 button, .dt-text { height: 40px; }
+          .dt-go { height: 48px; margin-top: 12px; font-size: 15px; }
+          .dt-skip { margin-top: 8px; font-size: 13px; }
+          .dt-saved { margin-top: 6px; font-size: 11.5px; }
+          /* aur tight — 6 option + apna jawab + Next bhi ek screen mein */
+          .dt-sk { width: 36px; height: 36px; }
+          .dt-say { margin-top: 2px; gap: 8px; }
+          .dt-say p, .dt-mini { font-size: 15px; line-height: 1.3; }
+          .dt-react { font-size: 12px; }
+          .dt-sub { margin: 6px 0 8px; font-size: 12.5px; }
+          .dt-tiles.has-img { gap: 6px; }
+          .dt-tile--img { min-height: 52px; }
+          .dt-tile__ph { width: 48px; min-height: 52px; }
+          .dt-own { margin-top: 8px; font-size: 0; gap: 0; }
+          .dt-own input { height: 40px; font-size: 14px; }
+          .dt-go { height: 46px; margin-top: 10px; }
+          .dt-skip { margin-top: 6px; }
+          .dt-in { padding-top: 8px; }
+          .dt-top { padding: 0 0 4px; gap: 10px; }
+          .dt-back, .dt-x { width: 28px; height: 28px; font-size: 13px; }
+          /* intro / welcome back / soch raha: Rumi bada (jagah hai) */
+          .dt-sk.dt-sk--big { width: 130px; height: 130px; margin: 4px auto 6px; }
+          /* ek jaisa layout: har sawaal par wahi Rumi, wahi tile (photo left, same height) */
+          .dt-say .dt-sk { width: 48px; height: 48px; }
+          .dt-tiles.has-img { gap: 5px; }
+          .dt-tile--img, .dt-field .dt-tile--img { min-height: 47px; gap: 8px; padding: 0 8px 0 0; }
+          .dt-tile__ph, .dt-field .dt-tile--img .dt-tile__ph { width: 46px; min-height: 47px; }
+          .dt-tile__t { font-size: 13px; line-height: 1.2; }
+          .dt-tiles.is-xl { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+          .dt-tiles.is-xl .dt-tile__ph { width: 36px; }
+          .dt-tiles.is-xl .dt-tile__em { display: none; }
+          .dt-tiles.is-xl .dt-tile__t { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .dt-field ~ .dt-saved, .dt-sug .dt-saved { display: none; }
+          /* sujhav / review: steps ki poori list mobile par nahi (sirf ginti) — screen chhoti rahe */
+          .dt-sug .dt-steps { display: none; }
+          .dt-sug .dt-why { margin: 6px 0 2px; font-size: 12.5px; }
+          .dt-dream { padding: 10px 12px; margin-bottom: 8px; }
+          .dt-dream__img { width: 44px; height: 44px; }
+          .dt-intro h2, .dt-think h2 { margin: 4px 0 6px; font-size: 21px; }
+          .dt-intro p { font-size: 13.5px; line-height: 1.45; margin-bottom: 10px; }
+          .dt-promise { margin-bottom: 4px; padding: 8px 12px; line-height: 1.65; font-size: 12.5px; }
+        }
       `}</style>
     </section>
   );
@@ -718,3 +865,51 @@ function Tile({ img, icon, t, on, check = false, onClick }) {
   );
 }
 
+// ₹ wale sawaal (apna amount sirf number)
+const MONEY_K = new Set(["amount", "budget", "now"]);
+
+/** "apna likho" — chhota input + Add (tiles ke neeche) */
+function OwnInput({ ph, onAdd, btn = "Add" }) {
+  const [v, setV] = useState("");
+  const go = () => {
+    const t = v.trim().replace(/\s+/g, " ").slice(0, 60);
+    if (t.length < 2) return;
+    onAdd(t);
+    setV("");
+  };
+  return (
+    <div className="dt-own2">
+      <input value={v} maxLength={60} placeholder={ph} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), go())} />
+      <button type="button" disabled={v.trim().length < 2} onClick={go}>
+        {btn}
+      </button>
+    </div>
+  );
+}
+
+/** chips ke saath "+ Other" → wahin chhota input */
+function OwnChip({ onAdd, money = false }) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState("");
+  const go = () => {
+    const t = money ? v.replace(/[^0-9]/g, "").slice(0, 8) : v.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!t || (money && Number(t) < 100) || (!money && t.length < 2)) return;
+    onAdd(t);
+    setV("");
+    setOpen(false);
+  };
+  if (!open)
+    return (
+      <button type="button" className="dt-chip dt-chip--add" onClick={() => setOpen(true)}>
+        ＋ {money ? "Other amount" : "Other"}
+      </button>
+    );
+  return (
+    <span className="dt-ownchip">
+      <input autoFocus value={v} inputMode={money ? "numeric" : "text"} maxLength={money ? 9 : 40} placeholder={money ? "₹ amount" : "Type it"} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), go())} />
+      <button type="button" onClick={go}>
+        Add
+      </button>
+    </span>
+  );
+}

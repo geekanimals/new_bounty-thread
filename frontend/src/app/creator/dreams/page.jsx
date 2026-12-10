@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useMyIg, useMyCampaignRows, useMyProfile, useProfileRequirements, profileProgress, useMyDreams, saveDream, deleteDream, errText, useSession, useDreamAccess, useDreamAnswers, useJoinGate, useOpenCampaigns, useCovers, useCampaignFlows } from "@/services/creator";
+import { useMyIg, useMyCampaignRows, useMyProfile, useProfileRequirements, profileProgress, useMyDreams, saveDream, deleteDream, errText, useSession, useDreamAccess, useDreamAnswers, useJoinGate, useOpenCampaigns, useCovers, useCampaignFlows, coverOf } from "@/services/creator";
 import { DREAM_BRANDS, getSidekick } from "@/components/creator/data";
 import DreamThink from "@/components/creator/dreamlife/DreamThink";
 import DreamCampaigns from "@/components/creator/dreamlife/DreamCampaigns";
@@ -22,6 +22,7 @@ const CATS = [
   { k: "lifestyle", icon: "🏡", t: "Lifestyle", img: "/creator/cat-home.jpg", ph: "e.g. Set up my own studio corner" },
 ];
 const catOf = (k) => CATS.find((c) => c.k === k) || CATS[0];
+const CHEERS = ["Big dreams start small ✨", "Step by step 👣", "I can do this 💪", "Every collab gets me closer 🌱", "Dream it. Plan it. Do it.", "My future is bright ☀️"];
 const STATUS = { dreaming: "Dreaming", working: "Working on it", achieved: "Achieved 🎉" };
 const ORDER = ["applied", "eligible", "shortlisted", "sent_to_brand", "brand_confirmed", "accepted", "contract_sent", "contract_signed", "address_confirmed", "product_sent", "content_created", "content_submitted", "changes_requested", "content_approved", "published", "completed"];
 const at = (st) => ORDER.indexOf(String(st || ""));
@@ -64,6 +65,7 @@ export default function MyDreams() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [local, setLocal] = useState({}); // dream_id → turant dikhane wala badlav (steps / status)
+  const [openId, setOpenId] = useState(null); // board par khula sapna
   // Dream Life (pilot): "pehle socho, phir Sprout Dream Board banaye"
   const [sess] = useSession();
   const access = useDreamAccess();
@@ -94,7 +96,18 @@ export default function MyDreams() {
   const progress = profileProgress(req.data, prof.data, !!ig.acct);
 
   const view = list.map((d) => ({ ...d, ...(local[d.dream_id] || {}) }));
-  const shown = filter === "all" ? view : view.filter((d) => d.category === filter);
+  const shown = filter === "all" || filter === "brand" ? view : view.filter((d) => d.category === filter);
+  const openIdx = shown.findIndex((d) => d.dream_id === openId);
+  const openD = openIdx >= 0 ? shown[openIdx] : view.find((d) => d.dream_id === openId) || null;
+  // "Ideas for action": har sapne ka pehla adhoora step (achieved chhod ke), max 3
+  const nextSteps = view
+    .filter((d) => d.status !== "achieved")
+    .map((d) => {
+      const i = (d.steps || []).findIndex((x) => !x.done);
+      return i >= 0 ? { d, i, t: d.steps[i].t } : null;
+    })
+    .filter(Boolean)
+    .slice(0, 3);
   const achieved = view.filter((d) => d.status === "achieved").length;
   const stepsAll = view.reduce((a, d) => a + (d.steps || []).length, 0);
   const stepsDone = view.reduce((a, d) => a + (d.steps || []).filter((s) => s.done).length, 0);
@@ -130,6 +143,12 @@ export default function MyDreams() {
   const brandNames = brands.map((x) => x.submitted_brand_name).filter(Boolean);
   const joy = (answers.data && answers.data.answers && Array.isArray(answers.data.answers.joy) && answers.data.answers.joy) || [];
   const fit = open.list.filter((x) => gate.locked || fitsMe(x));
+  // jo brands abhi Bounty par campaign chala rahe hain (wizard ke brand sawaal mein photo ke saath)
+  const liveBrands = [];
+  open.list.forEach((x) => {
+    const n = String(x.brand || "").trim();
+    if (n && !liveBrands.some((b) => b.name.toLowerCase() === n.toLowerCase())) liveBrands.push({ name: n, img: coverOf(x, covers) });
+  });
   const unfit = open.list.filter((x) => !gate.locked && !fitsMe(x));
   const matchOf = {};
   const notYet = {}; // is sapne se judi par abhi profile fit nahi (jaise followers kam)
@@ -164,6 +183,14 @@ export default function MyDreams() {
     return j ? { d: null, m: j } : null;
   })();
 
+  // Esc = khula sapna band
+  useEffect(() => {
+    if (!openId) return undefined;
+    const k = (e) => e.key === "Escape" && setOpenId(null);
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [openId]);
+
   // #journey se aaye to wahan scroll
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash === "#journey") setTimeout(() => document.getElementById("journey")?.scrollIntoView({ behavior: "smooth" }), 400);
@@ -181,7 +208,8 @@ export default function MyDreams() {
       title: edit.title.trim(),
       note: edit.note || "",
       target_date: edit.target_date || "",
-      target_amount: ["money", "things"].includes(edit.category) && edit.target_amount !== "" ? String(edit.target_amount) : "",
+      // har sapne ka budget (pehle sirf money / things — travel edit karne par budget mit jaata tha)
+      target_amount: edit.target_amount !== "" && edit.target_amount != null ? String(edit.target_amount) : "",
       status: edit.status,
       steps: (edit.steps || []).filter((s) => s.t.trim()),
     };
@@ -231,12 +259,106 @@ export default function MyDreams() {
     setEdit({ ...blank(), ...d, note: d.note || "", target_date: d.target_date || "", target_amount: d.target_amount ?? "", steps: d.steps || [] });
   };
 
+
+  // ek sapne ka poora card (board ke badal par tap → sheet mein, ek-ek karke)
+  const dreamCard = (d) => {
+    const c = catOf(d.category);
+    const st = d.steps || [];
+    const pct = d.status === "achieved" ? 100 : st.length ? Math.round((100 * st.filter((s) => s.done).length) / st.length) : 0;
+    return (
+    <div className={`dr-card dr-item ${d.status === "achieved" ? "is-won" : ""}`}>
+      <div className="dr-item__head">
+        <img className="dr-item__img" src={dreamImg(d)} alt="" loading="lazy" />
+        <div className="dr-item__hd">
+          <div className="dr-item__top">
+            <span className="dr-chip">
+              {c.icon} {c.t}
+            </span>
+            <span className={`dr-pill dr-pill--${d.status}`}>{STATUS[d.status] || d.status}</span>
+          </div>
+          <h3>{d.title}</h3>
+          {(d.target_date || d.target_amount) && (
+            <p className="dr-meta">
+              {d.target_amount ? `🎯 ${money(d.target_amount)}` : ""}
+              {d.target_amount && d.target_date ? " · " : ""}
+              {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
+            </p>
+          )}
+        </div>
+      </div>
+      {d.note && <p className="dr-note">{d.note}</p>}
+      <span className="dr-bar" aria-label={`${pct}% done`}>
+        <i style={{ width: `${pct}%` }} />
+      </span>
+      {/* asli kamai se apne aap progress (paise / kharide wale sapne) */}
+      {d.status !== "achieved" && Number(d.target_amount) > 0 && ["money", "things", "travel"].includes(d.category) && (
+        <p className="dr-live">
+          {d.category === "money"
+            ? `💸 Earned on Bounty this month: ${money(earned.month)} of ${money(d.target_amount)}`
+            : `💰 Earned on Bounty so far: ${money(earned.all)} — ${earned.all >= Number(d.target_amount) ? "enough for this dream! 🎉" : `${money(Number(d.target_amount) - earned.all)} to go`}`}
+          <span className="dr-bar dr-bar--live">
+            <i style={{ width: `${Math.min(100, Math.round((100 * (d.category === "money" ? earned.month : earned.all)) / Number(d.target_amount)))}%` }} />
+          </span>
+        </p>
+      )}
+      {st.length > 0 && (
+        <ul className="dr-steps">
+          {st.map((s, i) => (
+            <li key={i}>
+              <label>
+                <input type="checkbox" checked={!!s.done} onChange={() => toggleStep(d, i)} />
+                <span className={s.done ? "is-done" : ""}>{s.t}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.category === "money" && d.status !== "achieved" && Number(d.target_amount) > 0 && <EarnPlan target={Number(d.target_amount)} followers={followers} />}
+      <div className="dr-item__acts">
+        <button type="button" className="dr-act" onClick={() => openEdit({ ...d, steps: st })}>
+          ✏️ Edit
+        </button>
+        {d.status !== "achieved" ? (
+          <button type="button" className="dr-act dr-act--gold" onClick={() => quick(d, { status: "achieved" })}>
+            🎉 Mark achieved
+          </button>
+        ) : (
+          <button type="button" className="dr-act" onClick={() => quick(d, { status: "working" })}>
+            ↩ Not achieved yet
+          </button>
+        )}
+        <button type="button" className="dr-act dr-act--del" onClick={() => remove(d)} aria-label={`Remove “${d.title}”`}>
+          🗑 Remove
+        </button>
+      </div>
+      {d.status !== "achieved" && (
+        <DreamCampaigns
+          items={matchOf[d.dream_id] || []}
+          covers={covers}
+          empty={
+            open.loading
+              ? ""
+              : notYet[d.dream_id]
+                ? `${notYet[d.dream_id]} open campaign${notYet[d.dream_id] === 1 ? " matches" : "s match"} this dream but need${notYet[d.dream_id] === 1 ? "s" : ""} something your profile doesn't have yet (like more followers). Keep growing — they'll show up here with an Apply button as soon as you fit.`
+                : "No open campaign fits this dream right now — new ones are added every week, and they'll show up here."
+          }
+        />
+      )}
+    </div>
+    );
+  };
+
   return (
     <BountyShell tone="forest">
       <title>My Dreams — Bounty</title>
 
-      <h1 className="bx-title dr-title">My Dreams ⭐</h1>
-      <p className="bx-lede dr-lede">Big dreams. Real steps. Your journey.</p>
+      {/* sawaal khule hon to bada title nahi — mobile par poora sawaal ek screen mein */}
+      {!showThink && (
+        <>
+          <h1 className="bx-title dr-title">My Dreams ⭐</h1>
+          <p className="bx-lede dr-lede">Big dreams. Real steps. Your journey.</p>
+        </>
+      )}
 
       {/* Dream Life (pilot): ek hi shuruaat — sapna nahi to sirf "find your dream" card (khud likhne ka chhota link); sapne hon to Dream Board mein chhota "Rethink" */}
       {dlOn && !list.length && !dreams.loading && !showThink && (
@@ -263,6 +385,7 @@ export default function MyDreams() {
           start={(answers.data && answers.data.answers) || {}}
           haveTitles={list.map((d) => d.title)}
           haveBrands={brands.map((x) => x.submitted_brand_name).filter(Boolean)}
+          liveBrands={liveBrands}
           onClose={() => {
             endThink();
             answers.reload();
@@ -284,26 +407,85 @@ export default function MyDreams() {
 
       {!showThink && (
       <>
-      {/* Dream Board */}
+      {/* Dream Board — rangeen board, har sapna ek badal; tap = poora card (sheet) */}
       {!(dlOn && !list.length && !dreams.loading) && (
-      <section className="dr-card dr-hero">
-        <span className="dr-hero__icon" aria-hidden>🌿</span>
-        <span className="dr-hero__mid">
-          <strong>My Dream Board</strong>
-          <small>
-            {list.length ? `${list.length} dream${list.length === 1 ? "" : "s"} · ${achieved} achieved · ${stepsDone}/${stepsAll} steps done` : "Write down what you're working towards — private to you."}
-          </small>
-        </span>
-        <button type="button" className="dr-cream" onClick={() => { setErr(""); setEdit(blank(filter !== "all" && filter !== "brand" ? filter : "travel")); }}>
-          + Add a dream
-        </button>
-        {dlOn && list.length > 0 && (
-          <button type="button" className="dr-rethink" onClick={() => setThink(true)}>
-            {resumable ? `🌱 Finish your Dream Board with ${getSidekick(sess.sidekick).name} →` : `🌱 Rethink with ${getSidekick(sess.sidekick).name}`}
-          </button>
-        )}
-      </section>
+        <section className="db" aria-label="My Dream Board">
+          <div className="db-head">
+            <h2 className="db-title">
+              My Dream
+              <br />
+              Board
+            </h2>
+            <div className="db-headr">
+              <p className="db-tag">✍️ A place for my dreams &amp; goals</p>
+              <p className="db-stats">
+                {list.length ? `${list.length} dream${list.length === 1 ? "" : "s"} · ${achieved} achieved · ${stepsDone}/${stepsAll} steps` : "Private to you"}
+              </p>
+            </div>
+          </div>
+          {filter !== "all" && filter !== "brand" && (
+            <button type="button" className="db-filter" onClick={() => setFilter("all")}>
+              Showing {catOf(filter).t.toLowerCase()} dreams · Show all ✕
+            </button>
+          )}
+          {dreams.loading && !list.length ? (
+            <p className="db-msg">Loading your dreams…</p>
+          ) : dreams.error && !list.length ? (
+            <p className="db-msg">Couldn&apos;t load your dreams — please refresh the page.</p>
+          ) : (
+            <div className="db-grid">
+              {shown.map((d, i) => {
+                const st = d.steps || [];
+                const pct = d.status === "achieved" ? 100 : st.length ? Math.round((100 * st.filter((s) => s.done).length) / st.length) : 0;
+                return (
+                  <Fragment key={d.dream_id}>
+                    {i > 0 && i % 2 === 0 && <span className={`db-bubble db-bubble--${(i / 2) % 4}`}>{CHEERS[(i / 2 - 1) % CHEERS.length]}</span>}
+                    <button type="button" className={`db-cloud db-cloud--${i % 3} ${d.status === "achieved" ? "is-won" : ""}`} onClick={() => setOpenId(d.dream_id)}>
+                      <span className="db-cloud__img">
+                        <img src={dreamImg(d)} alt="" loading="lazy" />
+                        <span className="db-ring" style={{ "--p": pct }} aria-label={`${pct}% done`}>
+                          {d.status === "achieved" ? "🎉" : `${pct}%`}
+                        </span>
+                      </span>
+                      <span className="db-cloud__t">{d.title}</span>
+                      <span className="db-cloud__m">
+                        {catOf(d.category).icon} {d.status === "achieved" ? "Achieved" : d.target_date ? `By ${new Date(d.target_date + "T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" })}` : STATUS[d.status] || "Dreaming"}
+                      </span>
+                    </button>
+                  </Fragment>
+                );
+              })}
+              <button type="button" className="db-cloud db-cloud--add" onClick={() => { setErr(""); setEdit(blank(filter !== "all" && filter !== "brand" ? filter : "travel")); }}>
+                <span className="db-plus">+</span>
+                <span className="db-cloud__t">{shown.length ? "Add a dream" : filter !== "all" ? `Add a ${catOf(filter).t.toLowerCase()} dream` : "Add your first dream"}</span>
+                <span className="db-cloud__m">A trip, a skill, a goal…</span>
+              </button>
+            </div>
+          )}
+          {/* agle kaam — saare sapnon ke pehle adhoore steps (tap = wahi sapna khule) */}
+          {nextSteps.length > 0 && (
+            <div className="db-ideas">
+              <p className="db-ideas__h">💡 Ideas for action</p>
+              <ul>
+                {nextSteps.map((x) => (
+                  <li key={x.d.dream_id + x.i}>
+                    <button type="button" onClick={() => setOpenId(x.d.dream_id)}>
+                      <span>{x.t}</span>
+                      <small>{x.d.title}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {dlOn && list.length > 0 && (
+            <button type="button" className="db-rethink" onClick={() => setThink(true)}>
+              {resumable ? `🌱 Finish your Dream Board with ${getSidekick(sess.sidekick).name} →` : `🌱 Rethink with ${getSidekick(sess.sidekick).name}`}
+            </button>
+          )}
+        </section>
       )}
+      {err && !edit && <p className="dr-err">{err}</p>}
 
       {/* Categories */}
       <p className="dr-label">— My dreams —</p>
@@ -350,121 +532,6 @@ export default function MyDreams() {
         })}
       </div>
 
-      {err && !edit && <p className="dr-err">{err}</p>}
-
-      {/* Dream list */}
-      <div className="dr-listhead">
-        <h2>{filter === "all" ? "All my dreams" : `${catOf(filter).t} dreams`}</h2>
-        {filter !== "all" && (
-          <button type="button" className="dr-link" onClick={() => setFilter("all")}>
-            Show all
-          </button>
-        )}
-      </div>
-      {dreams.loading && !list.length ? (
-        <p className="dr-empty">Loading your dreams…</p>
-      ) : dreams.error && !list.length ? (
-        <p className="dr-empty">Couldn&apos;t load your dreams — please refresh the page.</p>
-      ) : !shown.length && dlOn && !list.length ? (
-        <p className="dr-empty">Your dreams will show up here.</p>
-      ) : !shown.length ? (
-        <div className="dr-card dr-emptycard">
-          <p>{filter === "all" ? "No dreams yet. Add your first one — a trip, a skill, a money goal or something you want to buy." : `No ${catOf(filter).t.toLowerCase()} dreams yet.`}</p>
-          <button type="button" className="dr-cream dr-cream--dark" onClick={() => { setErr(""); setEdit(blank(filter !== "all" ? filter : "travel")); }}>
-            + Add a dream
-          </button>
-        </div>
-      ) : (
-        <ul className="dr-list">
-          {shown.map((d) => {
-            const c = catOf(d.category);
-            const st = d.steps || [];
-            const pct = d.status === "achieved" ? 100 : st.length ? Math.round((100 * st.filter((s) => s.done).length) / st.length) : 0;
-            return (
-              <li key={d.dream_id} className={`dr-card dr-item ${d.status === "achieved" ? "is-won" : ""}`}>
-                <div className="dr-item__head">
-                  <img className="dr-item__img" src={dreamImg(d)} alt="" loading="lazy" />
-                  <div className="dr-item__hd">
-                    <div className="dr-item__top">
-                      <span className="dr-chip">
-                        {c.icon} {c.t}
-                      </span>
-                      <span className={`dr-pill dr-pill--${d.status}`}>{STATUS[d.status] || d.status}</span>
-                    </div>
-                    <h3>{d.title}</h3>
-                    {(d.target_date || d.target_amount) && (
-                      <p className="dr-meta">
-                        {d.target_amount ? `🎯 ${money(d.target_amount)}` : ""}
-                        {d.target_amount && d.target_date ? " · " : ""}
-                        {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {d.note && <p className="dr-note">{d.note}</p>}
-                <span className="dr-bar" aria-label={`${pct}% done`}>
-                  <i style={{ width: `${pct}%` }} />
-                </span>
-                {/* asli kamai se apne aap progress (paise / kharide wale sapne) */}
-                {d.status !== "achieved" && Number(d.target_amount) > 0 && ["money", "things", "travel"].includes(d.category) && (
-                  <p className="dr-live">
-                    {d.category === "money"
-                      ? `💸 Earned on Bounty this month: ${money(earned.month)} of ${money(d.target_amount)}`
-                      : `💰 Earned on Bounty so far: ${money(earned.all)} — ${earned.all >= Number(d.target_amount) ? "enough for this dream! 🎉" : `${money(Number(d.target_amount) - earned.all)} to go`}`}
-                    <span className="dr-bar dr-bar--live">
-                      <i style={{ width: `${Math.min(100, Math.round((100 * (d.category === "money" ? earned.month : earned.all)) / Number(d.target_amount)))}%` }} />
-                    </span>
-                  </p>
-                )}
-                {st.length > 0 && (
-                  <ul className="dr-steps">
-                    {st.map((s, i) => (
-                      <li key={i}>
-                        <label>
-                          <input type="checkbox" checked={!!s.done} onChange={() => toggleStep(d, i)} />
-                          <span className={s.done ? "is-done" : ""}>{s.t}</span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {d.category === "money" && d.status !== "achieved" && Number(d.target_amount) > 0 && <EarnPlan target={Number(d.target_amount)} followers={followers} />}
-                <div className="dr-item__acts">
-                  <button type="button" className="dr-act" onClick={() => openEdit({ ...d, steps: st })}>
-                    ✏️ Edit
-                  </button>
-                  {d.status !== "achieved" ? (
-                    <button type="button" className="dr-act dr-act--gold" onClick={() => quick(d, { status: "achieved" })}>
-                      🎉 Mark achieved
-                    </button>
-                  ) : (
-                    <button type="button" className="dr-act" onClick={() => quick(d, { status: "working" })}>
-                      ↩ Not achieved yet
-                    </button>
-                  )}
-                  <button type="button" className="dr-act dr-act--del" onClick={() => remove(d)} aria-label={`Remove “${d.title}”`}>
-                    🗑 Remove
-                  </button>
-                </div>
-                {d.status !== "achieved" && (
-                  <DreamCampaigns
-                    items={matchOf[d.dream_id] || []}
-                    covers={covers}
-                    empty={
-                      open.loading
-                        ? ""
-                        : notYet[d.dream_id]
-                          ? `${notYet[d.dream_id]} open campaign${notYet[d.dream_id] === 1 ? " matches" : "s match"} this dream but need${notYet[d.dream_id] === 1 ? "s" : ""} something your profile doesn't have yet (like more followers). Keep growing — they'll show up here with an Apply button as soon as you fit.`
-                          : "No open campaign fits this dream right now — new ones are added every week, and they'll show up here."
-                    }
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
       {joyPicks.length > 0 && (
         <section className="dr-card dr-joy">
           <DreamCampaigns items={joyPicks} covers={covers} title="Picked for you — your dream brands and what you love" max={3} />
@@ -510,6 +577,29 @@ export default function MyDreams() {
       </>
       )}
 
+      {/* ek sapna — board ke badal par tap; aage / peeche se ek-ek karke */}
+      {openD && !edit && (
+        <div className="dr-sheet" role="dialog" aria-modal="true" aria-label={openD.title} onClick={(e) => e.target === e.currentTarget && setOpenId(null)}>
+          <div className="dr-dsheet">
+            <div className="dr-dsheet__bar">
+              <button type="button" className="dr-x" aria-label="Previous dream" disabled={openIdx <= 0} onClick={() => setOpenId(shown[openIdx - 1].dream_id)}>
+                ‹
+              </button>
+              <span>
+                Dream {openIdx + 1} of {shown.length}
+              </span>
+              <button type="button" className="dr-x" aria-label="Next dream" disabled={openIdx >= shown.length - 1} onClick={() => setOpenId(shown[openIdx + 1].dream_id)}>
+                ›
+              </button>
+              <button type="button" className="dr-x dr-dsheet__close" aria-label="Close" onClick={() => setOpenId(null)}>
+                <Close size={16} />
+              </button>
+            </div>
+            {dreamCard(openD)}
+          </div>
+        </div>
+      )}
+
       {/* Add / edit sheet */}
       {edit && (
         <div className="dr-sheet" role="dialog" aria-modal="true" aria-label={edit.dream_id ? "Edit dream" : "Add a dream"} onClick={(e) => e.target === e.currentTarget && !busy && setEdit(null)}>
@@ -543,7 +633,7 @@ export default function MyDreams() {
                 </label>
                 <input id="dr-d" type="date" className="dr-in" value={edit.target_date} onChange={(e) => setEdit({ ...edit, target_date: e.target.value })} />
               </span>
-              {["money", "things"].includes(edit.category) && (
+              {(
                 <span>
                   <label className="dr-flabel" htmlFor="dr-a">
                     Amount in ₹ (optional)
@@ -637,6 +727,46 @@ export default function MyDreams() {
         .dr-pill--working { background: rgba(46,156,148,.15); color: #1f7a73; }
         .dr-pill--achieved { background: rgba(232,176,74,.25); color: #8a5a12; }
         .dr-item h3 { margin: 6px 0 2px; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; color: #14231a; }
+        /* ---------- Dream Board — apni theme (hara + cream + gold), simple ---------- */
+        .db { position: relative; margin: 0 0 6px; padding: 16px 14px 14px; border-radius: 20px; border: 1.5px solid rgba(232,176,74,.6); background: linear-gradient(160deg, #1d4a35 0%, #123524 70%); color: #fbf3e2; box-shadow: 0 16px 34px -24px rgba(0,0,0,.7); }
+        .db-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+        .db-title { margin: 0; font-family: var(--bx-serif); font-size: 21px; font-weight: 600; line-height: 1.1; color: #fbf3e2; }
+        .db-title br { display: none; }
+        .db-headr { text-align: right; min-width: 0; }
+        .db-tag { margin: 0; font-size: 12px; color: #d9cdb2; }
+        .db-stats { margin: 2px 0 0; font-family: var(--bx-jak); font-size: 12px; font-weight: 700; color: #f6d98b; }
+        .db-filter { margin: 0 0 10px; padding: 5px 12px; border: 1px solid rgba(232,176,74,.6); border-radius: 999px; background: none; color: #f6d98b; font-family: var(--bx-jak); font-size: 12px; font-weight: 700; cursor: pointer; }
+        .db-msg { margin: 8px 0; font-size: 14px; color: #d9cdb2; }
+        .db-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .db-cloud { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 140px; padding: 14px 10px 12px; border: 0; border-radius: 18px; background: #fbf1dc; color: #14231a; text-align: center; cursor: pointer; box-shadow: 0 8px 18px -14px rgba(0,0,0,.6); transition: transform .12s; }
+        .db-cloud:active { transform: scale(.97); }
+        .db-cloud.is-won { box-shadow: 0 0 0 2.5px #e8b04a; }
+        .db-cloud__img { position: relative; width: 58px; height: 58px; flex-shrink: 0; }
+        .db-cloud__img img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2.5px solid #fff; }
+        .db-ring { position: absolute; right: -10px; bottom: -4px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; isolation: isolate;
+          background: conic-gradient(#2e9c6a calc(var(--p) * 1%), #e6d8b8 0); font-family: var(--bx-jak); font-size: 9.5px; font-weight: 800; color: #14231a; }
+        .db-ring::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #fbf1dc; z-index: -1; }
+        .db-cloud__t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-family: var(--bx-serif); font-size: 14.5px; font-weight: 600; line-height: 1.2; }
+        .db-cloud__m { font-family: var(--bx-jak); font-size: 11px; font-weight: 700; color: #6b5a3a; }
+        .db-cloud--add { background: transparent; border: 1.5px dashed rgba(232,176,74,.7); color: #fbf3e2; box-shadow: none; }
+        .db-cloud--add .db-cloud__m { color: #d9cdb2; }
+        .db-plus { display: grid; place-items: center; width: 44px; height: 44px; margin-top: 6px; border-radius: 50%; background: #e8b04a; color: #14231a; font-size: 26px; line-height: 1; }
+        .db-bubble { grid-column: 1 / -1; justify-self: center; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(232,176,74,.5); color: #f6d98b; font-family: var(--bx-serif); font-size: 13px; font-style: italic; }
+        .db-ideas { margin-top: 12px; padding: 12px; border-radius: 16px; background: rgba(10,34,25,.55); border: 1px solid rgba(251,243,226,.15); }
+        .db-ideas__h { margin: 0 0 6px; font-family: var(--bx-jak); font-size: 13px; font-weight: 800; color: #f6d98b; }
+        .db-ideas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+        .db-ideas button { display: grid; gap: 1px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: rgba(251,243,226,.07); text-align: left; cursor: pointer; }
+        .db-ideas button span { font-family: var(--bx-jak); font-size: 13px; font-weight: 700; color: #fbf3e2; }
+        .db-ideas button small { font-size: 11.5px; color: #d9cdb2; }
+        .db-rethink { display: block; margin: 12px 0 0; padding: 0; border: 0; background: none; color: #f6d98b; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; cursor: pointer; }
+        @media (min-width: 768px) { .db { padding: 20px 20px 16px; } .db-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } .db-title { font-size: 24px; } .db-ideas ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        /* sapne ki sheet (ek-ek karke) */
+        .dr-dsheet { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 12px 14px 16px; border-radius: 18px; background: #fbf1dc; box-shadow: 0 24px 60px -20px rgba(0,0,0,.6); }
+        .dr-dsheet__bar { position: sticky; top: -12px; z-index: 2; display: flex; align-items: center; gap: 8px; margin: -12px -14px 8px; padding: 10px 14px; background: inherit; }
+        .dr-dsheet__bar span { flex: 1; text-align: center; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; color: #6b5a3a; }
+        .dr-dsheet__bar .dr-x:disabled { opacity: .35; cursor: default; }
+        .dr-dsheet__bar .dr-x { font-size: 18px; }
+        .dr-dsheet .dr-item { border: 0; box-shadow: none; padding: 0; background: transparent; }
         .dr-item__head { display: flex; gap: 12px; align-items: flex-start; }
         .dr-item__img { width: 92px; height: 92px; flex-shrink: 0; border-radius: 12px; object-fit: cover; background: #123524; }
         .dr-item__hd { flex: 1; min-width: 0; }
@@ -733,6 +863,9 @@ export default function MyDreams() {
           .dr-badge small { color: #d9cdb2; }
           .dr-err { color: #f3a08f; }
           .dr-sheet { align-items: end; padding: 0; }
+          .dr-dsheet { width: 100%; max-height: 90vh; border-radius: 18px 18px 0 0; background: #0f2e22; border-top: 1.5px solid #e8b04a; }
+          .dr-dsheet__bar span { color: #d9cdb2; }
+          .dr-dsheet .dr-x { background: rgba(251,243,226,.12); color: #fbf3e2; }
           .dr-form { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; }
           .dr-form .dr-err { color: #b8401f; }
           .dr-form .dr-cream--dark { background: #123524; color: #fbf3e2; }
