@@ -449,7 +449,7 @@ export default function BountyShell({ children, tone = "paper" }) {
     setThinking(true);
     const ans = await askSidekick(text, { history, name: sk.name });
     setThinking(false);
-    pushChat([{ me: false, text: ans.text, links: ans.links || [], cards: ans.cards || [], suggest: ans.suggest || [], hi: isHi(text) }]);
+    pushChat([{ me: false, text: ans.text, links: ans.links || [], cards: ans.cards || [], options: ans.options || [], suggest: ans.suggest || [], hi: isHi(text) }]);
   };
   const doApply = async (card, hi) => {
     setConfirmApply(null);
@@ -1085,6 +1085,20 @@ export default function BountyShell({ children, tone = "paper" }) {
                             ))}
                           </div>
                         )}
+                        {/* WhatsApp jaisa menu — sirf aakhri jawab ke options tap hote hain */}
+                        {i === chat.length - 1 && (m.options || []).length > 0 && (
+                          <div className={`bs-chat__opts ${(m.options || []).some((o) => o.d) ? "is-list" : ""}`}>
+                            {m.options.map((o) => (
+                              <button key={o.t} type="button" disabled={thinking} onClick={() => sendAsk(o.t)}>
+                                <span>
+                                  <b>{o.t}</b>
+                                  {o.d && <small>{o.d}</small>}
+                                </span>
+                                <i aria-hidden="true">›</i>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {i === chat.length - 1 && (m.suggest || []).length > 0 && (
                           <div className="bs-chat__sug">
                             {m.suggest.map((sg) => (
@@ -1400,6 +1414,16 @@ export default function BountyShell({ children, tone = "paper" }) {
         .bs-chat__links { display: flex; flex-wrap: wrap; gap: 4px 10px; }
         .bs-chat__links a { margin-left: 0 !important; }
         .bs-chat__sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+        .bs-chat__opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; max-width: 92%; }
+        .bs-chat__opts button { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(232,176,74,.7); background: rgba(232,176,74,.12); color: #fbf3e2; font-family: var(--bx-jak); font-size: 12.5px; text-align: left; cursor: pointer; }
+        .bs-chat__opts button:disabled { opacity: .5; }
+        .bs-chat__opts b { font-weight: 700; }
+        .bs-chat__opts i { font-style: normal; color: #f6d98b; }
+        .bs-chat__opts.is-list { flex-direction: column; flex-wrap: nowrap; gap: 0; overflow: hidden; border-radius: 14px; border: 1px solid rgba(232,176,74,.45); background: rgba(10,34,25,.35); }
+        .bs-chat__opts.is-list button { width: 100%; justify-content: space-between; padding: 10px 12px; border: 0; border-bottom: 1px solid rgba(251,243,226,.1); border-radius: 0; background: none; }
+        .bs-chat__opts.is-list button:last-child { border-bottom: 0; }
+        .bs-chat__opts.is-list span { display: grid; gap: 2px; min-width: 0; }
+        .bs-chat__opts.is-list small { font-size: 11.5px; color: rgba(251,243,226,.7); }
         .bs-chat__sug button { border: 1px solid rgba(232,176,74,.6); background: none; color: #f6d98b; border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; }
         .bs-chat__typing { display: inline-flex !important; gap: 4px; }
         .bs-chat__typing i { width: 6px; height: 6px; border-radius: 50%; background: #e6dcc6; animation: bsdot 1s infinite ease-in-out; }

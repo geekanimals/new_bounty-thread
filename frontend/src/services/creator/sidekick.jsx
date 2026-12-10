@@ -107,7 +107,7 @@ const I = {
   thanks: [/\b(thanks|thank you|thx|ty|shukriya|dhanyavad|great|awesome|nice|ok thanks)\b/],
   who: [/\b(who are you|what are you|your name|tum kaun|aap kaun|kya kar sakte|what can you do|help me|madad)\b/],
   todo: ["attention", "pending", "to do", "todo", "next step", "what next", "next move", "need to do", "action", "kya karna", "aage kya", "baki", "baaki", "kaam"],
-  find: [/^\s*(campaigns?|kaun ?sa campaign|campaign\??)\s*$/, "which campaign", "find", "campaigns for me", "new campaign", "open campaign", "available", "match", "suggest", "recommend", "discover", "koi campaign", "campaign dikhao", "campaign batao", "naye campaign", "latest campaign"],
+  find: [/^\s*(campaigns?|kaun ?sa campaign|campaign\??)\s*$/, "which campaign", "find", "campaigns for me", "new campaign", "open campaign", "available campaign", "suggest campaign", "suggest a campaign", "recommend campaign", "discover", "koi campaign", "campaign dikhao", "campaign batao", "naye campaign", "latest campaign"],
   apply: [/\bapply\b/, "apply karo", "apply kar", "join campaign", "participate"],
   status: ["status", "my campaign", "meri campaign", "mere campaign", "update", "selected", "select hua", "shortlist", "result", "kab tak", "approved"],
   profile: ["profile", "complete my", "finish", "percent", "%", "checklist"],
@@ -129,7 +129,7 @@ const I = {
   withdraw: ["cancel", "withdraw", "leave campaign", "not interested", "quit", "back out", "nahi karna"],
   stop: ["stop messages", "stop whatsapp", "unsubscribe", "too many messages", "spam"],
   support: ["support", "contact", "email", "human", "team", "complaint", "problem", "issue", "help desk", "baat karni"],
-  grow: ["grow", "followers", "more views", "views", "reach", "engagement", "viral", "what should i post", "what to post", "kya post", "post ideas", "reel ideas", "content tips"],
+  grow: ["grow", "tips", "tip ", "advice", "followers", "more views", "views", "reach", "engagement", "viral", "what should i post", "what to post", "kya post", "post ideas", "reel ideas", "content tips"],
   account: ["delete account", "delete my", "logout", "log out", "sign out", "download my data"],
 };
 const detect = (q) => Object.keys(I).filter((k) => has(q, I[k]));
@@ -369,6 +369,7 @@ function fromBot(reply) {
     .replace(/\.?\s*reply \*?TEAM\*?( if you still need a person| to talk to a person)?\.?/gi, ". Need a person? Message the team in your Inbox.")
     .replace(/\n*_?Geek Bot ·[^\n]*_?\s*$/g, "")
     .replace(/\n*_?Reply \*?MENU\*? (for more|to see all) options\._?/g, "")
+    .replace(/\n*Reply with the number\.?/gi, "")
     .replace(/reply \*TEAM\*/gi, "message the team in your Inbox")
     .replace(/the WhatsApp number you are messaging from/gi, "your WhatsApp number")
     .replace(/arrives in this chat/gi, "arrives on WhatsApp")
@@ -418,15 +419,33 @@ async function askBot(raw, history) {
     const d = r && (r.data || r);
     if (!d || !d.ok || !d.send || !d.reply) return null;
     botSess = d.state ? { state: d.state, option: d.option ?? null } : null;
-    if (d.handoff) return { text: "Sure — the team will help you with this. Please send them a message in your Inbox and someone will reply shortly.", links: [{ label: "Inbox", href: "/creator/messages" }] };
+    if (d.handoff) {
+      lastOpts = [];
+      return { text: "Sure — the team will help you with this. Please send them a message in your Inbox and someone will reply shortly.", links: [{ label: "Inbox", href: "/creator/messages" }] };
+    }
     // 10 Dec 2026: AI ne jawab diya ho ("unknown+ai") to wahi dikhao — pehle ye bhi phenk dete the, isliye Rumi "I'm not sure" bolta tha
     const ai = !!d.ai || /\+ai$/.test(String(d.intent || ""));
     if (!ai && ["unknown", "ack", "ignore", "greet"].includes(String(d.intent || ""))) return null;
-    return fromBot(d.reply);
+    // WhatsApp jaisa menu: list ki rows / buttons → tap wale options (tap = wahi title bot ko wapas)
+    const ui = d.ui && typeof d.ui === "object" ? d.ui : null;
+    let options = [];
+    let base = d.reply;
+    if (ui && ui.type === "list") {
+      base = ui.body || d.reply;
+      options = (ui.sections || []).flatMap((x) => x.rows || []).filter((r) => !SITE_SKIP.test(r.title || "")).map((r) => ({ t: String(r.title || ""), d: String(r.description || "") }));
+    } else if (ui && ui.type === "buttons") {
+      base = ui.body || d.reply;
+      options = (ui.buttons || []).map((b) => ({ t: String(b.title || "") }));
+    } else if (ui && ui.type === "cta") base = (ui.body || d.reply) + "\n" + (ui.url || "");
+    lastOpts = options.map((o) => o.t.toLowerCase());
+    return { ...fromBot(base), options };
   } catch {
     return null;
   }
 }
+// site par already login — WhatsApp menu ki "Login / OTP" aur "Join Bounty" rows yahan bekaar
+const SITE_SKIP = /^(login \/ otp help|join bounty)$/i;
+let lastOpts = []; // pichhle jawab ke options — creator ne inme se kuch tap/type kiya to seedha bot (wahi menu aage)
 
 export async function askSidekick(text, { history = [], name = "" } = {}) {
   const raw = String(text || "").trim();
@@ -437,19 +456,24 @@ export async function askSidekick(text, { history = [], name = "" } = {}) {
   const it = detect(q);
   try {
     if (!raw) return { text: "", suggest: MENU(h) };
-    if (it.includes("hello") && raw.split(/\s+/).length <= 3)
-      return { text: T(`Hey ${first || "dost"}! 👋 Main ${name || "aapka sidekick"} hoon — campaign dhundna, apply karna, status, brief, payment, profile — kuch bhi pucho.`, `Hey ${first || "there"}! 👋 I'm ${name ? name + ", your sidekick" : "your sidekick"} — finding and applying to campaigns, status, briefs, payments, your profile — ask me anything.`, h), suggest: MENU(h) };
-    if (it.includes("thanks") && raw.split(/\s+/).length <= 4) return { text: T("Koi baat nahi! 🌿 Aur kuch?", "Anytime! 🌿 Anything else?", h), suggest: MENU(h) };
+    // pichhle menu ka option tap / type kiya (ya number) → seedha bot, taaki WhatsApp jaisa agla step aaye
+    const pickedOpt = lastOpts.length && (lastOpts.includes(raw.toLowerCase()) || /^\d{1,2}$/.test(raw));
+    if (pickedOpt) {
+      const b = await askBot(raw, history);
+      if (b) return { ...b, suggest: b.options && b.options.length ? [] : MENU(h) };
+    }
+    if (it.includes("grow") && !it.includes("pay") && !it.includes("find")) return { ...FAQ.grow(h), options: [{ t: "Find campaigns for me" }, { t: "Main menu" }] };
+
     if (it.includes("who")) return { text: T(`Main ${name || "aapka Bounty sidekick"} hoon. Main aapke asli campaigns aur profile dekh ke batata hoon: kya karna baaki hai, kaunse campaign aapke liye sahi hain (yahin se apply bhi), har campaign ka status, brief, deadline, courier, payment aur profile kaise poora karna hai.`, `I'm ${name ? name + ", your Bounty sidekick" : "your Bounty sidekick"}. I look at your real campaigns and profile and tell you what's left to do, which campaigns fit you (and apply right here), each campaign's status, brief, deadline, courier, payment and how to finish your profile.`, h), suggest: MENU(h) };
 
     if (it.includes("apply") && !it.includes("eligible")) return await answerApply(q, h);
     if (it.includes("find")) return await answerFind(q, h);
     if (it.includes("todo")) return await answerTodo(h);
 
-    if (it.includes("grow") && !it.includes("pay")) return { ...FAQ.grow(h), suggest: MENU(h) };
-    // baaki sawal pehle WhatsApp bot ke dimaag se (wahi jawab jo WhatsApp par milta)
+    // baaki sab pehle WhatsApp bot ke dimaag se — wahi menu, options aur jawab jo WhatsApp par milta
     const viaBot = await askBot(raw, history);
-    if (viaBot) return { ...viaBot, suggest: MENU(h) };
+    if (viaBot) return { ...viaBot, suggest: viaBot.options && viaBot.options.length ? [] : MENU(h) };
+    if (it.includes("thanks") && raw.split(/\s+/).length <= 4) return { text: T("Koi baat nahi! 🌿 Aur kuch?", "Anytime! 🌿 Anything else?", h), suggest: MENU(h) };
     if (it.includes("stop")) return FAQ.stop(h);
     if (it.includes("account")) return FAQ.account(h);
     if (it.includes("how") && !findByName(q, await loadMine())) return FAQ.how(h);
