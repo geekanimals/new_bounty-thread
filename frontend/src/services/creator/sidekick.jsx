@@ -107,7 +107,7 @@ const I = {
   thanks: [/\b(thanks|thank you|thx|ty|shukriya|dhanyavad|great|awesome|nice|ok thanks)\b/],
   who: [/\b(who are you|what are you|your name|tum kaun|aap kaun|kya kar sakte|what can you do|help me|madad)\b/],
   todo: ["attention", "pending", "to do", "todo", "next step", "what next", "next move", "need to do", "action", "kya karna", "aage kya", "baki", "baaki", "kaam"],
-  find: ["find", "campaigns for me", "new campaign", "open campaign", "available", "match", "suggest", "recommend", "discover", "koi campaign", "campaign dikhao", "campaign batao", "naye campaign", "latest campaign"],
+  find: [/^\s*(campaigns?|kaun ?sa campaign|campaign\??)\s*$/, "which campaign", "find", "campaigns for me", "new campaign", "open campaign", "available", "match", "suggest", "recommend", "discover", "koi campaign", "campaign dikhao", "campaign batao", "naye campaign", "latest campaign"],
   apply: [/\bapply\b/, "apply karo", "apply kar", "join campaign", "participate"],
   status: ["status", "my campaign", "meri campaign", "mere campaign", "update", "selected", "select hua", "shortlist", "result", "kab tak", "approved"],
   profile: ["profile", "complete my", "finish", "percent", "%", "checklist"],
@@ -129,6 +129,7 @@ const I = {
   withdraw: ["cancel", "withdraw", "leave campaign", "not interested", "quit", "back out", "nahi karna"],
   stop: ["stop messages", "stop whatsapp", "unsubscribe", "too many messages", "spam"],
   support: ["support", "contact", "email", "human", "team", "complaint", "problem", "issue", "help desk", "baat karni"],
+  grow: ["grow", "followers", "more views", "views", "reach", "engagement", "viral", "what should i post", "what to post", "kya post", "post ideas", "reel ideas", "content tips"],
   account: ["delete account", "delete my", "logout", "log out", "sign out", "download my data"],
 };
 const detect = (q) => Object.keys(I).filter((k) => has(q, I[k]));
@@ -241,8 +242,21 @@ async function answerStatus(q, h) {
   const one = findByName(q, mine);
   const list = one ? [one] : mine.filter(isLive).slice(0, 5);
   if (!list.length) {
+    // chal nahi raha — par jo applications ruki / band hain wo bhi saaf batao (pehle sirf "0 completed 🎉" aata tha)
     const done = mine.filter((m) => m.stage === "completed").length;
-    return { text: T(`Abhi koi campaign chal nahi raha. ${done} campaign complete ho chuke hain 🎉`, `No campaign is running right now. ${done} campaign${done === 1 ? " is" : "s are"} completed 🎉`, h), links: [{ label: "My campaigns", href: "/creator/my-campaigns" }] };
+    const rest = mine.filter((m) => m.stage !== "completed").slice(0, 4);
+    const why = (m) => (String(m.stage) === "ineligible" ? "on hold — it needs something your profile doesn't match yet (open it to see what)" : DECLINED.includes(m.stage) ? "not selected this time" : noteOf(m));
+    const lines = [
+      "No campaign is running right now.",
+      ...rest.map((m) => `• **${titleOf(m)}** — ${why(m)}`),
+      done ? `You've completed ${done} campaign${done === 1 ? "" : "s"} so far 🎉` : "",
+      "New campaigns are added every week — want me to find ones that fit you?",
+    ].filter(Boolean);
+    return {
+      text: T(lines.join("\n"), lines.join("\n"), h),
+      links: [...rest.slice(0, 2).map((m) => ({ label: nameOf(m), href: stepHref(m) })), { label: "My campaigns", href: "/creator/my-campaigns" }],
+      suggest: ["Find campaigns for me", "How do I finish my profile?"],
+    };
   }
   return {
     text: list.map((m) => `• **${titleOf(m)}** — ${DECLINED.includes(m.stage) ? T("is baar select nahi hua", "not selected this time", h) : noteOf(m)}`).join("\n"),
@@ -308,6 +322,10 @@ const FAQ = {
   whatsapp: (h) => ({ text: T("Login WhatsApp OTP se hota hai. Number badalna ho to Profile → Contact mein naya number OTP se link karo.", "You sign in with a WhatsApp OTP. To change your number, link the new one in Profile → Contact with an OTP.", h), links: [{ label: "Contact details", href: "/creator/profile/contact" }] }),
   support: (h) => ({ text: T(`Team se baat karni hai? Inbox mein message karo ya email karo: **${SUPPORT}**. Campaign wale WhatsApp message pe reply bhi team tak pahunchta hai.`, `Need the team? Message us in your Inbox or email **${SUPPORT}**. Replies to campaign WhatsApp messages also reach the team.`, h), links: [{ label: "Inbox", href: "/creator/messages" }] }),
   account: (h) => ({ text: T("Logout, data download aur account delete — sab **Settings** mein hai.", "Log out, download your data and delete your account — all in **Settings**.", h), links: [{ label: "Settings", href: "/creator/settings" }] }),
+  grow: (h) => ({
+    text: T("", "Here's what grows an account fastest:\n1. **Post reels regularly** — 3–4 a week beats one perfect video a month\n2. **Hook in the first 2 seconds** — start with the result, a question or a bold line\n3. **Pick 1–2 topics** and stick to them so people know why to follow you\n4. **Use trending audio** and reply to comments in the first hour\n5. **Collab posts** with brands and other creators put you in front of new people\n\nEvery Bounty campaign is also a reel for your page — apply to the ones that fit.", h),
+    links: [{ label: "Discover", href: "/creator/discover" }, { label: "My analytics", href: "/creator/analytics" }],
+  }),
   mediakit: (h) => ({ text: T("Media kit behtar karne ke liye: 1–2 best posts pin karo, bio aur city daalo, rate card bharo. Brands saaf media kit wale creators ko zyada kholte hain.", "To improve your media kit: pin your 1–2 best posts, add a bio and city, and fill your rate card. Brands open clear media kits far more often.", h), links: [{ label: "Media kit", href: "/creator/media-kit" }] }),
 };
 
@@ -321,11 +339,20 @@ const MENU = (h) => [T("Mujhe kya karna hai?", "What needs my attention?", h), T
  * 7 Dec 2026: campaign / payment / courier / video / post / OTP / Instagram jaise sawal wahi bot answer karta hai
  * jo WhatsApp par — creator ka asli data, Hinglish samajhta hai, jawab saaf English mein. Na chale to purane rules. */
 let botSess = null; // bot ka "kaunsi campaign?" wala sawal yaad (state / option)
-const SITE = /https?:\/\/bounty\.geekcreativeagency\.com(\/[^\s)]*)?/g;
+const SITE = /https?:\/\/bounty\.geekcreativeagency\.com(\/[^\s)]*[^\s).,!?])?/g; // aakhri "." link mein nahi
 const linkLabel = (path) =>
   path === "/creator" ? "Open Bounty" : /#brief/.test(path) ? "Read brief" : /\/agreement/.test(path) ? "Sign agreement" : /\/address/.test(path) ? "Confirm address" : /\/revision/.test(path) ? "Upload revised video" : /\/draft/.test(path) ? "Upload video"
   : /\/post/.test(path) ? "Add post link" : /payments/.test(path) ? "Payments" : /profile\/instagram/.test(path) ? "Connect Instagram" : /profile/.test(path) ? "My profile"
   : /discover\/[0-9a-f-]{36}/.test(path) ? "View campaign" : /discover|explore/.test(path) ? "Discover" : /my-campaigns\/[0-9a-f-]{8}/.test(path) ? "Open campaign" : /my-campaigns/.test(path) ? "My campaigns" : "Open";
+const STAGE_TXT = {
+  ineligible: "on hold — the campaign needs something your profile doesn't match yet (open it to see what)",
+  applied: "submitted — the team is reviewing it", eligible: "submitted — the team is reviewing it", shortlisted: "shortlisted 🙌",
+  sent_to_brand: "with the brand for selection", brand_confirmed: "approved by the brand 🎉", accepted: "approved 🎉",
+  contract_sent: "waiting for you to sign the agreement", contract_signed: "signed — next, confirm your address",
+  address_confirmed: "confirmed — your product will be shipped soon", product_sent: "on the way — your product has been shipped",
+  content_created: "waiting for your video", content_submitted: "under review — your video is submitted", changes_requested: "waiting for changes to your video",
+  content_approved: "approved — time to post it", published: "live — your post is up", completed: "completed ✅",
+};
 function fromBot(reply) {
   const links = [];
   const add = (href, label) => {
@@ -334,6 +361,12 @@ function fromBot(reply) {
   };
   const clean = (x) => String(x || "").replace(/^[\s•\-–]+/, "").replace(/\*/g, "").replace(/[:\s]+$/, "").trim();
   const lines = String(reply || "")
+    .replace(/^\s*(hi|hello|hey|namaste)\s+[^,\n!]{1,40}[,!]\s*/i, "") // chat mein har baar "Hi Shivam," robot jaisa lagta tha
+    // kachchi stage ("ineligible", "sent_to_brand") → aam English
+    .replace(/your (current )?(step|status|stage) is \*?([a-z_]+)\*?/gi, (m, _c, _w, st) => (STAGE_TXT[st.toLowerCase()] ? `it's ${STAGE_TXT[st.toLowerCase()]}` : m))
+    .replace(/(on|from) this WhatsApp number/gi, "on your account")
+    .replace(/If you worked with us from a different number, please message us from that number so I can check it\.?/gi, "If you worked with us from another number, tell the team in your Inbox and they'll link it.")
+    .replace(/\.?\s*reply \*?TEAM\*?( if you still need a person| to talk to a person)?\.?/gi, ". Need a person? Message the team in your Inbox.")
     .replace(/\n*_?Geek Bot ·[^\n]*_?\s*$/g, "")
     .replace(/\n*_?Reply \*?MENU\*? (for more|to see all) options\._?/g, "")
     .replace(/reply \*TEAM\*/gi, "message the team in your Inbox")
@@ -347,7 +380,11 @@ function fromBot(reply) {
     if (!m) { out.push(ln); continue; }
     const url = m[0], path = url.replace(/^https?:\/\/bounty\.geekcreativeagency\.com/, "") || "/creator";
     const before = ln.slice(0, ln.indexOf(url)), after = ln.slice(ln.indexOf(url) + url.length);
-    if (clean(after)) {
+    if (clean(after) && !clean(before)) {
+      // link line ke shuru mein, baad mein naya sentence ("<link>. Need a person?…") → link button, sentence alag
+      add(path);
+      out.push(after.replace(/^[\s.,:;]+/, ""));
+    } else if (clean(after)) {
       // link sentence ke beech mein ("Open <link> and enter…") → "the link below"
       add(path);
       out.push(before + "the link below" + after);
@@ -368,8 +405,12 @@ function fromBot(reply) {
     .replace(/[ \t]+\n/g, "\n")
     .replace(/(here|below|link):[ \t]*$/gim, "$1 👇")
     .replace(/\n{3,}/g, "\n\n")
+    .replace(/\b(?:here:?|at)\s+the link below/g, "using the link below")
+    .replace(/the link below\s+(?=[A-Z])/g, "the link below 👇 ")
+    .replace(/\.\s*\./g, ".")
+    .replace(/(below|here)\s*\.\s*Need a person/g, "$1 👇 Need a person")
     .trim();
-  return { text: t, links: links.slice(0, 5) };
+  return { text: t.charAt(0).toUpperCase() + t.slice(1), links: links.slice(0, 5) };
 }
 async function askBot(raw, history) {
   try {
@@ -378,7 +419,9 @@ async function askBot(raw, history) {
     if (!d || !d.ok || !d.send || !d.reply) return null;
     botSess = d.state ? { state: d.state, option: d.option ?? null } : null;
     if (d.handoff) return { text: "Sure — the team will help you with this. Please send them a message in your Inbox and someone will reply shortly.", links: [{ label: "Inbox", href: "/creator/messages" }] };
-    if (["unknown", "ack", "ignore", "greet"].includes(String(d.intent || "").replace("+ai", ""))) return null;
+    // 10 Dec 2026: AI ne jawab diya ho ("unknown+ai") to wahi dikhao — pehle ye bhi phenk dete the, isliye Rumi "I'm not sure" bolta tha
+    const ai = !!d.ai || /\+ai$/.test(String(d.intent || ""));
+    if (!ai && ["unknown", "ack", "ignore", "greet"].includes(String(d.intent || ""))) return null;
     return fromBot(d.reply);
   } catch {
     return null;
@@ -403,6 +446,7 @@ export async function askSidekick(text, { history = [], name = "" } = {}) {
     if (it.includes("find")) return await answerFind(q, h);
     if (it.includes("todo")) return await answerTodo(h);
 
+    if (it.includes("grow") && !it.includes("pay")) return { ...FAQ.grow(h), suggest: MENU(h) };
     // baaki sawal pehle WhatsApp bot ke dimaag se (wahi jawab jo WhatsApp par milta)
     const viaBot = await askBot(raw, history);
     if (viaBot) return { ...viaBot, suggest: MENU(h) };
