@@ -1,40 +1,42 @@
 /*
- * Dream Life — "pehle socho": Sprout ke 6 sawaal (tiles, ek screen par ek).
+ * Dream Life — "pehle socho": sidekick ke 7 sawaal (tiles, ek screen par ek).
+ * Har option ka r = sidekick ka chhota reaction (agle sawaal ke upar dikhta hai) — curiosity bani rahe.
  * key = save_dream_answers ki key. single = ek tap; multi = max tak chuno.
  */
 export const QUESTIONS = [
   {
     key: "day_where",
     kind: "single",
-    title: "Picture a perfect day, one year from now.",
-    sub: "Where do you wake up?",
+    title: "Close your eyes for a second… It's one year from now and you wake up on a perfect day.",
+    sub: "Where are you?",
     options: [
-      { v: "home", icon: "🏡", t: "My own home & setup" },
-      { v: "mountains", icon: "🏔️", t: "In the mountains" },
-      { v: "beach", icon: "🏖️", t: "By the beach" },
-      { v: "city", icon: "🌆", t: "In a new city" },
-      { v: "abroad", icon: "✈️", t: "Somewhere abroad" },
+      { v: "home", icon: "🏡", t: "My own home & setup", r: "Your own space, your own rules — love it. 🏡" },
+      { v: "mountains", icon: "🏔️", t: "In the mountains", r: "Mountains! ❄️ Fresh air and slow mornings." },
+      { v: "beach", icon: "🏖️", t: "By the beach", r: "Salt in the air, sun on your face — a beach soul! 🌊" },
+      { v: "city", icon: "🌆", t: "In a new city", r: "A new city buzzing around you — adventurer energy! 🌆" },
+      { v: "abroad", icon: "✈️", t: "Somewhere abroad", r: "Passport stamps! ✈️ Big dreams — I like it." },
     ],
   },
   {
     key: "day_doing",
     kind: "single",
-    title: "And what are you doing that day?",
-    sub: "Pick the one that feels most like you.",
+    title: "Okay, you're there. What are you doing?",
+    sub: "Pick the one that made you smile.",
     options: [
-      { v: "creating", icon: "🎬", t: "Shooting content I love" },
-      { v: "travelling", icon: "🧳", t: "Exploring a new place" },
-      { v: "family", icon: "👨‍👩‍👧", t: "Time with family" },
-      { v: "own_thing", icon: "🚀", t: "Running my own thing" },
-      { v: "learning", icon: "📚", t: "Learning something new" },
+      { v: "creating", icon: "🎬", t: "Shooting content I love", r: "Making things you love — that's the creator heart. 🎬" },
+      { v: "travelling", icon: "🧳", t: "Exploring a new place", r: "Exploring — every corner is a story. 🧳" },
+      { v: "family", icon: "👨‍👩‍👧", t: "Time with my family", r: "Time with your people. Nothing beats that. ❤️" },
+      { v: "own_thing", icon: "🚀", t: "Running my own thing", r: "Your own thing — boss mode! 🚀" },
+      { v: "learning", icon: "📚", t: "Learning something new", r: "A curious mind — the best kind. 📚" },
     ],
   },
   {
     key: "joy",
     kind: "multi",
     max: 3,
-    title: "What makes you happiest?",
-    sub: "Pick up to 3.",
+    title: "Now tell me — what makes you lose track of time?",
+    sub: "Pick up to 3 things that make you happiest.",
+    r: "Noted — those are your happy places. ✨",
     options: [
       { v: "create", icon: "🎥", t: "Creating content" },
       { v: "travel", icon: "🗺️", t: "Travelling" },
@@ -50,8 +52,9 @@ export const QUESTIONS = [
     key: "blocker",
     kind: "multi",
     max: 2,
-    title: "What's holding you back right now?",
-    sub: "Be honest — pick up to 2. This stays with you.",
+    title: "Be real with me (only I'll know 😉) — what's stopping you today?",
+    sub: "Pick up to 2. We'll plan around them.",
+    r: "Thanks for being honest — that's the bravest step. 💪",
     options: [
       { v: "money", icon: "💰", t: "Money" },
       { v: "time", icon: "⏰", t: "Time" },
@@ -65,29 +68,30 @@ export const QUESTIONS = [
     key: "no_limits",
     kind: "single",
     text: "no_limits_text",
-    title: "If money and time were no problem…",
-    sub: "…what would you do first?",
+    title: "Magic wand time 🪄 Money and time are no problem…",
+    sub: "…what's the FIRST thing you'd do?",
     options: [
-      { v: "big_trip", icon: "🌍", t: "Take a big trip" },
-      { v: "studio", icon: "🎙️", t: "Build my own studio" },
-      { v: "full_time", icon: "📈", t: "Become a full-time creator" },
-      { v: "own_brand", icon: "🛍️", t: "Start my own brand" },
-      { v: "gift_family", icon: "🎁", t: "Gift something big to my family" },
-      { v: "give_back", icon: "🌱", t: "Help my community" },
+      { v: "big_trip", icon: "🌍", t: "Take a big trip", r: "A big trip! Let's make it real. 🌍" },
+      { v: "studio", icon: "🎙️", t: "Build my own studio", r: "Your own studio — I can already see it. 🎙️" },
+      { v: "full_time", icon: "📈", t: "Become a full-time creator", r: "Full-time creator! Let's build the path. 📈" },
+      { v: "own_brand", icon: "🛍️", t: "Start my own brand", r: "Your own brand — founder vibes! 🛍️" },
+      { v: "gift_family", icon: "🎁", t: "Gift something big to my family", r: "Aww 🥹 Your family is lucky to have you." },
+      { v: "give_back", icon: "🌱", t: "Help my community", r: "A big heart — that's rare and beautiful. 🌱" },
     ],
   },
   {
     key: "brands",
     kind: "brands",
     max: 3,
-    title: "Which brand would make you say “I actually did it”?",
-    sub: "Pick up to 3 — we'll add them to your dream brands.",
+    title: "Imagine a DM from a brand that makes you scream “I did it!” 📩",
+    sub: "Which ones? Pick up to 3 — they go on your dream brand list.",
+    r: "Saved — I'll keep an eye out for these. 👀",
   },
   {
     key: "plan",
     kind: "plan",
-    title: "Last one — how much can you give it?",
-    sub: "So the plan is realistic for you.",
+    title: "Last one, promise! How much time can you give your dream?",
+    sub: "Even 2 hours a week counts.",
     time: [
       { v: "2", t: "~2 hrs a week" },
       { v: "5", t: "~5 hrs a week" },
@@ -102,5 +106,12 @@ export const QUESTIONS = [
 ];
 
 const ALL = Object.fromEntries(QUESTIONS.filter((q) => q.options).flatMap((q) => q.options.map((o) => [q.key + ":" + o.v, o])));
-/** jawab ka label (Sprout ke "soch raha hoon" lines ke liye) */
+/** jawab ka label (sidekick ke "soch raha hoon" lines ke liye) */
 export const labelOf = (key, v) => (ALL[key + ":" + v] || {}).t || "";
+/** sawaal ke jawab par sidekick ka reaction (agle sawaal ke upar) */
+export const reactionOf = (q, val) => {
+  if (!q) return "";
+  if (q.kind === "single") return (q.options.find((o) => o.v === val) || {}).r || "";
+  if (Array.isArray(val) ? val.length : val) return q.r || "";
+  return "";
+};

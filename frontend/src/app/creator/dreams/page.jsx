@@ -168,17 +168,22 @@ export default function MyDreams() {
       <h1 className="bx-title dr-title">My Dreams ⭐</h1>
       <p className="bx-lede dr-lede">Big dreams. Real steps. Your journey.</p>
 
-      {/* Dream Life (pilot) — Sprout ke saath socho, phir Dream Board */}
-      {dlOn && (
+      {/* Dream Life (pilot): ek hi shuruaat — sapna nahi to sirf "find your dream" card (khud likhne ka chhota link); sapne hon to Dream Board mein chhota "Rethink" */}
+      {dlOn && !list.length && !dreams.loading && (
         <section className="dr-card dr-think">
           <img src={getSidekick(sess.sidekick).img} alt="" />
           <span className="dr-think__mid">
-            <strong>{thought ? "Want to rethink your dreams?" : "Not sure what to dream? Let's think together."}</strong>
-            <small>{thought ? `${getSidekick(sess.sidekick).name} can suggest new dreams from fresh answers.` : `7 quick taps with ${getSidekick(sess.sidekick).name} — then a Dream Board made for you. Only you see it.`}</small>
+            <strong>{thought ? "Let's find your dream again" : "Let's find your dream together 🌱"}</strong>
+            <small>{`A few quick taps with ${getSidekick(sess.sidekick).name} — then a Dream Board made for you, with real steps. Only you see it.`}</small>
           </span>
-          <button type="button" className="dr-cream dr-cream--gold" onClick={() => setThink(true)}>
-            {thought ? "Think again" : "Start 🌱"}
-          </button>
+          <span className="dr-think__go">
+            <button type="button" className="dr-cream dr-cream--gold" onClick={() => setThink(true)}>
+              Start 🌱
+            </button>
+            <button type="button" className="dr-link dr-think__own" onClick={() => { setErr(""); setEdit(blank("travel")); }}>
+              or add one yourself
+            </button>
+          </span>
         </section>
       )}
       {showThink && (
@@ -204,6 +209,7 @@ export default function MyDreams() {
       )}
 
       {/* Dream Board */}
+      {!(dlOn && !list.length && !dreams.loading) && (
       <section className="dr-card dr-hero">
         <span className="dr-hero__icon" aria-hidden>🌿</span>
         <span className="dr-hero__mid">
@@ -215,7 +221,13 @@ export default function MyDreams() {
         <button type="button" className="dr-cream" onClick={() => { setErr(""); setEdit(blank(filter !== "all" && filter !== "brand" ? filter : "travel")); }}>
           + Add a dream
         </button>
+        {dlOn && list.length > 0 && (
+          <button type="button" className="dr-rethink" onClick={() => setThink(true)}>
+            🌱 Rethink with {getSidekick(sess.sidekick).name}
+          </button>
+        )}
       </section>
+      )}
 
       {/* Categories */}
       <p className="dr-label">— My dreams —</p>
@@ -259,6 +271,8 @@ export default function MyDreams() {
         <p className="dr-empty">Loading your dreams…</p>
       ) : dreams.error && !list.length ? (
         <p className="dr-empty">Couldn&apos;t load your dreams — please refresh the page.</p>
+      ) : !shown.length && dlOn && !list.length ? (
+        <p className="dr-empty">Your dreams will show up here.</p>
       ) : !shown.length ? (
         <div className="dr-card dr-emptycard">
           <p>{filter === "all" ? "No dreams yet. Add your first one — a trip, a skill, a money goal or something you want to buy." : `No ${catOf(filter).t.toLowerCase()} dreams yet.`}</p>
@@ -444,7 +458,7 @@ export default function MyDreams() {
         .dr-title { margin-bottom: 2px; }
         .dr-lede { margin-bottom: 16px; }
         .dr-card { border-radius: 16px; background: #fbf1dc; border: 1px solid #e6d5ae; color: #14231a; box-shadow: 0 12px 24px -20px rgba(0,0,0,.45); }
-        .dr-hero { display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: #123524; border-color: rgba(232,176,74,.55); color: #fbf3e2; }
+        .dr-hero { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 16px 18px; background: #123524; border-color: rgba(232,176,74,.55); color: #fbf3e2; }
         .dr-hero__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(251,243,226,.1); font-size: 26px; flex-shrink: 0; }
         .dr-hero__mid { flex: 1; min-width: 0; }
         .dr-hero strong { display: block; font-family: var(--bx-serif); font-size: 20px; font-weight: 600; color: #fbf3e2; }
@@ -454,8 +468,11 @@ export default function MyDreams() {
         .dr-think__mid { flex: 1; min-width: 0; }
         .dr-think__mid strong { display: block; font-family: var(--bx-serif); font-size: 17px; font-weight: 600; line-height: 1.25; }
         .dr-think__mid small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; color: rgba(251,243,226,.85); }
+        .dr-think__go { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+        .dr-think__own { border: 0; background: none; color: rgba(251,243,226,.8) !important; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+        .dr-rethink { flex-basis: 100%; margin-top: 4px; border: 0; background: none; padding: 0; text-align: left; color: #f6d98b; font-family: var(--bx-jak); font-size: 13px; font-weight: 700; cursor: pointer; }
         .dr-cream--gold { background: #e8b04a !important; color: #14231a !important; }
-        @media (max-width: 767px) { .dr-think { flex-wrap: wrap; } .dr-think .dr-cream { width: 100%; justify-content: center; } }
+        @media (max-width: 767px) { .dr-think { flex-wrap: wrap; } .dr-think__go { width: 100%; } .dr-think .dr-cream { width: 100%; justify-content: center; } }
         .dr-cream { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: #fbf3e2; color: #14231a; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 700; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
         .dr-cream--dark { background: #123524; color: #fbf3e2; }
         .dr-cream:disabled { opacity: .6; cursor: default; }

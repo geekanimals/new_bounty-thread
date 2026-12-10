@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { DREAM_BRANDS } from "@/components/creator/data";
 import { saveDream, saveDreamAnswers, addDreamBrand, errText } from "@/services/creator";
-import { QUESTIONS, labelOf } from "./questions";
+import { QUESTIONS, labelOf, reactionOf } from "./questions";
+import { DETAILS, detailKeyOf, detailReaction, applyDetail } from "./details";
 import { suggestDreams, thinkingLines } from "./suggest";
 
 const ICON = { travel: "✈️", money: "💰", things: "🎁", skill: "📚", lifestyle: "🏡" };
@@ -13,20 +14,27 @@ const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /**
  * Dream Life — "Pehle socho, phir Sprout Dream Board banaye" (pilot).
- * intro → 7 sawaal (tiles) → Sprout soch raha hai → 2–3 sapne (badal sakte ho) → Dream Board mein save.
+ * intro → 6–7 sawaal (tiles + reaction) → sidekick soch raha hai → 2–3 sapne chuno → har sapne ki detail → review → Dream Board mein save.
+ * Dream brands onboarding mein chun liye hon to brand wala sawaal nahi aata.
  * Jawab har kadam par private save (api.save_dream_answers), sapne api.save_dream se, brands api.upsert_dream_brand se.
  * props: sk (sidekick), ctx (asli Bounty data), start (pehle ke jawab), haveTitles, haveBrands, onClose, onDone
  */
 export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveBrands = [], onClose, onDone }) {
-  const [step, setStep] = useState(-1); // -1 intro · 0..6 sawaal · 7 soch · 8 suggestions · 9 ho gaya
+  const [step, setStep] = useState(-1); // -1 intro · 0..6 sawaal · 7 soch · 8 sapne chuno · 10 detail · 11 review · 9 ho gaya
   const [a, setA] = useState(() => ({ ...start }));
   const [line, setLine] = useState(0);
   const [picks, setPicks] = useState([]); // suggestions (editable) + on
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [made, setMade] = useState(0);
+  const [react, setReact] = useState(""); // pichhle jawab par sidekick ka reaction
+  const [dIdx, setDIdx] = useState(0); // detail screen: chune sapnon mein kaunsa
+  const [det, setDet] = useState(() => ({ ...(start.details || {}) })); // { travel: {place, with, do}, … }
   const box = useRef(null);
-  const Q = QUESTIONS[step];
+  // jisne onboarding mein dream brands chun liye — brand wala sawaal dobara nahi
+  const QS = haveBrands.length ? QUESTIONS.filter((q) => q.key !== "brands") : QUESTIONS;
+  const Q = step >= 0 && step < QS.length ? QS[step] : null;
+  const chosen = picks.filter((p) => p.on);
 
   // phone ka Back = wizard band (page se bahar nahi)
   const closeRef = useRef(onClose);
@@ -60,6 +68,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   }, [step]);
 
   const keep = (next) => {
+    next = { ...next, details: Object.keys(det).length ? det : undefined };
     const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length)));
     saveDreamAnswers(clean).catch(() => {}); // beech ka save — fail ho to bhi aage chalo
     return clean;
@@ -72,7 +81,8 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
     const n = { ...a, ...patch };
     setA(n);
     keep(n);
-    if (step < QUESTIONS.length - 1) go(step + 1);
+    setReact(reactionOf(Q, n[Q.key]));
+    if (step < QS.length - 1) go(step + 1);
     else think(n);
   };
   const think = (n) => {
@@ -95,8 +105,40 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
     setA({ ...a, [key]: has ? cur.filter((x) => x !== v) : [...cur, v] });
   };
 
+  // chune sapne → har ek ki detail screen → review
+  const toDetails = () => {
+    if (!chosen.length) return setErr("Pick at least one dream — or close and come back anytime.");
+    setDIdx(0);
+    setReact("");
+    go(10);
+  };
+  const dreamNow = chosen[dIdx];
+  const dk = dreamNow ? detailKeyOf(dreamNow, a) : null;
+  const D = dk ? DETAILS[dk] : null;
+  const dv = (dk && det[dk]) || {};
+  const setDv = (k, v) => setDet({ ...det, [dk]: { ...dv, [k]: v } });
+  const togDv = (k, v, max) => {
+    const cur = Array.isArray(dv[k]) ? dv[k] : [];
+    if (!cur.includes(v) && cur.length >= max) return setErr(`Pick up to ${max}.`);
+    setErr("");
+    setDv(k, cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]);
+  };
+  const detailNext = () => {
+    setErr("");
+    setReact(detailReaction(dk, dv));
+    keep(a);
+    if (dIdx < chosen.length - 1) {
+      setDIdx(dIdx + 1);
+      if (box.current) box.current.scrollTop = 0;
+    } else {
+      setReview(chosen.map((d) => ({ ...applyDetail(d, det[detailKeyOf(d, a)] || {}, a), on: true })));
+      go(11);
+    }
+  };
+  const [review, setReview] = useState([]);
+
   const create = async () => {
-    const chosen = picks.filter((p) => p.on && String(p.title || "").trim().length > 1);
+    const chosen = review.filter((p) => p.on && String(p.title || "").trim().length > 1);
     if (!chosen.length) return setErr("Pick at least one dream — or close and come back anytime.");
     setBusy(true);
     setErr("");
@@ -120,26 +162,26 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
     // dream brands → brand wishlist (pehle se ho to chhod do)
     const want = (a.brands || []).filter((b) => !haveBrands.map(norm).includes(norm(b)));
     for (let i = 0; i < want.length; i++) await addDreamBrand(want[i], haveBrands.length + i + 1, { corr: "dreamlife", reload: false }).catch(() => {});
-    await saveDreamAnswers(Object.fromEntries(Object.entries(a).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length))), true).catch(() => {});
+    await saveDreamAnswers(Object.fromEntries(Object.entries({ ...a, details: det }).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length))), true).catch(() => {});
     setBusy(false);
     setMade(n);
     go(9);
   };
 
-  const pct = step < 0 ? 0 : Math.min(100, Math.round(((Math.min(step, QUESTIONS.length) + 1) / (QUESTIONS.length + 1)) * 100));
+  const pct = step < 0 ? 0 : step <= 6 ? Math.round(((step + 1) / (QS.length + 3)) * 100) : step === 10 ? Math.round(((QS.length + 1 + (dIdx + 1) / Math.max(1, chosen.length)) / (QS.length + 3)) * 100) : step === 11 ? 96 : 90;
 
   return (
     <div className="dt" role="dialog" aria-modal="true" aria-label="Think about your dream with Sprout">
       <div className="dt-in" ref={box}>
         <div className="dt-top">
-          {step >= 0 && step <= 6 ? (
-            <button type="button" className="dt-back" onClick={() => go(step - 1)} aria-label="Back">
+          {(step >= 0 && step <= 6) || step === 10 || step === 11 ? (
+            <button type="button" className="dt-back" onClick={() => (step === 10 ? (dIdx > 0 ? setDIdx(dIdx - 1) : go(8)) : step === 11 ? (setDIdx(chosen.length - 1), go(10)) : go(step - 1))} aria-label="Back">
               ←
             </button>
           ) : (
             <span />
           )}
-          {step >= 0 && step <= 8 && (
+          {step >= 0 && step !== 9 && (
             <span className="dt-bar" aria-hidden="true">
               <i style={{ width: `${pct}%` }} />
             </span>
@@ -154,11 +196,11 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             <img className="dt-sk dt-sk--big" src={sk.img} alt="" />
             <h2>Let&apos;s think about your dream first.</h2>
             <p>
-              I&apos;ll ask you 7 quick questions — just tap. Then I&apos;ll suggest a Dream Board made for you, with real steps.
+              I&apos;ll ask you {QS.length} quick questions — just tap. Then a few details about each dream, and I&apos;ll build a Dream Board made for you, with real steps.
             </p>
             <ul className="dt-promise">
               <li>🔒 Only you see your answers — never brands.</li>
-              <li>⏱️ About 2 minutes. Skip anything.</li>
+              <li>⏱️ About 3 minutes. Skip anything.</li>
               <li>✏️ You can change everything later.</li>
             </ul>
             <button type="button" className="dt-go" onClick={() => go(0)}>
@@ -172,6 +214,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             <div className="dt-say">
               <img className="dt-sk" src={sk.img} alt="" />
               <p>
+                {react && <span className="dt-react">{react}</span>}
                 <b>{sk.name}:</b> {Q.title}
               </p>
             </div>
@@ -310,11 +353,108 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
               </div>
             ))}
             {err && <p className="dt-err">{err}</p>}
-            <button type="button" className="dt-go" disabled={busy} onClick={create}>
-              {busy ? "Building your board…" : `Add ${picks.filter((p) => p.on).length || ""} to my Dream Board 🌱`}
+            <button type="button" className="dt-go" disabled={!chosen.length} onClick={toDetails}>
+              {chosen.length ? `Next — tell me a bit more about ${chosen.length === 1 ? "it" : "them"} ✨` : "Pick at least one"}
             </button>
-            <button type="button" className="dt-skip" disabled={busy} onClick={() => go(0)}>
+            <button type="button" className="dt-skip" onClick={() => { setReact(""); go(0); }}>
               Answer again
+            </button>
+          </div>
+        )}
+
+        {step === 10 && D && (
+          <div className="dt-q">
+            <div className="dt-say">
+              <img className="dt-sk" src={sk.img} alt="" />
+              <p>
+                {react && <span className="dt-react">{react}</span>}
+                <b>{sk.name}:</b> {D.title}
+              </p>
+            </div>
+            <p className="dt-sub">
+              Dream {dIdx + 1} of {chosen.length}: <b>{dreamNow.title}</b>
+            </p>
+            {D.fields.map((f) => (
+              <div key={f.k} className="dt-field">
+                <p className="dt-mini">{f.q}</p>
+                {f.kind === "tiles" && (
+                  <div className="dt-tiles">
+                    {f.options.map((o) => (
+                      <button key={o.v} type="button" className={`dt-tile ${dv[f.k] === o.v ? "is-on" : ""}`} onClick={() => setDv(f.k, dv[f.k] === o.v ? "" : o.v)}>
+                        <span className="dt-tile__i">{o.icon}</span>
+                        {o.t || o.v}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {f.kind === "tiles" && f.text && (
+                  <input className="dt-text" value={f.options.some((o) => o.v === dv[f.k]) ? "" : dv[f.k] || ""} maxLength={60} placeholder={f.text} onChange={(e) => setDv(f.k, e.target.value)} />
+                )}
+                {f.kind === "chips" && (
+                  <div className="dt-chips">
+                    {f.options.map((o) => (
+                      <button key={o.v} type="button" className={`dt-chip ${dv[f.k] === o.v ? "is-on" : ""}`} onClick={() => setDv(f.k, dv[f.k] === o.v ? "" : o.v)}>
+                        {o.t}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {f.kind === "multi" && (
+                  <div className="dt-chips">
+                    {f.options.map((o) => (
+                      <button key={o.v} type="button" className={`dt-chip ${(dv[f.k] || []).includes(o.v) ? "is-on" : ""}`} onClick={() => togDv(f.k, o.v, f.max)}>
+                        {o.t}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+            {err && <p className="dt-err">{err}</p>}
+            <button type="button" className="dt-go" onClick={detailNext}>
+              {dIdx < chosen.length - 1 ? "Next dream →" : "Show my Dream Board ✨"}
+            </button>
+            <button type="button" className="dt-skip" onClick={detailNext}>
+              Skip the details
+            </button>
+          </div>
+        )}
+
+        {step === 11 && (
+          <div className="dt-sug">
+            <div className="dt-say">
+              <img className="dt-sk" src={sk.img} alt="" />
+              <p>
+                {react && <span className="dt-react">{react}</span>}
+                <b>{sk.name}:</b> Here&apos;s your Dream Board. Tweak anything — then let&apos;s make it real.
+              </p>
+            </div>
+            {review.map((d, i) => (
+              <div key={d.key} className={`dt-dream ${d.on ? "is-on" : ""}`}>
+                <label className="dt-dream__head">
+                  <input type="checkbox" checked={d.on} onChange={() => setReview(review.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))} />
+                  <span className="dt-dream__i">{ICON[d.category]}</span>
+                  <input className="dt-dream__t" value={d.title} maxLength={80} onChange={(e) => setReview(review.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} aria-label="Dream title" />
+                </label>
+                <p className="dt-why">{d.why}</p>
+                <p className="dt-meta">
+                  {d.target_amount ? `🎯 ${inr(d.target_amount)}` : ""}
+                  {d.target_amount && d.target_date ? " · " : ""}
+                  {d.target_date ? `📅 By ${fmtD(d.target_date)}` : ""}
+                </p>
+                <ol className="dt-steps">
+                  {d.steps.map((s) => (
+                    <li key={s.t} className={s.done ? "is-done" : ""}>
+                      {s.done ? "✓ " : ""}
+                      {s.t}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+            {err && <p className="dt-err">{err}</p>}
+            <button type="button" className="dt-go" disabled={busy || !review.some((x) => x.on)} onClick={create}>
+              {busy ? "Building your board…" : `Add ${review.filter((x) => x.on).length} to my Dream Board 🌱`}
             </button>
           </div>
         )}
@@ -324,7 +464,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             <img className="dt-sk dt-sk--big dt-bob" src={sk.img} alt="" />
             <h2>Your Dream Board is ready! 🎉</h2>
             <p>
-              {made} dream{made === 1 ? "" : "s"} added{(a.brands || []).length ? ` and ${a.brands.length} dream brand${a.brands.length === 1 ? "" : "s"} saved` : ""}. Every campaign you finish moves you closer — tick the steps as you go.
+              {made} dream{made === 1 ? "" : "s"} added{(a.brands || []).length ? ` and ${a.brands.length} dream brand${a.brands.length === 1 ? "" : "s"} saved` : haveBrands.length ? " — your dream brands from sign-up are already saved ✓" : ""}. Every campaign you finish moves you closer — tick the steps as you go.
             </p>
             <button type="button" className="dt-go" onClick={() => shut(onDone)}>
               See my Dream Board
@@ -352,6 +492,12 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
         .dt-say { display: flex; align-items: flex-end; gap: 10px; margin-top: 6px; }
         .dt-say p { margin: 0; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: #fbf1dc; color: #14231a; font-family: var(--bx-serif); font-size: 17px; line-height: 1.35; }
         .dt-say b { color: #b8452f; font-weight: 700; }
+        .dt-react { display: block; margin-bottom: 6px; font-family: var(--bx-jak); font-size: 13.5px; font-weight: 600; font-style: normal; color: #2e6b4a; }
+        .dt-field { margin-bottom: 6px; }
+        .dt-field .dt-tile { flex-direction: row; align-items: center; min-height: 54px; gap: 10px; padding: 10px 12px; }
+        .dt-field .dt-tile__i { font-size: 22px; }
+        .dt-text { width: 100%; height: 44px; margin-top: 10px; padding: 0 14px; border-radius: 12px; border: 1.5px solid rgba(251,243,226,.3); background: rgba(10,34,25,.6); color: #fbf3e2; font-size: 15px; }
+        .dt-sub b { color: #f6d98b; }
         .dt-sub { margin: 12px 0 14px; font-size: 14px; color: rgba(251,243,226,.8); }
         .dt-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .dt-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 92px; padding: 12px; border-radius: 16px; border: 1.5px solid rgba(251,243,226,.22); background: rgba(10,34,25,.55); color: #fbf3e2; font-family: var(--bx-jak); font-size: 14px; font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer; transition: transform .12s, border-color .12s, background .12s; }

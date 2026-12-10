@@ -130,7 +130,7 @@ export default function CreatorHome() {
           <strong>My Dreams</strong>
           {dlInvite && (
             <span className="hh-quest__t">
-              Not sure what to dream? Think it through with {sk.name} — 7 quick taps, only you see it.
+              Not sure what to dream? Let&apos;s find it with {sk.name} — quick taps, only you see it.
             </span>
           )}
           {myDreams.length ? (
