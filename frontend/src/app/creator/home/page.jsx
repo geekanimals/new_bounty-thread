@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers, useMyDreams } from "@/services/creator";
+import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers, useMyDreams, useDreamAccess, useDreamAnswers } from "@/services/creator";
 import { getSidekick } from "@/components/creator/data";
 import { ArrowRight } from "@/components/ui/Icons";
 import { holdSteps } from "@/components/creator/ApplySteps";
@@ -32,6 +32,11 @@ export default function CreatorHome() {
   const dreamsQ = useMyDreams();
   const myDreams = (Array.isArray(dreamsQ.data) ? dreamsQ.data : []).filter((d) => d.status !== "achieved").slice(0, 3);
   const locked = !ig.loading && !ig.acct;
+  // Dream Life (pilot): abhi tak Sprout ke saath socha nahi → home se seedha soch wala flow
+  const dlAccess = useDreamAccess();
+  const dlAns = useDreamAnswers();
+  const dlInvite = !!(dlAccess.data && dlAccess.data.enabled) && !dlAns.loading && !(dlAns.data && dlAns.data.finished_at);
+  const dreamsHref = dlInvite ? "/creator/dreams?think=1" : "/creator/dreams";
 
   const p = prof.data || {};
   const firstName = String((p.personal || {}).first_name || (p.professional || {}).display_name || ig.acct?.name || ig.acct?.username || "").split(" ")[0];
@@ -58,7 +63,7 @@ export default function CreatorHome() {
   const tiles = [
     { k: "camp", icon: "🏆", t: "Campaigns", d: "Find and manage brand work", href: "/creator/discover" },
     { k: "kit", icon: "📸", t: "Media Kit", d: "Your Instagram profile and work", href: "/creator/media-kit" },
-    { k: "dream", icon: "⭐", t: "My Dreams", d: "Your personal dream board", href: "/creator/dreams" },
+    { k: "dream", icon: "⭐", t: "My Dreams", d: dlInvite ? `Think it through with ${sk.name} 🌱` : "Your personal dream board", href: dreamsHref },
     { k: "skills", icon: "📚", t: "My Skills", d: "Build, learn and level up", href: "/creator/profile/skills" },
     { k: "journey", icon: "🏅", t: "My Journey", d: "Achievements and milestones", href: "/creator/dreams#journey" },
     { k: "ask", icon: null, t: `Ask ${sk.name}`, d: "Get help, discover and plan", ask: true },
@@ -119,10 +124,15 @@ export default function CreatorHome() {
       </Link>
 
       {/* Selected dreams */}
-      <Link href="/creator/dreams" className="hh-card hh-dreams">
-        <span className="hh-quest__icon" aria-hidden>⭐</span>
+      <Link href={dreamsHref} className={`hh-card hh-dreams ${dlInvite ? "is-invite" : ""}`}>
+        <span className="hh-quest__icon" aria-hidden>{dlInvite ? "🌱" : "⭐"}</span>
         <span className="hh-quest__mid">
           <strong>My Dreams</strong>
+          {dlInvite && (
+            <span className="hh-quest__t">
+              Not sure what to dream? Think it through with {sk.name} — 7 quick taps, only you see it.
+            </span>
+          )}
           {myDreams.length ? (
             <span className="hh-dreams__row">
               {myDreams.map((d) => (
@@ -131,7 +141,7 @@ export default function CreatorHome() {
                 </span>
               ))}
             </span>
-          ) : (
+          ) : dlInvite ? null : (
             <small>Add your first dream — a trip, a skill, a money goal…</small>
           )}
         </span>
@@ -198,6 +208,8 @@ export default function CreatorHome() {
 
         .hh-adv__sk { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
         .hh-dreams { margin-top: 12px; }
+        .hh-dreams.is-invite { border: 1.5px solid #e8b04a; }
+        .hh-dreams.is-invite .hh-quest__t { display: block; margin-top: 2px; }
         .hh-dreams strong { font-size: 13px; font-family: var(--bx-jak); font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #b8452f; }
         .hh-dreams svg { flex-shrink: 0; color: #2e9c94; }
         .hh-dreams__row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

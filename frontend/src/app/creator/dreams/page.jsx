@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
 import { useMyIg, useMyCampaignRows, useMyProfile, useProfileRequirements, profileProgress, useMyDreams, saveDream, deleteDream, errText, useSession, useDreamAccess, useDreamAnswers } from "@/services/creator";
@@ -29,6 +29,15 @@ const blank = (k = "travel") => ({ category: k, title: "", note: "", target_date
  * Dreams: api.my_dreams / save_dream / delete_dream · Dream brands: profile (api.upsert_dream_brand)
  * Journey badges asli data se: Instagram, profile %, campaigns ki stage, dreams
  */
+const noSub = () => () => {};
+const readThink = () => {
+  try {
+    return new URLSearchParams(window.location.search).get("think") === "1";
+  } catch {
+    return false;
+  }
+};
+
 export default function MyDreams() {
   const dreams = useMyDreams();
   const ig = useMyIg();
@@ -49,6 +58,19 @@ export default function MyDreams() {
   const [think, setThink] = useState(false);
   const dlOn = !!(access.data && access.data.enabled);
   const thought = !!(answers.data && answers.data.finished_at);
+  // home se ?think=1 → access aate hi wizard khud khule; band karne par URL se param hata do (refresh par dobara na khule)
+  const wantThink = useSyncExternalStore(noSub, readThink, () => false);
+  const [thinkDismissed, setThinkDismissed] = useState(false);
+  const showThink = think || (dlOn && wantThink && !thinkDismissed);
+  const endThink = () => {
+    setThink(false);
+    setThinkDismissed(true);
+    const q = new URLSearchParams(window.location.search);
+    if (q.has("think")) {
+      q.delete("think");
+      window.history.replaceState(window.history.state, "", window.location.pathname + (q.toString() ? "?" + q : "") + window.location.hash);
+    }
+  };
 
   const p = prof.data || {};
   const brands = Array.isArray(p.dream_brands) ? p.dream_brands : [];
@@ -159,7 +181,7 @@ export default function MyDreams() {
           </button>
         </section>
       )}
-      {think && (
+      {showThink && (
         <DreamThink
           sk={getSidekick(sess.sidekick)}
           ctx={{ followers: Number(ig.acct?.followers_count) || 0, done: doneN, hasKit: !!ig.acct }}
@@ -167,12 +189,13 @@ export default function MyDreams() {
           haveTitles={list.map((d) => d.title)}
           haveBrands={brands.map((x) => x.submitted_brand_name).filter(Boolean)}
           onClose={() => {
-            setThink(false);
+            endThink();
             answers.reload();
             dreams.reload();
+            prof.reload && prof.reload();
           }}
           onDone={() => {
-            setThink(false);
+            endThink();
             answers.reload();
             dreams.reload();
             prof.reload && prof.reload();

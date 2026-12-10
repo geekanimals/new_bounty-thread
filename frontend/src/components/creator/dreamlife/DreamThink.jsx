@@ -28,11 +28,27 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
   const box = useRef(null);
   const Q = QUESTIONS[step];
 
+  // phone ka Back = wizard band (page se bahar nahi)
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    window.history.pushState({ ...(window.history.state || {}), dreamThink: 1 }, "");
+    const pop = () => closeRef.current();
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
+  // X / Done: apni history entry hata ke band (Back dabane par dobara wizard na aaye)
+  const shut = (fn) => {
+    if (window.history.state && window.history.state.dreamThink) window.history.back();
+    else fn();
+  };
   // body scroll band jab tak khula hai; Esc = band
   useEffect(() => {
     const o = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const k = (e) => e.key === "Escape" && !busy && onClose();
+    const k = (e) => e.key === "Escape" && !busy && shut(onClose);
     window.addEventListener("keydown", k);
     return () => {
       document.body.style.overflow = o;
@@ -128,7 +144,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
               <i style={{ width: `${pct}%` }} />
             </span>
           )}
-          <button type="button" className="dt-x" onClick={onClose} disabled={busy} aria-label="Close">
+          <button type="button" className="dt-x" onClick={() => shut(onClose)} disabled={busy} aria-label="Close">
             ✕
           </button>
         </div>
@@ -310,7 +326,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
             <p>
               {made} dream{made === 1 ? "" : "s"} added{(a.brands || []).length ? ` and ${a.brands.length} dream brand${a.brands.length === 1 ? "" : "s"} saved` : ""}. Every campaign you finish moves you closer — tick the steps as you go.
             </p>
-            <button type="button" className="dt-go" onClick={onDone}>
+            <button type="button" className="dt-go" onClick={() => shut(onDone)}>
               See my Dream Board
             </button>
           </div>
@@ -318,7 +334,7 @@ export default function DreamThink({ sk, ctx, start = {}, haveTitles = [], haveB
       </div>
 
       <style>{`
-        .dt { position: fixed; inset: 0; z-index: 80; display: flex; justify-content: center; background: radial-gradient(circle at 50% 20%, #1d4a35 0%, #0f2e22 70%); color: #fbf3e2; }
+        .dt { position: fixed; inset: 0; z-index: 130; display: flex; justify-content: center; background: radial-gradient(circle at 50% 20%, #1d4a35 0%, #0f2e22 70%); color: #fbf3e2; }
         .dt-in { width: 100%; max-width: 560px; height: 100%; overflow-y: auto; padding: 14px 18px 40px; -webkit-overflow-scrolling: touch; }
         .dt-top { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; padding: 4px 0 10px; background: linear-gradient(#173f2d 70%, transparent); z-index: 2; }
         .dt-back, .dt-x { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; border: 1px solid rgba(251,243,226,.35); background: rgba(10,34,25,.5); color: #fbf3e2; font-size: 16px; cursor: pointer; }
