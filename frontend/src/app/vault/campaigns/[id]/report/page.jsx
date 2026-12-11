@@ -481,10 +481,19 @@ export default function CampaignReport() {
                         <td key={k}>
                           <div className="rp-cell">
                             {ps.map((p) => (
-                              <a key={p.proof_id} href={abs(p.url)} target="_blank" rel="noopener noreferrer" download title="Open / download">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={abs(p.url)} alt="Review screenshot" className="rp-th" />
-                              </a>
+                              <span key={p.proof_id} className="rp-pf">
+                                {p.url && (
+                                  <a href={abs(p.url)} target="_blank" rel="noopener noreferrer" title="Open screenshot">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={abs(p.url)} alt="Review screenshot" className="rp-th" />
+                                  </a>
+                                )}
+                                {p.link && (
+                                  <a href={p.link} target="_blank" rel="noopener noreferrer" className="rp-rlink" title={p.link}>
+                                    🔗 Open review
+                                  </a>
+                                )}
+                              </span>
                             ))}
                             {want > 0 && ps.length < want && <span className="ga-badge ga-badge--red">Missing {want - ps.length}</span>}
                             {want > 0 && ps.length >= want && <span className="ga-badge ga-badge--green">✓</span>}
@@ -674,7 +683,10 @@ export default function CampaignReport() {
         .rp-av--txt { display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #6657e9; }
         .rp-name { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
         .rp-miss td.rp-c1, .rp-miss td.rp-cz { background: #fcfbff; }
-        .rp-th { width: 34px; height: 34px; object-fit: cover; border-radius: 7px; border: 1px solid var(--ad-line); display: block; }
+        .rp-pf { display: inline-flex; align-items: center; gap: 6px; }
+        .rp-rlink { display: inline-block; padding: 5px 10px; border-radius: 8px; background: #eef2ff; color: #4338ca; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+        .rp-rlink:hover { background: #e0e7ff; }
+        .rp-th { width: 44px; height: 44px; object-fit: cover; border-radius: 7px; border: 1px solid var(--ad-line); display: block; }
         .rp-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .rp-foot { margin-top: 12px; font-size: 13px; }
       `}</style>
