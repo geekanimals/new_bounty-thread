@@ -66,12 +66,18 @@ export default function ReviewProofs({ campaignId }) {
               </span>
             </div>
             <div className="rp-imgs">
-              {ps.map((p) => (
-                <a key={p.proof_id} href={abs(p.url)} target="_blank" rel="noopener noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={abs(p.url)} alt={`${KL[k][1]} screenshot`} />
-                </a>
-              ))}
+              {ps.map((p) =>
+                p.url ? (
+                  <a key={p.proof_id} href={abs(p.url)} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={abs(p.url)} alt={`${KL[k][1]} screenshot`} />
+                  </a>
+                ) : (
+                  <a key={p.proof_id} href={p.link} target="_blank" rel="noopener noreferrer" className="rp-link">
+                    🔗 Link added by the team
+                  </a>
+                )
+              )}
               <button type="button" className="bx-btn bx-btn--dark rp-add" onClick={() => pick(k)} disabled={!!busy}>
                 {busy === k ? "Uploading…" : ps.length >= want ? "＋ Add another" : "＋ Upload screenshot"}
               </button>

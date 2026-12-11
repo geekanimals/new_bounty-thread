@@ -20,6 +20,14 @@ const KINDS = [
   ["district_review", "🎟️ District review"],
 ];
 const KL = Object.fromEntries(KINDS);
+// 11 Dec 2026: har creator ke saare proof fields — har ek mein link aur/ya screenshot (team)
+const ALL = [
+  ["reel", "🎬 Reel"],
+  ["story", "📸 Story"],
+  ["google_review", "⭐ Google review"],
+  ["district_review", "🎟️ District review"],
+  ["link_in_bio", "🔗 Link in bio"],
+];
 const IMG = /\.(jpe?g|png|webp|heic|gif)$/i;
 const abs = (u) => (/^https?:/i.test(u || "") ? u : SUPABASE_URL + u);
 const norm = (s) => String(s || "").toLowerCase().replace(/^@/, "");
@@ -61,6 +69,8 @@ export default function ReviewScreens() {
   const filesIn = useRef(null);
   const one = useRef(null);
   const [oneFor, setOneFor] = useState(null); // { key, kind }
+  const [linkFor, setLinkFor] = useState(null); // { key, kind, v } — inline "+ Link"
+  const [vidFor, setVidFor] = useState(null); // { key, video, caption } — approved video + caption edit
 
   const need = (data && data.need) || {};
   const asks = KINDS.filter(([k]) => Number(need[k]) > 0);
@@ -115,7 +125,7 @@ export default function ReviewScreens() {
     setBusy(oneFor.key);
     try {
       const row = await upOne(file, c, oneFor.kind);
-      const r = await rpc("admin", "api.admin_add_review_proofs", { p_campaign: id, p_rows: [row] });
+      const r = await rpc("admin", "api.admin_save_proof", { p_campaign: id, p_participation: row.participation_id, p_invite: row.invite_id, p_kind: row.kind, p_path: row.path, p_link: null });
       if (r.error) throw new Error(errText(r.error));
       show("✓ Screenshot added");
       reload();
@@ -124,8 +134,32 @@ export default function ReviewScreens() {
     }
     setBusy("");
   };
+  const saveLink = async () => {
+    if (!linkFor) return;
+    const v = String(linkFor.v || "").trim();
+    if (!/^https?:\/\//i.test(v)) return show("Paste a full link (https://…)");
+    const c = list.find((x) => x.key === linkFor.key);
+    setBusy(linkFor.key);
+    const r = await rpc("admin", "api.admin_save_proof", { p_campaign: id, p_participation: c.participation_id || null, p_invite: c.invite_id || null, p_kind: linkFor.kind, p_path: null, p_link: v });
+    setBusy("");
+    if (r.error) return show(errText(r.error));
+    setLinkFor(null);
+    show("✓ Link added");
+    reload();
+  };
+  const saveVid = async () => {
+    if (!vidFor) return;
+    const c = list.find((x) => x.key === vidFor.key);
+    setBusy(vidFor.key);
+    const r = await rpc("admin", "api.admin_set_invite_content", { p_campaign: id, p_invite: c.invite_id, p_video_url: vidFor.video || "", p_caption: vidFor.caption || "" });
+    setBusy("");
+    if (r.error) return show(errText(r.error));
+    setVidFor(null);
+    show("✓ Saved");
+    reload();
+  };
   const del = async (p) => {
-    if (!window.confirm("Remove this screenshot?")) return;
+    if (!window.confirm(p.url ? "Remove this screenshot?" : "Remove this link?")) return;
     const r = await rpc("admin", "api.delete_review_proof", { p_proof: p.proof_id });
     if (r.error) return show(errText(r.error));
     reload();
@@ -136,7 +170,7 @@ export default function ReviewScreens() {
     <AdminShell>
       <WorkspaceHead id={id} />
       <ContentTabs id={id} active="reviews" />
-      <Panel title="⭐ Review screenshots" sub="Google / District review proof from each creator. A creator is marked done only when their screenshots are in.">
+      <Panel title="⭐ Proofs & reviews" sub="Every proof for each creator — approved video, caption, reel, story, Google review, District review and link in bio. Add a link, a screenshot, or both. A creator is marked done only when the reviews the brief asks for are in.">
         {data && !asks.length && (
           <Note tone="amber" icon="ℹ️">
             <b>This campaign doesn’t ask for reviews.</b> Add “Google reviews” / “District reviews” in{" "}
@@ -281,13 +315,14 @@ export default function ReviewScreens() {
                 <th>#</th>
                 <th>Creator</th>
                 <th>WhatsApp</th>
-                {(asks.length ? asks : KINDS).map(([k, l]) => (
+                <th>🎥 Approved video &amp; caption</th>
+                {ALL.map(([k, l]) => (
                   <th key={k}>{l}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              <TableState cols={3 + (asks.length || 2)} loading={loading && !data} error={!data && error} onRetry={reload} empty={data && !shown.length && "No creators in this view."} />
+              <TableState cols={4 + ALL.length} loading={loading && !data} error={!data && error} onRetry={reload} empty={data && !shown.length && "No creators in this view."} />
               {shown.map((c) => (
                 <tr key={c.key}>
                   <td className="rv-mute">{c.n}</td>
@@ -297,18 +332,62 @@ export default function ReviewScreens() {
                     {c.invite_id && <small className="rv-sub">not on Geek OS yet</small>}
                   </td>
                   <td className="rv-mute">{c.phone || "—"}</td>
-                  {(asks.length ? asks : KINDS).map(([k]) => {
+                  <td className="rv-vid">
+                    {vidFor && vidFor.key === c.key ? (
+                      <div className="rv-edit">
+                        <input className="ga-input" value={vidFor.video} placeholder="Video link (Drive / Instagram…)" onChange={(e) => setVidFor({ ...vidFor, video: e.target.value })} />
+                        <textarea className="ga-input" rows={3} value={vidFor.caption} placeholder="Approved caption" onChange={(e) => setVidFor({ ...vidFor, caption: e.target.value })} />
+                        <span>
+                          <button type="button" className="c2-tbtn" disabled={busy === c.key} onClick={saveVid}>
+                            {busy === c.key ? "…" : "Save"}
+                          </button>
+                          <button type="button" className="c2-tbtn" onClick={() => setVidFor(null)}>
+                            Cancel
+                          </button>
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        {c.video_url ? (
+                          <a className="rv-link" href={c.video_url} target="_blank" rel="noopener noreferrer">
+                            ▶ Video
+                          </a>
+                        ) : (
+                          <span className="rv-mute">No video</span>
+                        )}
+                        {c.caption && (
+                          <small className="rv-cap" title={c.caption}>
+                            “{c.caption}”
+                          </small>
+                        )}
+                        {c.invite_id && (
+                          <button type="button" className="c2-tbtn" onClick={() => setVidFor({ key: c.key, video: c.video_url || "", caption: c.caption || "" })}>
+                            ✏️ Edit
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </td>
+                  {ALL.map(([k]) => {
                     const ps = (c.proofs || []).filter((p) => p.kind === k);
                     const want = Number(need[k]) || 0;
+                    const open = linkFor && linkFor.key === c.key && linkFor.kind === k;
                     return (
                       <td key={k}>
                         <div className="rv-cell">
                           {ps.map((p) => (
                             <span key={p.proof_id} className="rv-pf">
-                              <a href={abs(p.url)} target="_blank" rel="noopener noreferrer" title={`By ${p.by === "team" ? "the team" : "the creator"}`}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={abs(p.url)} alt="" className="rv-th" />
-                              </a>
+                              {p.url && (
+                                <a href={abs(p.url)} target="_blank" rel="noopener noreferrer" title={`Screenshot · by ${p.by === "team" ? "the team" : "the creator"}`}>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={abs(p.url)} alt="" className="rv-th" />
+                                </a>
+                              )}
+                              {p.link && (
+                                <a href={p.link} target="_blank" rel="noopener noreferrer" className="rv-link" title={p.link}>
+                                  🔗 Link
+                                </a>
+                              )}
                               <button type="button" onClick={() => del(p)} aria-label="Remove">
                                 ✕
                               </button>
@@ -316,7 +395,22 @@ export default function ReviewScreens() {
                           ))}
                           {want > 0 && ps.length < want && <span className="ga-badge ga-badge--red">Missing {want - ps.length}</span>}
                           {want > 0 && ps.length >= want && <span className="ga-badge ga-badge--green">✓</span>}
-                          {want > 0 && (
+                        </div>
+                        {open ? (
+                          <div className="rv-linkin">
+                            <input className="ga-input" autoFocus value={linkFor.v} placeholder="https://…" onChange={(e) => setLinkFor({ ...linkFor, v: e.target.value })} onKeyDown={(e) => e.key === "Enter" && saveLink()} />
+                            <button type="button" className="c2-tbtn" disabled={busy === c.key} onClick={saveLink}>
+                              {busy === c.key ? "…" : "Save"}
+                            </button>
+                            <button type="button" className="c2-tbtn" onClick={() => setLinkFor(null)}>
+                              ✕
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="rv-adds">
+                            <button type="button" className="c2-tbtn" onClick={() => setLinkFor({ key: c.key, kind: k, v: "" })}>
+                              ＋ Link
+                            </button>
                             <button
                               type="button"
                               className="c2-tbtn"
@@ -326,10 +420,10 @@ export default function ReviewScreens() {
                                 one.current && one.current.click();
                               }}
                             >
-                              {busy === c.key ? "…" : "＋ Add"}
+                              {busy === c.key ? "…" : "＋ SS"}
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </td>
                     );
                   })}
@@ -368,11 +462,40 @@ export default function ReviewScreens() {
         .rv-q { width: 280px; height: 38px; }
         .rv-t { margin-top: 10px; }
         .rv-t td { vertical-align: middle; }
+        /* Link in bio = data column, actions nahi — global sticky last column yahan off */
+        .c2-tw .rv-t tr > :is(td, th):last-child:not([colspan]) { position: static; box-shadow: none; background-color: transparent; }
         .rv-mute { font-size: 12px; color: var(--ad-muted); }
         .rv-sub { display: block; font-size: 11px; color: var(--ad-muted); }
         .rv-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .rv-pf { position: relative; }
+        .rv-pf { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: 9px; background: var(--ad-soft-2); }
+        .rv-link { display: inline-block; padding: 4px 8px; border-radius: 8px; background: #eef2ff; color: #4338ca; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+        .rv-adds { display: flex; gap: 4px; margin-top: 6px; }
+        .rv-linkin { display: flex; gap: 4px; margin-top: 6px; }
+        .rv-linkin .ga-input { height: 32px; min-width: 150px; font-size: 12px; }
+        .rv-vid { min-width: 170px; max-width: 200px; white-space: normal !important; }
+        .c2-t.rv-t td, .c2-t.rv-t th { padding-left: 8px; padding-right: 8px; }
+        .rv-cap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0; font-size: 11.5px; color: var(--ad-text); }
+        .rv-edit { display: grid; gap: 6px; }
+        .rv-edit .ga-input { font-size: 12px; }
+        .rv-edit span { display: flex; gap: 4px; }
         .rv-pf button { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); font-size: 10px; cursor: pointer; }
+        /* UI polish: saaf cells, chhote add-pills, hover */
+        .rv-t tbody tr:hover td { background: #fafbff; }
+        .rv-t tbody td { vertical-align: top; }
+        .rv-t tbody td:nth-child(n+5) { min-width: 112px; }
+        .rv-t th { font-size: 9.5px; letter-spacing: 1px; }
+        .rv-cell:empty { display: none; }
+        .rv-th { width: 52px; height: 52px; transition: transform .15s; }
+        .rv-pf a:hover .rv-th { transform: scale(1.06); }
+        .rv-pf button { opacity: .55; }
+        .rv-pf:hover button { opacity: 1; }
+        .rv-adds { gap: 4px; flex-wrap: nowrap; }
+        .rv-vid .c2-tbtn { margin-left: 6px; }
+        .c2-tw .rv-t tr > td:last-child > .rv-adds { flex-wrap: nowrap; }
+        .c2-tw .rv-t tbody tr:hover > td:last-child:not([colspan]) { background-color: #fafbff; }
+        .rv-adds .c2-tbtn { height: 24px; padding: 0 8px; font-size: 11px; font-weight: 700; border: 1px dashed #c7cbe0; border-radius: 999px; background: #fff; color: #6b7290; }
+        .rv-adds .c2-tbtn:hover { border-style: solid; border-color: #6d5efc; color: #5b4ff0; background: #f4f2ff; }
+        .rv-cell + .rv-adds { margin-top: 8px; }
         @media (max-width: 900px) { .rv-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       `}</style>
     </AdminShell>

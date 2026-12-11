@@ -19,6 +19,7 @@ export default function ContentTabs({ id, active }) {
   const items = [{ k: "content", label: "🎬 Content submissions", href: `/vault/campaigns/${id}/content` }];
   // brief load hone tak jo tab khula hai wo dikhta rahe
   if (story > 0 || active === "stories") items.push({ k: "stories", label: `📸 Story screenshots${board && story ? ` · ${story} each` : ""}`, href: `/vault/campaigns/${id}/stories` });
-  if (reviews > 0 || active === "reviews") items.push({ k: "reviews", label: "⭐ Review screenshots", href: `/vault/campaigns/${id}/reviews` });
+  // proofs (reel / story / reviews / link in bio — link ya screenshot) har campaign mein
+  items.push({ k: "reviews", label: reviews > 0 ? "⭐ Proofs & reviews" : "⭐ Proofs", href: `/vault/campaigns/${id}/reviews` });
   return <SubTabs active={active} items={items} />;
 }
