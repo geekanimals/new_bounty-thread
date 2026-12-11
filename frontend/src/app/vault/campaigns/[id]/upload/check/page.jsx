@@ -137,6 +137,25 @@ export default function BulkUploadCheck() {
     if (u && u.rows) {
       setUp(u);
       setMsg(u.note || "");
+      // 📞 sheet ka number kisi creator ka "extra number" hai → uska main number (wahi creator match ho, naya na bane)
+      if (u.map && u.map.phone != null && id && id !== "sample") {
+        rpc("admin", "api.campaign_alt_phones", { p_campaign: id }).then(({ data }) => {
+          const last10 = (v) => String(v || "").replace(/\D/g, "").slice(-10);
+          const m = {};
+          (Array.isArray(data) ? data : []).forEach((a) => a && a.main && last10(a.alt).length === 10 && (m[last10(a.alt)] = a.main));
+          if (!Object.keys(m).length) return;
+          let n = 0;
+          const rows = u.rows.map((r) => {
+            const k = last10(r.cells[u.map.phone]);
+            if (!m[k] || last10(m[k]) === k) return r;
+            n++;
+            const cells = [...r.cells];
+            cells[u.map.phone] = m[k];
+            return { ...r, cells };
+          });
+          if (n) setUp((cur) => (cur === u ? { ...u, rows, altMapped: n } : cur));
+        });
+      }
     } else setNone(true);
   }, [id]);
 
@@ -182,7 +201,7 @@ export default function BulkUploadCheck() {
       await Promise.all([worker(), worker(), worker()]);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [up && up.src, up && up.rows.length, up && up.rev, statusKey, id, kind]);
+  }, [up && up.src, up && up.rows.length, up && up.rev, up && up.altMapped, statusKey, id, kind]);
 
   const setStatus = (i, s) => {
     const nu = { ...up, rows: up.rows.map((r, j) => (j === i ? { ...r, status: s, picked: true } : r)) };
@@ -531,6 +550,7 @@ export default function BulkUploadCheck() {
           </Link>
         </Note>
         <MsgOff id={id} />
+        {up.altMapped > 0 && <p className="uc-alt">📞 {up.altMapped} number{up.altMapped > 1 ? "s" : ""} in the sheet {up.altMapped > 1 ? "are extra numbers" : "is an extra number"} of creators already here — matched to them by their main number.</p>}
         {!hasContact && (
           <Note tone="red" icon="⛔">
             <b>This sheet isn’t in the format</b>— no WhatsApp, Email or Instagram column was found. Match the columns under ✎ Change sheet / columns.
@@ -796,6 +816,7 @@ export default function BulkUploadCheck() {
         .uc-wn { color: #8a5a00; }
         .uc-ar__btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
         .uc-mute { font-size: 12px; color: var(--ad-muted); }
+        .uc-alt { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: #eef2ff; color: #3f35b0; font-size: 13px; font-weight: 600; }
         .uc-allbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 10px 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7e6; border: 1px solid #f5d9a8; font-size: 13px; font-weight: 600; color: #7a4f06; }
         .uc-fix { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--ad-soft-2); }
         .uc-fix label span { display: block; font-size: 11px; font-weight: 700; color: var(--ad-muted); margin-bottom: 3px; }

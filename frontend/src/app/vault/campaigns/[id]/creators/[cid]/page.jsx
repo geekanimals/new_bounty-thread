@@ -14,6 +14,7 @@ import RateCard from "@/components/shared/RateCard";
 import DeliveryIssues from "@/components/admin/campaign/DeliveryIssues";
 import VideoOverdue from "@/components/admin/campaign/VideoOverdue";
 import CreatorExtras from "@/components/admin/campaign/CreatorExtras";
+import AltPhones from "@/components/admin/campaign/AltPhones";
 import { DRIPS, fillParts } from "@/components/admin/msg/snaptoDrips";
 
 // drip ruk gaya to kyon — creator ne kaam kar diya (delivery page jaisa)
@@ -486,6 +487,8 @@ export default function WorkspaceCreator() {
           }
         />
 
+        {/* 📞 main + extra numbers (extra = sheet matching only) */}
+        <AltPhones campaignId={id} row={x} />
         <Backouts campaignId={id} only={x.kind === "p" ? { pid: x.pid } : { iid: x.iid }} row={x} onChanged={reload} />
         {/* 🐾 brief details (gender / age / pets …) + 📦 delivered date */}
         <CreatorExtras campaignId={id} row={x} data={cexd} />

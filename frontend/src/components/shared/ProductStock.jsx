@@ -2,12 +2,20 @@
 
 import { useState } from "react";
 import { rpc, useRpc, errText } from "@/lib/supabase";
+import { downloadFile, downloadXlsx, sheetPhone } from "@/components/admin/campaign2/kit";
+
+// ⬇ sheet ke columns — creator ki saari details + jo product chuna (naam + link)
+const DL_COLS = [
+  ["name", "Name"], ["instagram", "Instagram"], ["whatsapp", "WhatsApp"], ["email", "Email"], ["city", "City"], ["followers", "Followers"], ["status", "Status"],
+  ["address", "Address"], ["state", "State"], ["pincode", "PIN code"], ["product", "Product picked"], ["product_link", "Product link"], ["courier", "Courier"], ["tracking", "Tracking"], ["shipped", "Shipped"],
+];
 
 /**
  * 🎁 Products creators pick from — campaign page par (Barter / Barter + Paid, sirf jab product list ho).
  * Har product: stock · kitne chune gaye · kitne bache (team stock badal sakti hai).
  * Har creator ka pick dikhta hai; team kisi ka pick badal sakti hai (stock 0 ho to "anyway" se).
  * Data: api.campaign_products · api.admin_product_qty · api.admin_set_picks.
+ * ⬇ Download sheet (team): creators chuno + columns chuno → Excel / CSV — details api.campaign_sheet_rows se, product naam + link yahin se.
  */
 export default function ProductStock({ campaignId, door = "admin" }) {
   const q = useRpc(door, "api.campaign_products", { p_campaign: campaignId }, { skip: !campaignId, refreshMs: 60000 });
@@ -17,6 +25,9 @@ export default function ProductStock({ campaignId, door = "admin" }) {
   const [sel, setSel] = useState([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dl, setDl] = useState(false); // download panel khula
+  const [who, setWho] = useState(null); // Set(participation_id) — null = abhi chuna nahi (sab)
+  const [cols, setCols] = useState(() => DL_COLS.map((c) => c[0]));
   const d = q.data;
   if (!d && q.error) return null; // not a product campaign / no access — nothing to show
   if (!d || !(d.products || []).length) return null;
@@ -39,6 +50,51 @@ export default function ProductStock({ campaignId, door = "admin" }) {
     setQty((x) => ({ ...x, [p.id]: undefined }));
     setMsg(`✓ ${p.name}: stock is now ${v}`);
     q.reload(true);
+  };
+
+  // ---- ⬇ Download sheet ----
+  const picked1 = (r) => (r.picks || []).length > 0;
+  const chosen = who || new Set(rows.map((r) => r.participation_id));
+  const quick = (k) => setWho(new Set(rows.filter((r) => (k === "all" ? true : k === "picked" ? picked1(r) : k === "toship" ? picked1(r) && !r.shipped : k === "nopick" ? !picked1(r) : false)).map((r) => r.participation_id)));
+  const toggleWho = (pid) => {
+    const n = new Set(chosen);
+    n.has(pid) ? n.delete(pid) : n.add(pid);
+    setWho(n);
+  };
+  const download = async (fmt) => {
+    const list = rows.filter((r) => chosen.has(r.participation_id));
+    if (!list.length) return setMsg("Tick at least one creator.");
+    if (!cols.length) return setMsg("Tick at least one column.");
+    setBusy(true);
+    setMsg("");
+    const sh = await rpc("admin", "api.campaign_sheet_rows", { p_campaign: campaignId });
+    if (sh.error) {
+      setBusy(false);
+      return setMsg(errText(sh.error));
+    }
+    const det = Object.fromEntries((((sh.data || {}).rows) || []).map((x) => [x.key, x]));
+    const use = DL_COLS.filter(([k]) => cols.includes(k));
+    const val = (r, k) => {
+      const x = det["p:" + r.participation_id] || {};
+      const ps = (r.picks || []).map((id) => byId[id]).filter(Boolean);
+      if (k === "name") return x.name || r.name || "";
+      if (k === "instagram") return x.instagram || r.handle ? "@" + String(x.instagram || r.handle).replace(/^@/, "") : "";
+      if (k === "whatsapp") return sheetPhone(x.whatsapp);
+      if (k === "product") return ps.map((p) => p.name).join(", ") || (r.stage === "contract_signed" ? "Not picked yet" : "");
+      if (k === "product_link") return ps.map((p) => p.link || "").filter(Boolean).join(", ");
+      if (k === "shipped") return r.shipped ? "Yes" : "No";
+      return x[k] == null ? "" : String(x[k]);
+    };
+    const aoa = [use.map((c) => c[1]), ...list.map((r) => use.map(([k]) => val(r, k)))];
+    const nm = `${String((sh.data && sh.data.campaign) || "campaign").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "campaign"}-product-picks`;
+    try {
+      if (fmt === "csv") downloadFile(nm + ".csv", aoa);
+      else await downloadXlsx(nm + ".xlsx", aoa, "Product picks");
+      setMsg(`✓ Downloaded ${list.length} creator${list.length > 1 ? "s" : ""}`);
+    } catch (e) {
+      setMsg(e?.message || String(e));
+    }
+    setBusy(false);
   };
 
   const savePick = async (r, force = false) => {
@@ -104,9 +160,63 @@ export default function ProductStock({ campaignId, door = "admin" }) {
           </div>
         ))}
       </div>
-      <button type="button" className="ps-btn ps-btn--ghost" onClick={() => setOpen(!open)}>
-        {open ? "Hide creators' picks" : `Show creators' picks (${rows.length})`}
-      </button>
+      <div className="ps-acts">
+        <button type="button" className="ps-btn ps-btn--ghost" onClick={() => setOpen(!open)}>
+          {open ? "Hide creators' picks" : `Show creators' picks (${rows.length})`}
+        </button>
+        {admin && rows.length > 0 && (
+          <button type="button" className="ps-btn ps-btn--ghost" onClick={() => setDl(!dl)}>
+            {dl ? "Close download" : "⬇ Download sheet"}
+          </button>
+        )}
+      </div>
+      {admin && dl && (
+        <div className="ps-dl">
+          <div className="ps-dl__sec">
+            <b>Creators</b>
+            <span className="ps-small">{chosen.size} of {rows.length} ticked</span>
+            <span className="ps-dl__quick">
+              <button type="button" onClick={() => quick("all")}>All</button>
+              <button type="button" onClick={() => quick("picked")}>Picked a product</button>
+              <button type="button" onClick={() => quick("toship")}>Picked · not shipped</button>
+              <button type="button" onClick={() => quick("nopick")}>Not picked</button>
+              <button type="button" onClick={() => setWho(new Set())}>None</button>
+            </span>
+          </div>
+          <div className="ps-dl__who">
+            {rows.map((r) => (
+              <label key={r.participation_id} className="ps-opt">
+                <input type="checkbox" checked={chosen.has(r.participation_id)} onChange={() => toggleWho(r.participation_id)} />
+                {r.name || (r.handle ? "@" + r.handle : "Creator")}
+                <small>{(r.picks || []).map((id) => (byId[id] && byId[id].name) || "").filter(Boolean).join(", ") || "no pick"}</small>
+              </label>
+            ))}
+          </div>
+          <div className="ps-dl__sec">
+            <b>Columns</b>
+            <span className="ps-dl__quick">
+              <button type="button" onClick={() => setCols(DL_COLS.map((c) => c[0]))}>All</button>
+              <button type="button" onClick={() => setCols(["name", "whatsapp", "address", "city", "state", "pincode", "product", "product_link"])}>For the courier</button>
+            </span>
+          </div>
+          <div className="ps-dl__cols">
+            {DL_COLS.map(([k, l]) => (
+              <label key={k} className="ps-opt">
+                <input type="checkbox" checked={cols.includes(k)} onChange={() => setCols(cols.includes(k) ? cols.filter((x) => x !== k) : DL_COLS.map((c) => c[0]).filter((x) => x === k || cols.includes(x)))} />
+                {l}
+              </label>
+            ))}
+          </div>
+          <div className="ps-acts">
+            <button type="button" className="ps-btn" disabled={busy} onClick={() => download("xlsx")}>
+              {busy ? "…" : `⬇ Excel (${chosen.size})`}
+            </button>
+            <button type="button" className="ps-btn ps-btn--ghost" disabled={busy} onClick={() => download("csv")}>
+              ⬇ CSV
+            </button>
+          </div>
+        </div>
+      )}
       {open && (
         <div className="ps-list">
           {!rows.length && <p className="ps-small">Creators show here once they sign.</p>}
@@ -187,6 +297,16 @@ export default function ProductStock({ campaignId, door = "admin" }) {
         .ps-chip--ok { background: #e7f6ee; color: #1c7a4a; }
         .ps-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e6e2f2; }
         .ps-opt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+        .ps-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .ps-dl { margin-top: 10px; padding: 12px; border: 1px solid #e6e2f2; border-radius: 12px; background: #fbfaff; display: grid; gap: 10px; }
+        .ps-dl__sec { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+        .ps-dl__quick { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+        .ps-dl__quick button { height: 26px; padding: 0 10px; border: 1px solid #dcd6f5; border-radius: 999px; background: #fff; color: #4b3fc0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .ps-dl__quick button:hover { background: #f1efff; }
+        .ps-dl__who { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 16px; max-height: 280px; overflow: auto; padding: 8px; border: 1px solid #eef0f5; border-radius: 10px; background: #fff; }
+        .ps-dl__who .ps-opt { align-items: flex-start; }
+        .ps-dl__who small { display: block; margin-left: auto; padding-left: 6px; color: #8793a9; font-size: 11.5px; text-align: right; }
+        .ps-dl__cols { display: flex; flex-wrap: wrap; gap: 6px 14px; }
         .ps-ok { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: #1c7a4a; }
         .ps-err { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: #c0392b; }
         @media (max-width: 640px) { .ps-tr { grid-template-columns: minmax(0, 1fr) 110px 56px 48px; } }
