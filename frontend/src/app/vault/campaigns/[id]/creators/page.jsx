@@ -703,11 +703,11 @@ export default function WorkspaceCreators() {
       setBusy("");
     }
   };
-  const act = async (x) => {
-    if (!x.act) return;
+  const act = async (x, key) => {
+    if (!x.act && !key) return;
     setBusy(x.id);
     try {
-      await runAction(x.act.key, x, { ...ctx, match: (bmatch.data || {})[x.pid], campaignName: camp?.name });
+      await runAction(key || x.act.key, x, { ...ctx, match: (bmatch.data || {})[x.pid], campaignName: camp?.name });
     } catch (e) {
       setToast(e?.message || String(e));
     } finally {
@@ -1230,7 +1230,7 @@ export default function WorkspaceCreators() {
               href={`/vault/campaigns/${c.id}/creators/${x.id}`}
               checked={sel.includes(x.id)}
               onCheck={() => toggle(x.id)}
-              onAction={() => act(x)}
+              onAction={(k) => act(x, k)}
               onReject={x.kind === "p" && ["applied", "eligible", "sent_to_brand"].includes(x.x?.stage) ? () => reject(x) : null}
               onUnapprove={canUnapprove(x) ? () => unapprove(x) : null}
               busy={busy === x.id}

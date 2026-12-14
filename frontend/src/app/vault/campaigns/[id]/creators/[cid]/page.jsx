@@ -437,10 +437,10 @@ export default function WorkspaceCreator() {
           open
           stats={rowStats}
           busy={busy === "act"}
-          onAction={async () => {
+          onAction={async (k) => {
             setBusy("act");
             try {
-              await runAction(x.act.key, x, { campaignId: id, ask: askFn, say: setToast, reload, router, match: (bmatch.data || {})[rid], campaignName: camp?.name });
+              await runAction(k || x.act.key, x, { campaignId: id, ask: askFn, say: setToast, reload, router, match: (bmatch.data || {})[rid], campaignName: camp?.name });
             } catch (e) {
               setToast(e?.message || String(e));
             } finally {

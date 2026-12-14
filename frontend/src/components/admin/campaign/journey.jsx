@@ -1145,9 +1145,22 @@ export function CreatorRow({ c, href, checked, onCheck, onAction, onReject, onUn
           </span>
         )}
         {c.act && (
-          <button type="button" className={`ga-btn ${atBrand ? "ga-btn--ghost jr-btn--soft" : "ga-btn--primary"} jr-btn`} onClick={onAction} disabled={busy} title={atBrand ? "Approve on the brand's behalf (asks for a note first)" : undefined}>
+          <button type="button" className={`ga-btn ${atBrand ? "ga-btn--ghost jr-btn--soft" : "ga-btn--primary"} jr-btn`} onClick={() => onAction()} disabled={busy} title={atBrand ? "Approve on the brand's behalf (asks for a note first)" : undefined}>
             {busy ? "Saving…" : c.action}
           </button>
+        )}
+        {/* 🎬 video aaya → yahin dekho + approve / changes (creator isi ka wait kar raha hai) */}
+        {c.kind === "p" && c.x?.stage === "content_submitted" && (
+          <span className="jr-review">
+            {/^https?:\/\//i.test(String(c.nx?.video || "")) && (
+              <a className="ga-btn ga-btn--ghost jr-mini jr-watch" href={c.nx.video} target="_blank" rel="noopener noreferrer" title="Open the video they sent">
+                ▶ Watch video
+              </a>
+            )}
+            <button type="button" className="ga-btn ga-btn--ghost jr-mini" onClick={() => onAction("bpchanges")} disabled={busy} title="Ask the creator to change the video">
+              ✏️ Ask for changes
+            </button>
+          </span>
         )}
         <span className="jr-act2">
           {ms && (
@@ -1277,6 +1290,8 @@ const JR_CSS = `
   .jr-act { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
   .jr-btn { height: 38px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .jr-act2 { display: flex; justify-content: flex-end; gap: 6px; }
+  .jr-review { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+  .jr-review .jr-watch { color: var(--ad-primary); font-weight: 800; text-decoration: none; }
   .jr-mini { height: 32px; padding: 0 10px; font-size: 12px; }
   .jr-avlink { display: inline-flex; border-radius: 50%; }
   .jr-avlink:hover { box-shadow: 0 0 0 2px var(--ad-primary); }
