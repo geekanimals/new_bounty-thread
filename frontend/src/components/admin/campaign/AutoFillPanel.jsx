@@ -61,6 +61,12 @@ export default function AutoFillPanel({ campaignId }) {
           <small>brief rules don&apos;t match</small>
         </div>
       </div>
+      {(d.invited > 0 || d.nudged > 0) && (
+        <p className="af-out">
+          📨 Invited <b>{n(d.invited)}</b> → applied <b>{n(d.invited_applied)}</b>
+          {d.nudged > 0 ? <> · 🔓 asked <b>{n(d.nudged)}</b> to finish their profile</> : null}
+        </p>
+      )}
       {miss.length > 0 && (
         <div className="af-miss">
           <span>Missing most:</span>
@@ -105,6 +111,7 @@ export default function AutoFillPanel({ campaignId }) {
         .af-k small { font-size: 11px; color: #6b7680; }
         .af-k.is-sure { background: #e9f6ee; border-color: #bfe3cc; }
         .af-k.is-maybe { background: #fff6e3; border-color: #f0dcae; }
+        .af-out { margin: 10px 0 0; font-size: 12.5px; color: #3e4b52; }
         .af-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; font-size: 12px; color: #5b6770; }
         .af-miss i { font-style: normal; padding: 2px 8px; border-radius: 999px; background: #fff6e3; border: 1px solid #f0dcae; color: #7a5a12; }
         .af-more { margin-top: 10px; border: 0; background: none; padding: 0; font-weight: 600; font-size: 13px; color: #123524; cursor: pointer; }

@@ -10,7 +10,7 @@ import { apiCreator, applyTo, homeCard } from "@/services/creator";
  * 2) "Unlock N more campaigns" — sirf wo profile fields jo un campaigns ko chahiye (age / city / gender …)
  * Data: api.my_autofill (khud ke rows ~5 min mein dobara check) + list_open_campaigns (naam, reward, cover)
  */
-const FIELD = { age: "date of birth", gender: "gender", location: "city", followers: "Instagram", instagram: "Instagram", categories: "content type", pet: "pet details", languages: "languages" };
+const FIELD = { age: "date of birth", gender: "gender", location: "city", followers: "Instagram", instagram: "Instagram", categories: "content type", category: "content type", pet: "pet details", languages: "languages" };
 const WHY_ICON = { location: "📍", followers: "📈", gender: "👤", age: "🎂", categories: "🎨", pet: "🐾" };
 
 export default function ForYou({ openList = [], covers = {}, onApplied, preview = null }) {
@@ -38,6 +38,15 @@ export default function ForYou({ openList = [], covers = {}, onApplied, preview 
     .filter(({ x }) => x && !x.applications_closed && (!x.my_stage || done[x.campaign_id]))
     .slice(0, 3);
   const un = d.unlock || {};
+  const mk = Object.keys(un.missing || {});
+  // seedha us page par jahan wo field bharti hai
+  const unlockHref = mk.some((k) => ["age", "gender", "pet"].includes(k))
+    ? "/creator/profile/about"
+    : mk.includes("location")
+      ? "/creator/profile/address"
+      : mk.some((k) => ["categories", "category", "languages"].includes(k))
+        ? "/creator/profile/content"
+        : "/creator/profile/finish";
   const miss = Object.entries(un.missing || {})
     .sort((a, b) => b[1] - a[1])
     .map(([k]) => FIELD[k] || k.replace(/_/g, " "))
@@ -108,7 +117,7 @@ export default function ForYou({ openList = [], covers = {}, onApplied, preview 
       )}
 
       {un.campaigns > 0 && miss.length > 0 && (
-        <Link href="/creator/profile/finish" className="hh-card fy-box fy-unlock">
+        <Link href={unlockHref} className="hh-card fy-box fy-unlock">
           <span className="hh-quest__icon" aria-hidden>🔓</span>
           <span className="fy-mid">
             <strong>
