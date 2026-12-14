@@ -1290,8 +1290,10 @@ const JR_CSS = `
   .jr-act { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
   .jr-btn { height: 38px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .jr-act2 { display: flex; justify-content: flex-end; gap: 6px; }
-  .jr-review { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
-  .jr-review .jr-watch { color: var(--ad-primary); font-weight: 800; text-decoration: none; }
+  .jr-review { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .jr-review .jr-mini { width: 100%; height: 36px; justify-content: center; white-space: nowrap; font-weight: 800; }
+  .jr-review .jr-watch { color: var(--ad-primary); text-decoration: none; }
+  .jr-review .jr-mini:only-child { grid-column: 1 / -1; }
   .jr-mini { height: 32px; padding: 0 10px; font-size: 12px; }
   .jr-avlink { display: inline-flex; border-radius: 50%; }
   .jr-avlink:hover { box-shadow: 0 0 0 2px var(--ad-primary); }
