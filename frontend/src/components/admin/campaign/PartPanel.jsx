@@ -193,6 +193,31 @@ export default function PartPanel({ row, busy, onAct, ship: hasShip = true }) {
               </div>
             )}
           </dl>
+          {/* ▶ video aaya hai → review yahin, video ke saath (Step actions jaise hi buttons) */}
+          {sub && x.stage === "content_submitted" && (
+            <div className="pp-review">
+              <div className="pp-review__t">
+                <b>🎬 Video waiting for your review</b>
+                <small>Watch it, then approve or ask for changes.</small>
+              </div>
+              <div className="pp-review__b">
+                {safe(sub.url) && (
+                  <a href={sub.url} target="_blank" rel="noopener noreferrer" className="pp-btn">
+                    ▶ Watch video
+                  </a>
+                )}
+                {[
+                  ["bpapprove", "✅ Client approved", 1],
+                  ["bpchanges", "✏️ Ask for changes"],
+                  ["bprelink", "🔗 Request a new link"],
+                ].map(([k, l, pri]) => (
+                  <button key={k} type="button" className={`pp-btn ${pri ? "is-pri" : ""}`} disabled={!!busy} onClick={() => onAct(k)}>
+                    {busy === k ? "…" : l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* 🚚 Courier */}
@@ -352,6 +377,13 @@ export default function PartPanel({ row, busy, onAct, ship: hasShip = true }) {
         .pp-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
         .pp-tile { display: flex; flex-direction: column; gap: 10px; padding: 14px 15px; border-radius: 14px; border: 1px solid var(--ad-line); background: linear-gradient(180deg, #fff 0%, #fbfbff 100%); font-size: 13px; color: var(--ad-ink); min-width: 0; }
         .pp-tile--wide { grid-column: 1 / -1; }
+        .pp-review { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 2px; padding: 12px 14px; border-radius: 12px; background: #f3f1ff; border: 1px solid #e2ddff; }
+        .pp-review__t { display: grid; gap: 2px; }
+        .pp-review__t b { font-size: 14px; color: #2f2780; }
+        .pp-review__t small { font-size: 12.5px; color: var(--ad-muted); }
+        .pp-review__b { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pp-review .pp-btn { text-decoration: none; }
+        @media (max-width: 640px) { .pp-review__b { width: 100%; } .pp-review__b .pp-btn { flex: 1 1 auto; justify-content: center; } }
         .pp-tile header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         .pp-tile header span { font-size: 13.5px; font-weight: 800; }
         .pp-pill { flex-shrink: 0; height: 22px; padding: 0 9px; border-radius: 999px; display: inline-flex; align-items: center; background: #eef0f6; color: #5d6683; font-style: normal; font-size: 11px; font-weight: 800; }
