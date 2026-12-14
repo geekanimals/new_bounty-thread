@@ -26,7 +26,7 @@ export const metadata = {
     "Geek Influencer OS is the operating system for influencer marketing — creators build careers, brands launch campaigns and watch results live, and agencies run it all end to end.",
   // 🔔 web push: manifest (Android "install", iPhone Home Screen par alerts ke liye zaroori)
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Geek OS", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Bounty", statusBarStyle: "default" },
 };
 
 // Header + Footer + Cookie banner yahin se aate hain (SiteChrome).

@@ -1,23 +1,70 @@
 {
   "id": "/creator/home",
-  "name": "Geek OS — Creators",
-  "short_name": "Geek OS",
-  "description": "Brand campaigns, your media kit and growth tips — in one app.",
+  "name": "Bounty — Creator universe",
+  "short_name": "Bounty",
+  "description": "Brand campaigns, your media kit and daily growth tips — all in Bounty.",
   "start_url": "/creator/home",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#123524",
   "theme_color": "#123524",
-  "categories": ["business", "lifestyle", "social"],
+  "categories": [
+    "business",
+    "lifestyle",
+    "social"
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "My campaigns", "short_name": "Campaigns", "url": "/creator/my-campaigns", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Discover campaigns", "short_name": "Discover", "url": "/creator/discover", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Media kit", "short_name": "Media kit", "url": "/creator/media-kit", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+    {
+      "name": "My campaigns",
+      "short_name": "Campaigns",
+      "url": "/creator/my-campaigns",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Discover campaigns",
+      "short_name": "Discover",
+      "url": "/creator/discover",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Media kit",
+      "short_name": "Media kit",
+      "url": "/creator/media-kit",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

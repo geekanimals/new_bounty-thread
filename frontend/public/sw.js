@@ -1,4 +1,4 @@
-/* Geek OS service worker — push alerts + an offline page. No page caching: pages always load fresh. */
+/* Bounty service worker — push alerts + an offline page. No page caching: pages always load fresh. */
 const OFFLINE = "/offline.html";
 const V = "geek-offline-v1";
 
@@ -25,7 +25,7 @@ self.addEventListener("push", (e) => {
   try {
     d = e.data ? e.data.json() : {};
   } catch {
-    d = { title: "Geek OS", body: e.data ? e.data.text() : "" };
+    d = { title: "Bounty", body: e.data ? e.data.text() : "" };
   }
   const opts = {
     body: d.body || "",
@@ -38,7 +38,7 @@ self.addEventListener("push", (e) => {
   };
   if (d.image) opts.image = new URL(d.image, self.location.origin).href;
   if (Array.isArray(d.actions)) opts.actions = d.actions.slice(0, 2);
-  const jobs = [self.registration.showNotification(d.title || "Geek OS", opts)];
+  const jobs = [self.registration.showNotification(d.title || "Bounty", opts)];
   // pending actions on the app icon (Android / desktop)
   if (typeof d.badge === "number" && self.navigator.setAppBadge) jobs.push(d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge());
   e.waitUntil(Promise.all(jobs).catch(() => {}));
