@@ -25,7 +25,8 @@ export default function PushAsk() {
     pushState().then((s) => {
       if (!on) return;
       if (s === "on") refreshPush();
-      setSt((s === "ask" || s === "ios-home") && !later() ? s : "");
+      // Android / desktop: AutoPush khud Allow maangta hai — card sirf iPhone ke liye (wahan Home Screen zaroori)
+      setSt(s === "ios-home" && !later() ? s : "");
     });
     return () => {
       on = false;

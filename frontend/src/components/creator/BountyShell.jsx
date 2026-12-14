@@ -8,6 +8,7 @@ import { useSession, signOut as creatorSignOut, useCreatorGate, gateRoute, fmtFo
 import { useRumiTip } from "@/components/creator/rumiBus";
 import { getSidekick } from "@/components/creator/data";
 import BootLoader from "@/components/creator/BootLoader";
+import AutoPush from "@/components/creator/AutoPush";
 import {
   Home, Megaphone, BarChart, User, Bell, Close, ArrowRight, Settings, LogOut,
   Compass, Layers, Chat, Instagram, ChevronRight, Send, FileText, Wallet, Heart, Star,
@@ -538,6 +539,8 @@ export default function BountyShell({ children, tone = "paper" }) {
 
   return (
     <div className={`bs bs--${tone} ${dwellPath === pathname && !tipHidden && (pageTip || tip) && !tipGone(tipText) ? "bs--tip" : ""}`}>
+      {/* 🔔 alerts: pehle tap par browser ka Allow (default ON) */}
+      <AutoPush />
       {/* ---------- Desktop sidebar ---------- */}
       <aside className="bs-side" aria-label="Creator menu">
         <div className="bs-side__top">
