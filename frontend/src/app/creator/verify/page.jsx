@@ -34,8 +34,26 @@ export default function CreatorVerify() {
     }
     setPhone(p.phone);
     setAlerts(!!p.alerts);
-    setTimeout(() => boxes.current[0]?.focus(), 50);
+    // page upar se, aur pehla box bina page hilaye (keyboard khulne par screen na kude)
+    window.scrollTo(0, 0);
+    setTimeout(() => boxes.current[0]?.focus({ preventScroll: true }), 50);
   }, [router]);
+
+  // keyboard khula aur OTP boxes uske neeche chhup gaye → sirf utna scroll ki boxes dikhein (baar-baar nahi hilta)
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const keep = () => {
+      const row = boxes.current[0]?.parentElement;
+      if (!row || !row.contains(document.activeElement)) return;
+      const r = row.getBoundingClientRect();
+      const bottom = vv.height - 24;
+      if (r.bottom > bottom) window.scrollBy({ top: r.bottom - bottom, behavior: "smooth" });
+      else if (r.top < 12) window.scrollBy({ top: r.top - 12, behavior: "smooth" });
+    };
+    vv.addEventListener("resize", keep);
+    return () => vv.removeEventListener("resize", keep);
+  }, []);
 
   // OTP timers
   useEffect(() => {
@@ -56,19 +74,19 @@ export default function CreatorVerify() {
         if (i + k < 6) next[i + k] = x;
       });
       setOtp(next);
-      boxes.current[Math.min(5, i + arr.length)]?.focus();
+      boxes.current[Math.min(5, i + arr.length)]?.focus({ preventScroll: true });
       return;
     }
     const next = [...otp];
     next[i] = d;
     setOtp(next);
-    if (d && i < 5) boxes.current[i + 1]?.focus();
+    if (d && i < 5) boxes.current[i + 1]?.focus({ preventScroll: true });
   };
 
   const onKey = (i, e) => {
-    if (e.key === "Backspace" && !otp[i] && i > 0) boxes.current[i - 1]?.focus();
-    if (e.key === "ArrowLeft" && i > 0) boxes.current[i - 1]?.focus();
-    if (e.key === "ArrowRight" && i < 5) boxes.current[i + 1]?.focus();
+    if (e.key === "Backspace" && !otp[i] && i > 0) boxes.current[i - 1]?.focus({ preventScroll: true });
+    if (e.key === "ArrowLeft" && i > 0) boxes.current[i - 1]?.focus({ preventScroll: true });
+    if (e.key === "ArrowRight" && i < 5) boxes.current[i + 1]?.focus({ preventScroll: true });
   };
 
   const code = otp.join("");
@@ -104,7 +122,7 @@ export default function CreatorVerify() {
     setExpires(600);
     setOtp(["", "", "", "", "", ""]);
     setErr("");
-    boxes.current[0]?.focus();
+    boxes.current[0]?.focus({ preventScroll: true });
     try {
       await sendOtp(phone);
     } catch (ex) {

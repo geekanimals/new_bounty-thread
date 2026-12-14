@@ -294,8 +294,14 @@ export default function OnboardShell({ children, tone = "dark", step, stepText, 
         .os-left__foot { position: absolute; left: 0; right: 0; bottom: 30px; margin: 0; font-size: 14px; font-weight: 500; color: #f4eedf; }
 
         .os-right { position: relative; display: flex; justify-content: center; padding: 44px 40px 0; }
-        .os--dark .os-right { color: #fbf3e2; background: linear-gradient(180deg, rgba(9,30,21,.55), rgba(9,30,21,.8)), url("/creator/forest-gate.jpg") center / cover, #0f2e22; }
-        .os--light .os-right { color: #0e2a33; background: url("/creator/parchment.jpg") center top / cover, #f1e3c4; }
+        /* Background ek fixed layer par (poori badi screen jitna) — phone ka keyboard khulne / band hone par
+           photo re-size ho ke khisakti nahi thi (OTP bharte waqt "alag screen" jaisa lagta tha). Dikhne mein same. */
+        .os-right { isolation: isolate; }
+        .os-right::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; }
+        .os--dark .os-right { color: #fbf3e2; background: #0f2e22; }
+        .os--dark .os-right::before { background: linear-gradient(180deg, rgba(9,30,21,.55), rgba(9,30,21,.8)), url("/creator/forest-gate.jpg") center / cover, #0f2e22; }
+        .os--light .os-right { color: #0e2a33; background: #f1e3c4; }
+        .os--light .os-right::before { background: url("/creator/parchment.jpg") center top / cover, #f1e3c4; }
         .os-right__in { width: 100%; max-width: 400px; display: flex; flex-direction: column; min-height: calc(100vh - 44px); }
         .os-mtop { display: none; }
         .os-prog { display: flex; align-items: center; justify-content: center; gap: 15px; height: 17px; font-size: 13px; font-weight: 700; }
