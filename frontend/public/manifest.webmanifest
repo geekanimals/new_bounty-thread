@@ -4,7 +4,7 @@
   "short_name": "Bounty",
   "description": "Brand campaigns, your media kit and daily growth tips — all in Bounty.",
   "start_url": "/creator/home",
-  "scope": "/",
+  "scope": "/creator/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#123524",

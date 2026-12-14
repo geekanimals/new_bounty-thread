@@ -11,7 +11,12 @@ const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], weight: [
 export const metadata = {
   title: "Bounty — Creator universe",
   description: "Bounty by Geek Creative Agency — discover brand collaborations, build your media kit and get paid.",
+  // 📲 Bounty app (PWA) sirf creator side par — main Geek site / admin par nahi
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Bounty", statusBarStyle: "default" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
+export const viewport = { themeColor: "#123524" };
 
 /**
  * /creator ke saare pages yahan se wrap hote hain (sirf creator side ka Bounty look).

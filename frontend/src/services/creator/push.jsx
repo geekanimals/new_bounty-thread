@@ -13,7 +13,7 @@ const b64ToU8 = (s) => {
 const isIos = () => typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent || "");
 const standalone = () => typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
 
-/** "on" | "off" (mana kiya) | "ask" (abhi pucha nahi) | "ios-home" (iPhone: pehle Home Screen) | "no" (browser support nahi) */
+/** "on" | "granted" (Allow hai, subscription nahi) | "off" (mana kiya) | "ask" (abhi pucha nahi) | "ios-home" (iPhone: pehle Home Screen) | "no" (browser support nahi) */
 export async function pushState() {
   if (typeof window === "undefined") return "no";
   if (isIos() && !standalone()) return "ios-home";
@@ -21,22 +21,29 @@ export async function pushState() {
   if (Notification.permission === "denied") return "off";
   if (Notification.permission === "default") return "ask";
   try {
-    const reg = await navigator.serviceWorker.getRegistration("/");
+    const reg = await navigator.serviceWorker.getRegistration("/creator/");
     const sub = reg && (await reg.pushManager.getSubscription());
-    return sub ? "on" : "ask";
+    // pehle se Allow hai par is phone/browser ki subscription nahi (naya service worker / reinstall) → bina tap ke
+    return sub ? "on" : "granted";
   } catch {
-    return "ask";
+    return "granted";
   }
 }
 
-/** permission maango + subscribe + server par save. → { ok } | { error } */
-export async function enablePush() {
+/** permission maango + subscribe + server par save. → { ok } | { error }
+ *  Ek waqt mein ek hi (do jagah se ek saath bulaya to wahi promise) — warna ek phone ki 2 subscriptions = 2 notification */
+let _enabling = null;
+export function enablePush() {
+  if (!_enabling) _enabling = doEnablePush().finally(() => setTimeout(() => (_enabling = null), 3000));
+  return _enabling;
+}
+async function doEnablePush() {
   try {
     const key = await apiCreator("web_push_public_key");
     if (key.error || !key.data) return { error: "Alerts are not ready yet. Please try again later." };
     const perm = await Notification.requestPermission();
     if (perm !== "granted") return { error: perm === "denied" ? "denied" : "dismissed" };
-    const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/creator/" });
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(String(key.data)) });
@@ -53,7 +60,7 @@ export async function enablePush() {
 export async function refreshPush() {
   try {
     if ((await pushState()) !== "on") return;
-    const reg = await navigator.serviceWorker.getRegistration("/");
+    const reg = await navigator.serviceWorker.getRegistration("/creator/");
     const sub = reg && (await reg.pushManager.getSubscription());
     if (!sub) return;
     const j = sub.toJSON();

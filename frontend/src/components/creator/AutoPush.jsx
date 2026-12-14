@@ -18,8 +18,27 @@ export default function AutoPush() {
       window.dispatchEvent(new Event("geek-install-ready"));
     };
     window.addEventListener("beforeinstallprompt", onBip);
-    // service worker hamesha register (Android "Install app" + offline page isi se chalte hain)
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    // service worker hamesha register (Android "Install app" + offline page isi se chalte hain) — sirf /creator/ par
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/creator/" }).catch(() => {});
+      // pehle (14 Dec) poori site "/" par laga tha → hatao, warna ek phone par 2 baar notification
+      navigator.serviceWorker.getRegistrations().then((rs) =>
+        rs
+          .filter((r) => r.scope === window.location.origin + "/")
+          .forEach(async (r) => {
+            try {
+              const sub = await r.pushManager.getSubscription();
+              if (sub) {
+                await apiCreator("web_push_unsubscribe", { p_endpoint: sub.endpoint });
+                await sub.unsubscribe();
+              }
+            } catch {
+              /* ok */
+            }
+            r.unregister();
+          })
+      );
+    }
 
     // push se khula?
     try {
@@ -45,6 +64,7 @@ export default function AutoPush() {
     let off = () => {};
     pushState().then((s) => {
       if (s === "on") return refreshPush();
+      if (s === "granted") return enablePush(); // Allow pehle se — popup nahi aata, seedha subscribe
       if (s !== "ask") return;
       const go = () => {
         off();
