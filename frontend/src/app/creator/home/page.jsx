@@ -7,6 +7,7 @@ import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, 
 import { getSidekick } from "@/components/creator/data";
 import { ArrowRight } from "@/components/ui/Icons";
 import { holdSteps } from "@/components/creator/ApplySteps";
+import ForYou from "@/components/creator/ForYou";
 
 /* stage → chhoti line */
 const stageNote = (m) => STAGE_TXT[m.stage] || String(m.stage || "").replace(/_/g, " ");
@@ -122,6 +123,9 @@ export default function CreatorHome() {
         </span>
         <ArrowRight size={18} />
       </Link>
+
+      {/* 🎯 Auto-fill: campaigns that match you + unlock more (new, additive) */}
+      <ForYou openList={openList} covers={covers} onApplied={() => open.reload && open.reload()} />
 
       {/* Selected dreams */}
       <Link href={dreamsHref} className={`hh-card hh-dreams ${dlInvite ? "is-invite" : ""}`}>

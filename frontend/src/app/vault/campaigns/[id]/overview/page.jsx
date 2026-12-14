@@ -10,6 +10,7 @@ import { coverOf } from "@/services/creator/helpers";
 import { useCampaign, useToast, campStatusOptions, delivChips, fmtMoney, fmtDate, daysLeft } from "@/components/admin/campaign/live";
 import { buildRows } from "@/components/admin/campaign/journey";
 import PhotoInvite from "@/components/admin/campaign2/PhotoInvite";
+import AutoFillPanel from "@/components/admin/campaign/AutoFillPanel";
 
 /* Ideal creator profile → ek line (purane idealProfileHtml ka chhota roop) */
 function eligLine(ip) {
@@ -269,6 +270,9 @@ export default function WorkspaceOverview() {
               🗑 Delete campaign
             </button>
           </section>
+
+          {/* 🎯 Auto-fill (new, read only) */}
+          <AutoFillPanel campaignId={row?.id || id} />
 
           <section className="ga-card wo-card">
             <h2 className="ga-h2">Creator journey</h2>
