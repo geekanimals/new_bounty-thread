@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BountyShell from "@/components/creator/BountyShell";
 import { RumiTip } from "@/components/creator/OnboardShell";
-import { useSession, useCreator, savePrefs, signOut as doSignOut, errText, getNotifyPrefs, setWaOptOut, setEmailUpdates, exportMyData, deleteAccount } from "@/services/creator";
+import { useSession, useCreator, savePrefs, signOut as doSignOut, errText, getNotifyPrefs, apiCreator, setWaOptOut, setEmailUpdates, exportMyData, deleteAccount } from "@/services/creator";
 import { SIDEKICKS, getSidekick } from "@/components/creator/data";
 import { Check, LogOut } from "@/components/ui/Icons";
 
@@ -30,6 +30,7 @@ export default function Settings() {
   const sk = getSidekick(s.sidekick);
   const [pick, setPick] = useState(false);
   const [np, setNp] = useState(null); // my_notify_prefs
+  const [daily, setDaily] = useState(null); // 🔔 daily ideas on phone (api.my_daily_push)
   const [busyK, setBusyK] = useState("");
   const [dl, setDl] = useState(false);
   const [del, setDel] = useState(false);
@@ -46,6 +47,8 @@ export default function Settings() {
     const r = await getNotifyPrefs();
     if (r.error) flash(errText(r.error));
     setNp(r.data || {});
+    const d = await apiCreator("my_daily_push");
+    setDaily(d.error ? true : d.data !== false);
   };
   useEffect(() => {
     if (c.loggedIn) loadNp();
@@ -56,6 +59,7 @@ export default function Settings() {
     wa: !!(np && np.whatsapp_linked && !np.whatsapp_off),
     email: !!(np && !np.email_off),
     tips: tipsOn,
+    daily: daily !== false,
   };
   const toggle = async (k) => {
     if (!np || busyK) return;
@@ -68,8 +72,12 @@ export default function Settings() {
     if (k === "wa") r = await setWaOptOut(notif.wa);
     if (k === "email") r = await setEmailUpdates(!notif.email);
     if (k === "tips") await savePrefs({ tips: tipsOn ? "asked" : "occasional" });
+    if (k === "daily") {
+      r = await apiCreator("set_daily_push", { p_on: !notif.daily });
+      if (!r.error) setDaily(r.data !== false);
+    }
     if (r.error) flash(errText(r.error));
-    if (k !== "tips") await loadNp();
+    if (k !== "tips" && k !== "daily") await loadNp();
     setBusyK("");
   };
 
@@ -154,6 +162,7 @@ export default function Settings() {
               ["wa", np && !np.whatsapp_linked ? "WhatsApp campaign alerts (link WhatsApp first)" : "WhatsApp campaign alerts"],
               ["email", "Email updates"],
               ["tips", `Growth tips from ${sk.name}`],
+              ["daily", "📲 Daily ideas & new campaigns on your phone"],
             ].map(([k, l]) => (
               <div key={k} className="st-row">
                 <span>{l}</span>
