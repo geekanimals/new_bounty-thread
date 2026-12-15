@@ -126,7 +126,7 @@ export default function CampaignList({ filter = "all" }) {
                     <Link href={`/vault/campaigns/new/basics?edit=${c.id}`} className="cl-edit">
                       ✏️ Edit
                     </Link>
-                    <SheetCell campaignId={c.id} info={(sheets.data || {})[c.id]} />
+                    <SheetCell campaignId={c.id} campaignName={c.name} info={(sheets.data || {})[c.id]} onChange={sheets.reload} />
                     <span className="cl-risk">{c.risk}</span>
                   </td>
                 </tr>

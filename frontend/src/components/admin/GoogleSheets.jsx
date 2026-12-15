@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { createPortal } from "react-dom";
 import { rpc, useRpc, invoke, errText } from "@/lib/supabase";
 
 /**
@@ -21,9 +21,16 @@ const ago = (iso) => {
 const COL = { courier: "Courier / tracking", delivered: "Delivered", post_link: "Post link" };
 const STATE = { create_pending: "Creating the sheet…", link_pending: "Connecting the sheet…", ready: "Syncing", error: "Needs attention" };
 
-/** after Create / link / Sync now: run the worker right away (it also runs every minute on its own) */
+/** after Create / link / Sync now: run the worker right away (it also runs every minute on its own),
+ *  then read the sheet's real state back — returns { error } if the sheet could not be opened/written. */
 async function runNow(campaignId) {
-  return invoke("admin", "campaign-sheets", { action: "run", campaign_id: campaignId });
+  const w = await invoke("admin", "campaign-sheets", { action: "run", campaign_id: campaignId });
+  const st = await rpc("admin", "api.gsheet_status", { p_campaign: campaignId });
+  const sh = ((st.data && st.data.sheets) || []).find((x) => x.role === "manager");
+  if (sh && sh.last_error && (sh.state === "error" || !sh.last_sync_at)) return { error: sh.last_error };
+  if (sh && !sh.last_sync_at && sh.state !== "ready") return { pending: true };
+  if (w.error && !sh) return { error: errText(w.error) };
+  return {};
 }
 
 export function GoogleConnectCard() {
@@ -66,8 +73,8 @@ export function GoogleConnectCard() {
           <strong>Google Sheets sync</strong>
           <small>
             {d.connected
-              ? `Connected: ${d.email}${d.connected_at ? " · since " + new Date(d.connected_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : ""}. Every campaign's sheet syncs about every minute.`
-              : "Connect the Google account set in GOOGLE_SYNC_EMAIL once — then campaign sheets are created and kept in sync automatically."}
+              ? `Connected: ${d.email}${d.connected_at ? " · since " + new Date(d.connected_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : ""}. Campaign sheets sync about every minute.`
+              : "Connect the Google account set in GOOGLE_SYNC_EMAIL once. Then add a sheet to any campaign — create one, or paste a sheet link — and it stays in sync."}
           </small>
         </span>
         <button type="button" className={`gsx-btn ${d.connected ? "is-ghost" : ""}`} onClick={connect} disabled={busy || q.loading}>
@@ -107,9 +114,8 @@ export function CampaignSheetPanel({ campaignId }) {
       return;
     }
     const w = await runNow(campaignId);
-    const res = (w.data?.results || [])[0];
-    if (res && res.error) setMsg({ ok: false, text: res.error });
-    else if (w.error) setMsg({ ok: true, text: okText + " It will finish within a minute." });
+    if (w.error) setMsg({ ok: false, text: w.error });
+    else if (w.pending) setMsg({ ok: true, text: "Started — it will finish within a minute." });
     else setMsg({ ok: true, text: okText });
     await q.reload();
     // the worker may still be finishing (or the minute job picked it up) — refresh again shortly
@@ -206,14 +212,16 @@ export function CampaignSheetPanel({ campaignId }) {
           )}
         </>
       )}
-      {msg && <p className={`gsx-msg ${msg.ok ? "is-ok" : "is-err"}`}>{msg.ok ? "✓ " : ""}{msg.text}</p>}
+      {msg && !(!msg.ok && sh && msg.text === sh.last_error) && <p className={`gsx-msg ${msg.ok ? "is-ok" : "is-err"}`}>{msg.ok ? "✓ " : ""}{msg.text}</p>}
       <GsxStyle />
     </section>
   );
 }
 
-/** Campaigns list: one small cell. `info` = api.gsheet_list()[campaign id]. Create / paste happens in the campaign's Google Sheet panel (room for the link box). */
-export function SheetCell({ campaignId, info }) {
+/** Campaigns list: one small cell. `info` = api.gsheet_list()[campaign id].
+ *  No sheet yet → "+ Google Sheet" opens a small box: Create sheet, or paste any Google Sheet link. */
+export function SheetCell({ campaignId, campaignName, info, onChange }) {
+  const [open, setOpen] = useState(false);
   if (info && info.url) {
     return (
       <span className="gsx-cell">
@@ -224,13 +232,97 @@ export function SheetCell({ campaignId, info }) {
       </span>
     );
   }
+  if (info) {
+    return (
+      <span className="gsx-cell">
+        <a className="gsx-muted" href={`/vault/campaigns/${campaignId}/overview#gsheet`}>
+          {info.state === "error" ? "⚠️ Check sheet" : "⏳ Setting up…"}
+        </a>
+        <GsxStyle />
+      </span>
+    );
+  }
   return (
     <span className="gsx-cell">
-      <Link className={info ? "gsx-muted" : "gsx-add"} href={`/vault/campaigns/${campaignId}/overview#gsheet`}>
-        {info ? (info.state === "error" ? "⚠️ Check sheet" : "⏳ Setting up…") : "+ Google Sheet"}
-      </Link>
+      <button type="button" className="gsx-add" onClick={() => setOpen(true)}>
+        + Google Sheet
+      </button>
+      {open && <SheetDialog campaignId={campaignId} campaignName={campaignName} onClose={() => setOpen(false)} onDone={onChange} />}
       <GsxStyle />
     </span>
+  );
+}
+
+function SheetDialog({ campaignId, campaignName, onClose, onDone }) {
+  const g = useRpc("admin", "api.gsheet_google_status", {});
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState(null);
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [busy, onClose]);
+  const go = async (kind) => {
+    setBusy(kind);
+    setMsg(null);
+    const r = await rpc("admin", "api.gsheet_set", { p_campaign: campaignId, p_url: kind === "link" ? link.trim() : null });
+    if (r.error) {
+      setMsg({ ok: false, text: errText(r.error) });
+      setBusy("");
+      return;
+    }
+    const w = await runNow(campaignId);
+    setBusy("");
+    if (w.error) {
+      setMsg({ ok: false, text: w.error });
+      onDone && onDone();
+      return;
+    }
+    onDone && onDone();
+    onClose();
+  };
+  const connected = !!g.data?.connected;
+  const okLink = /docs\.google\.com\/spreadsheets\/d\//.test(link);
+  // portal: the list's sticky Action column would otherwise sit above the dim layer
+  return createPortal(
+    <div className="gsx-dim" onClick={() => !busy && onClose()}>
+      <div className="gsx-dlg" role="dialog" aria-modal="true" aria-label="Google Sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="gsx-dlg-h">
+          <strong>📗 Google Sheet</strong>
+          <button type="button" className="gsx-x" onClick={onClose} disabled={!!busy} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {campaignName && <p className="gsx-dlg-c">{campaignName}</p>}
+        {!connected && !g.loading && <p className="gsx-msg is-err">Google is not connected yet — Settings → Integrations → Connect Google.</p>}
+        <div className="gsx-dlg-b">
+          <h4>Create a new sheet</h4>
+          <p>Bounty makes the sheet in the Drive of {g.data?.email || "the sync Google account"} and fills it.</p>
+          <button type="button" className="gsx-btn" onClick={() => go("create")} disabled={!!busy || !connected}>
+            {busy === "create" ? "Creating…" : "Create sheet"}
+          </button>
+        </div>
+        <div className="gsx-dlg-or">
+          <span>or</span>
+        </div>
+        <div className="gsx-dlg-b">
+          <h4>Use an existing sheet</h4>
+          <p>
+            Share it with <b>{g.data?.email || "the sync Google account"}</b> as Editor first. We add one tab, “Bounty sync” — other tabs are not touched.
+          </p>
+          <div className="gsx-link">
+            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the Google Sheet link" aria-label="Google Sheet link" />
+            <button type="button" className="gsx-btn" onClick={() => go("link")} disabled={!!busy || !connected || !okLink}>
+              {busy === "link" ? "Connecting…" : "Link sheet"}
+            </button>
+          </div>
+        </div>
+        {msg && <p className={`gsx-msg ${msg.ok ? "is-ok" : "is-err"}`}>{msg.text}</p>}
+      </div>
+      <GsxStyle />
+    </div>,
+    document.body
   );
 }
 
@@ -267,7 +359,17 @@ function GsxStyle() {
       .gsx-cell { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; white-space: nowrap; }
       .gsx-cell a { color: #1d6b3e; font-weight: 700; text-decoration: none; }
       .gsx-muted { color: var(--ad-muted, #6b6253); }
-      .gsx-add { display: inline-block; border: 1px dashed #9aa79c; border-radius: 7px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; color: #123524 !important; text-decoration: none; }
+      .gsx-add { display: inline-block; border: 1px dashed #9aa79c; border-radius: 7px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; color: #123524 !important; text-decoration: none; cursor: pointer; background: transparent; }
+      .gsx-dim { position: fixed; inset: 0; z-index: 1000; background: rgba(20, 24, 20, .38); display: flex; align-items: center; justify-content: center; padding: 20px; white-space: normal; }
+      .gsx-dlg { width: 100%; max-width: 460px; background: var(--ad-card, #fff); border-radius: 16px; padding: 20px 22px 22px; box-shadow: 0 20px 50px rgba(0, 0, 0, .22); text-align: left; }
+      .gsx-dlg-h { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+      .gsx-dlg-c { margin: 4px 0 0; font-size: 13px; color: var(--ad-muted, #6b6253); }
+      .gsx-dlg-b { margin-top: 16px; }
+      .gsx-dlg-b h4 { margin: 0 0 4px; font-size: 14px; }
+      .gsx-dlg-b p { margin: 0 0 10px; font-size: 12.5px; line-height: 1.45; color: var(--ad-muted, #6b6253); }
+      .gsx-dlg-or { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; color: var(--ad-muted, #6b6253); font-size: 12px; }
+      .gsx-dlg-or::before, .gsx-dlg-or::after { content: ""; flex: 1; height: 1px; background: var(--ad-line, #e6e1d4); }
+      .gsx-x { border: 0; background: transparent; font-size: 16px; cursor: pointer; color: var(--ad-muted, #6b6253); padding: 4px 6px; }
     `}</style>
   );
 }
