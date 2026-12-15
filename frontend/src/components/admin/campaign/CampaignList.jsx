@@ -90,7 +90,6 @@ export default function CampaignList({ filter = "all" }) {
                 <th>Approved</th>
                 <th>Completed</th>
                 <th>Ends</th>
-                <th>Google Sheet</th>
                 <th>Action / Risk</th>
               </tr>
             </thead>
@@ -121,15 +120,13 @@ export default function CampaignList({ filter = "all" }) {
                   </td>
                   <td>{c.ends}</td>
                   <td>
-                    <SheetCell campaignId={c.id} info={(sheets.data || {})[c.id]} onChange={sheets.reload} />
-                  </td>
-                  <td>
                     <Link href={`/vault/campaigns/${c.id}/overview`} className="cl-open">
                       Open workspace →
                     </Link>
                     <Link href={`/vault/campaigns/new/basics?edit=${c.id}`} className="cl-edit">
                       ✏️ Edit
                     </Link>
+                    <SheetCell campaignId={c.id} info={(sheets.data || {})[c.id]} />
                     <span className="cl-risk">{c.risk}</span>
                   </td>
                 </tr>

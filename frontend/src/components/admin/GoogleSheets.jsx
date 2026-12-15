@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { rpc, useRpc, invoke, errText } from "@/lib/supabase";
 
 /**
@@ -86,6 +87,13 @@ export function CampaignSheetPanel({ campaignId }) {
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(null);
+  const ready = !!q.data;
+  useEffect(() => {
+    // from the campaigns list "+ Add sheet" → bring this panel into view once it has drawn
+    if (!ready || typeof window === "undefined" || window.location.hash !== "#gsheet") return;
+    const t = setTimeout(() => document.getElementById("gsheet")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+    return () => clearTimeout(t);
+  }, [ready]);
   if (skip) return null;
   const d = q.data || {};
   const sh = (d.sheets || []).find((s) => s.role === "manager");
@@ -126,7 +134,7 @@ export function CampaignSheetPanel({ campaignId }) {
   );
 
   return (
-    <section className="ga-card wo-card gsx-panel">
+    <section id="gsheet" className="ga-card wo-card gsx-panel">
       <h2 className="ga-h2">📗 Google Sheet</h2>
       {!d.google && !q.loading && <p className="gsx-msg is-err">Google is not connected yet — Super Admin → Settings → Connect Google.</p>}
       {!sh ? (
@@ -201,66 +209,23 @@ export function CampaignSheetPanel({ campaignId }) {
   );
 }
 
-/** Campaigns list: one small cell. `info` = api.gsheet_list()[campaign id] */
-export function SheetCell({ campaignId, info, onChange }) {
-  const [open, setOpen] = useState(false);
-  const [link, setLink] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const go = async (url) => {
-    setBusy(true);
-    setErr("");
-    const r = await rpc("admin", "api.gsheet_set", { p_campaign: campaignId, p_url: url || null });
-    if (r.error) {
-      setErr(errText(r.error));
-      setBusy(false);
-      return;
-    }
-    runNow(campaignId);
-    setBusy(false);
-    setOpen(false);
-    setLink("");
-    onChange && onChange();
-  };
+/** Campaigns list: one small cell. `info` = api.gsheet_list()[campaign id]. Create / paste happens in the campaign's Google Sheet panel (room for the link box). */
+export function SheetCell({ campaignId, info }) {
   if (info && info.url) {
     return (
-      <span className="gsx-cell" onClick={(e) => e.stopPropagation()}>
+      <span className="gsx-cell">
         <a href={info.url} target="_blank" rel="noopener noreferrer" title={`Last synced ${ago(info.last_sync_at)}`}>
-          {info.error ? "⚠️" : "📗"} Sheet
+          {info.error ? "⚠️" : "📗"} Google Sheet ↗
         </a>
         <GsxStyle />
       </span>
     );
   }
-  if (info) {
-    return (
-      <span className="gsx-cell gsx-muted" onClick={(e) => e.stopPropagation()}>
-        {info.state === "error" ? "⚠️ Check sheet" : "⏳ Setting up…"}
-        <GsxStyle />
-      </span>
-    );
-  }
   return (
-    <span className="gsx-cell" onClick={(e) => e.stopPropagation()}>
-      {!open ? (
-        <button type="button" className="gsx-add" onClick={() => setOpen(true)}>
-          + Sheet
-        </button>
-      ) : (
-        <span className="gsx-pop">
-          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste sheet link" aria-label="Google Sheet link" />
-          <button type="button" onClick={() => go(link.trim())} disabled={busy || !/docs\.google\.com\/spreadsheets\/d\//.test(link)}>
-            Link
-          </button>
-          <button type="button" onClick={() => go(null)} disabled={busy}>
-            Create
-          </button>
-          <button type="button" className="gsx-x" onClick={() => setOpen(false)} aria-label="Close">
-            ✕
-          </button>
-          {err && <em>{err}</em>}
-        </span>
-      )}
+    <span className="gsx-cell">
+      <Link className={info ? "gsx-muted" : "gsx-add"} href={`/vault/campaigns/${campaignId}/overview#gsheet`}>
+        {info ? (info.state === "error" ? "⚠️ Check sheet" : "⏳ Setting up…") : "+ Google Sheet"}
+      </Link>
       <GsxStyle />
     </span>
   );
@@ -269,8 +234,9 @@ export function SheetCell({ campaignId, info, onChange }) {
 function GsxStyle() {
   return (
     <style>{`
-      .gsx-card { border: 1px solid var(--ad-line, #e6e1d4); border-radius: 14px; padding: 14px 16px; background: var(--ad-card, #fff); margin: 12px 0; }
-      .gsx-row { display: flex; align-items: center; gap: 12px; }
+      .gsx-card { border: 1px solid var(--ad-line, #e6e1d4); border-radius: 14px; padding: 16px 18px; background: var(--ad-card, #fff); margin: 12px 0; }
+      .gsx-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+      .gsx-panel .gsx-row { margin-top: 6px; }
       .gsx-ic { font-size: 22px; }
       .gsx-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
       .gsx-mid small { color: var(--ad-muted, #6b6253); line-height: 1.4; }
@@ -281,29 +247,24 @@ function GsxStyle() {
       .gsx-msg.is-ok { color: #2f7a4b; }
       .gsx-msg.is-err { color: var(--ad-red, #b3261e); }
       .gsx-sub, .gsx-help { margin: 6px 0 10px; font-size: 13px; color: var(--ad-muted, #6b6253); line-height: 1.45; }
-      .gsx-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+      .gsx-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; }
       .gsx-or { font-size: 12px; color: var(--ad-muted, #6b6253); }
-      .gsx-link { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+      .gsx-link { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 4px; }
       .gsx-link input { height: 34px; border: 1px solid var(--ad-line, #e6e1d4); border-radius: 9px; padding: 0 10px; font-size: 13px; min-width: 0; }
       .gsx-link small { grid-column: 1 / -1; color: var(--ad-muted, #6b6253); font-size: 12px; line-height: 1.4; }
+      @media (max-width: 560px) { .gsx-link { grid-template-columns: 1fr; } .gsx-link .gsx-btn { justify-content: center; } .gsx-row .gsx-btn { width: 100%; justify-content: center; } }
       .gsx-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
       .gsx-dot.is-on { background: #2f8a55; box-shadow: 0 0 0 3px rgba(47, 138, 85, .18); }
       .gsx-dot.is-off { background: #b9b2a3; }
       .gsx-dot.is-err { background: #c0392b; }
-      .gsx-log { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+      .gsx-log { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
       .gsx-log li i { color: var(--ad-muted, #6b6253); font-style: normal; margin-left: 4px; }
       .gsx-log li.is-ok span { color: #2f7a4b; font-weight: 800; }
       .gsx-log li.is-err span { color: var(--ad-red, #b3261e); font-weight: 800; }
-      .gsx-cell { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+      .gsx-cell { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; white-space: nowrap; }
       .gsx-cell a { color: #1d6b3e; font-weight: 700; text-decoration: none; }
       .gsx-muted { color: var(--ad-muted, #6b6253); }
-      .gsx-add { border: 1px dashed #9aa79c; background: transparent; border-radius: 8px; padding: 3px 9px; font-size: 12px; font-weight: 700; color: #123524; cursor: pointer; }
-      .gsx-pop { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-      .gsx-pop input { width: 170px; height: 28px; border: 1px solid var(--ad-line, #e6e1d4); border-radius: 7px; padding: 0 8px; font-size: 12px; }
-      .gsx-pop button { height: 28px; padding: 0 9px; border-radius: 7px; border: 1px solid #123524; background: #123524; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
-      .gsx-pop button:disabled { opacity: .5; }
-      .gsx-pop .gsx-x { background: transparent; color: #123524; border-color: transparent; }
-      .gsx-pop em { color: var(--ad-red, #b3261e); font-size: 11.5px; font-style: normal; width: 100%; white-space: normal; }
+      .gsx-add { display: inline-block; border: 1px dashed #9aa79c; border-radius: 7px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; color: #123524 !important; text-decoration: none; }
     `}</style>
   );
 }
