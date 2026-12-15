@@ -10,7 +10,7 @@ import { holdSteps } from "@/components/creator/ApplySteps";
 import ForYou from "@/components/creator/ForYou";
 import PushAsk from "@/components/creator/PushAsk";
 import { gaEvent } from "@/lib/ga";
-import { useMood, moodSrc, moodCls, MoodCard } from "@/components/creator/mood";
+import { useMood, moodSrc, moodCls } from "@/components/creator/mood";
 
 /* stage → chhoti line */
 const stageNote = (m) => STAGE_TXT[m.stage] || String(m.stage || "").replace(/_/g, " ");
@@ -133,9 +133,6 @@ export default function CreatorHome() {
           <b>{pct}%</b>
         </span>
       </Link>
-
-      {/* 🐼 Sidekick mood — grows when the creator grows */}
-      <MoodCard sk={sk} />
 
       {/* Active Quest */}
       <Link href={act.href} className={`hh-card hh-quest ${act.red ? "is-red" : ""}`}>
