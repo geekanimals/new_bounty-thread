@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BountyShell from "@/components/creator/BountyShell";
 import { RumiTip } from "@/components/creator/OnboardShell";
-import { useSession, useCreator, savePrefs, signOut as doSignOut, errText, getNotifyPrefs, apiCreator, setWaOptOut, setEmailUpdates, exportMyData, deleteAccount } from "@/services/creator";
+import { useSession, useCreator, savePrefs, signOut as doSignOut, errText, getNotifyPrefs, apiCreator, setWaOptOut, setEmailUpdates, exportMyData, deleteAccount, pushState, enablePush } from "@/services/creator";
+import { gaEvent } from "@/lib/ga";
 import { SIDEKICKS, getSidekick } from "@/components/creator/data";
 import { Check, LogOut } from "@/components/ui/Icons";
 
@@ -31,6 +32,8 @@ export default function Settings() {
   const [pick, setPick] = useState(false);
   const [np, setNp] = useState(null); // my_notify_prefs
   const [daily, setDaily] = useState(null); // 🔔 daily ideas on phone (api.my_daily_push)
+  const [pp, setPp] = useState(null); // 📲 phone alert types (api.my_push_prefs)
+  const [ps, setPs] = useState(""); // is phone/browser par alerts: on | ask | off | ios-home | no | granted
   const [busyK, setBusyK] = useState("");
   const [dl, setDl] = useState(false);
   const [del, setDel] = useState(false);
@@ -49,6 +52,31 @@ export default function Settings() {
     setNp(r.data || {});
     const d = await apiCreator("my_daily_push");
     setDaily(d.error ? true : d.data !== false);
+    const p = await apiCreator("my_push_prefs");
+    if (!p.error && p.data) setPp(p.data);
+    setPs(await pushState());
+  };
+  // 📲 phone alert type on/off (sab default ON; campaign updates hamesha ON)
+  const togglePush = async (k) => {
+    if (!pp || busyK) return;
+    setBusyK("p_" + k);
+    const on = !pp[k];
+    const r = await apiCreator("set_push_pref", { p_key: k, p_on: on });
+    if (r.error) flash(errText(r.error));
+    else {
+      setPp(r.data || pp);
+      if (k === "daily") setDaily(on);
+      gaEvent("push_pref_change", { type: k, on: on ? "yes" : "no" });
+    }
+    setBusyK("");
+  };
+  const turnOnPhone = async () => {
+    setBusyK("phone");
+    const r = await enablePush();
+    gaEvent("push_permission", { result: r.ok ? "granted" : r.error === "denied" ? "denied" : "dismissed", from: "settings" });
+    setPs(await pushState());
+    if (r.ok) flash("🔔 Alerts are on for this phone");
+    setBusyK("");
   };
   useEffect(() => {
     if (c.loggedIn) loadNp();
@@ -162,7 +190,6 @@ export default function Settings() {
               ["wa", np && !np.whatsapp_linked ? "WhatsApp campaign alerts (link WhatsApp first)" : "WhatsApp campaign alerts"],
               ["email", "Email updates"],
               ["tips", `Growth tips from ${sk.name}`],
-              ["daily", "📲 Daily ideas & new campaigns on your phone"],
             ].map(([k, l]) => (
               <div key={k} className="st-row">
                 <span>{l}</span>
@@ -172,6 +199,57 @@ export default function Settings() {
                   onClick={() => toggle(k)}
                   disabled={!np || busyK === k}
                   aria-pressed={notif[k]}
+                  aria-label={l}
+                />
+              </div>
+            ))}
+          </section>
+
+          <p className="bx-section-label">Phone alerts (Bounty app)</p>
+          <section className="bx-card st-list">
+            <div className="st-row">
+              <span>
+                🔔 Alerts on this {ps === "no" ? "browser" : "phone"}
+                <small className="st-sub">
+                  {ps === "on" || ps === "granted"
+                    ? "On — you'll get campaign alerts here"
+                    : ps === "off"
+                      ? "Blocked in your browser — tap the 🔒 next to the address → Notifications → Allow"
+                      : ps === "ios-home"
+                        ? "On iPhone: Share ⬆️ → Add to Home Screen, then open Bounty from there"
+                        : ps === "no"
+                          ? "This browser can't show alerts — open Bounty in Chrome or Safari"
+                          : "Get brand replies, deadlines and payments instantly"}
+                </small>
+              </span>
+              {ps === "on" || ps === "granted" ? (
+                <em className="st-ok">✓ On</em>
+              ) : ps === "ask" ? (
+                <button type="button" className="bx-btn bx-btn--dark bx-btn--sm" onClick={turnOnPhone} disabled={busyK === "phone"}>
+                  Turn on
+                </button>
+              ) : null}
+            </div>
+            <div className="st-row">
+              <span>📌 Campaign steps, deadlines &amp; payments</span>
+              <em className="st-ok">Always on</em>
+            </div>
+            {[
+              ["match", "🎯 New campaigns that match you"],
+              ["daily", "💡 Daily ideas & growth tips"],
+              ["festival", "🎉 Festivals & celebrations"],
+              ["weekly", "📊 Sunday weekly recap"],
+              ["missyou", "👋 Reminders when you're away"],
+              ["quiet", "🌙 Quiet hours (no alerts 11 PM – 8 AM)"],
+            ].map(([k, l]) => (
+              <div key={k} className="st-row">
+                <span>{l}</span>
+                <button
+                  type="button"
+                  className={`bx-toggle ${pp && pp[k] ? "is-on" : ""}`}
+                  onClick={() => togglePush(k)}
+                  disabled={!pp || busyK === "p_" + k}
+                  aria-pressed={!!(pp && pp[k])}
                   aria-label={l}
                 />
               </div>
@@ -299,6 +377,9 @@ export default function Settings() {
         .st-list + .bx-section-label { margin-top: 28px !important; }
         .st-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 51px; font-size: 14px; color: #14231a; }
         .st-row + .st-row { border-top: 1px solid var(--bx-line); }
+        .st-row > span:first-child { min-width: 0; }
+        .st-sub { display: block; margin-top: 2px; font-size: 12px; color: #6b6253; line-height: 1.35; }
+        .st-list .st-row > .st-ok { flex-shrink: 0; font-style: normal; font-size: 12.5px; font-weight: 700; color: #2f7a4b; }
         .st-row .bx-toggle { width: 44px; height: 20px; background: #c8bda3; }
         .st-row .bx-toggle::after { width: 16px; height: 16px; top: 2px; left: 2px; background: rgba(255,255,255,.85); box-shadow: none; }
         .st-row .bx-toggle.is-on { background: #2e9c94; }

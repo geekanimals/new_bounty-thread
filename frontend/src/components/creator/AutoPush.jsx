@@ -1,6 +1,25 @@
 "use client";
 import { useEffect } from "react";
 import { pushState, enablePush, refreshPush, apiCreator } from "@/services/creator";
+import { gaEvent, clarityTag } from "@/lib/ga";
+
+const ASK_KEY = "bty_push_ask_after"; // Allow popup band kiya → 3 din baad hi dobara (Chrome 3 baar band karne par site block kar deta hai)
+const SEEN_KEY = "bty_seen_at";
+const isApp = () => window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const lsGet = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const lsSet = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* ok */
+  }
+};
 
 /**
  * 🔔 Alerts sabke liye default ON + 📲 app (PWA) ki chhoti cheezein. Kuch render nahi karta (UI same).
@@ -14,10 +33,33 @@ export default function AutoPush() {
     // install prompt (Android Chrome) — jaldi aata hai, isliye yahin pakdo
     const onBip = (e) => {
       e.preventDefault();
+      if (!window.__geekInstall) gaEvent("pwa_install_available");
       window.__geekInstall = e;
       window.dispatchEvent(new Event("geek-install-ready"));
     };
     window.addEventListener("beforeinstallprompt", onBip);
+    const onInstalled = () => {
+      gaEvent("pwa_installed");
+      clarityTag("app", "installed");
+    };
+    window.addEventListener("appinstalled", onInstalled);
+
+    // 📈 app khula: installed app (home screen) ya browser — Analytics/Clarity + hamari report (6 ghante mein ek baar)
+    const app = isApp();
+    clarityTag("app", app ? "installed" : "browser");
+    try {
+      if (app && !sessionStorage.getItem("bty_app_open")) {
+        sessionStorage.setItem("bty_app_open", "1");
+        gaEvent("pwa_open", { from: "home_screen" });
+      }
+    } catch {
+      /* ok */
+    }
+    const seenKey = SEEN_KEY + (app ? "_app" : "");
+    if (Date.now() - Number(lsGet(seenKey) || 0) > 6 * 36e5) {
+      lsSet(seenKey, String(Date.now()));
+      apiCreator("app_seen", { p_app: app });
+    }
     // service worker hamesha register (Android "Install app" + offline page isi se chalte hain) — sirf /creator/ par
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { scope: "/creator/" }).catch(() => {});
@@ -45,8 +87,12 @@ export default function AutoPush() {
       const u = new URL(window.location.href);
       const pn = u.searchParams.get("pn");
       if (pn && /^\d+$/.test(pn)) {
+        const pk = (u.searchParams.get("pk") || "step").replace(/[^a-z_]/g, "").slice(0, 20);
         apiCreator("push_opened", { p_id: Number(pn) });
+        gaEvent("push_open", { kind: pk });
+        clarityTag("from_push", pk);
         u.searchParams.delete("pn");
+        u.searchParams.delete("pk");
         window.history.replaceState(window.history.state, "", u.pathname + (u.search || "") + u.hash);
       }
     } catch {
@@ -63,13 +109,23 @@ export default function AutoPush() {
     }
 
     let off = () => {};
+    const done = (r) => {
+      const result = r && r.ok ? "granted" : (r && r.error) === "denied" ? "denied" : (r && r.error) === "dismissed" ? "dismissed" : "error";
+      gaEvent("push_permission", { result });
+      clarityTag("push", result === "granted" ? "on" : result);
+      // popup band kiya (na Allow, na Block) → 3 din tak dobara mat poochho
+      if (result === "dismissed") lsSet(ASK_KEY, String(Date.now() + 3 * 864e5));
+    };
     pushState().then((s) => {
+      clarityTag("push", s === "on" ? "on" : s);
       if (s === "on") return refreshPush();
       if (s === "granted") return enablePush(); // Allow pehle se — popup nahi aata, seedha subscribe
       if (s !== "ask") return;
+      if (Number(lsGet(ASK_KEY) || 0) > Date.now()) return; // abhi-abhi mana kiya tha
       const go = () => {
         off();
-        enablePush();
+        gaEvent("push_permission_asked");
+        enablePush().then(done);
       };
       window.addEventListener("pointerdown", go, { once: true, capture: true });
       window.addEventListener("keydown", go, { once: true, capture: true });
@@ -81,6 +137,7 @@ export default function AutoPush() {
     return () => {
       off();
       window.removeEventListener("beforeinstallprompt", onBip);
+      window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
   return null;

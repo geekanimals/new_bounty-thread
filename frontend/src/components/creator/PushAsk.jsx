@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { gaEvent } from "@/lib/ga";
 
 /**
  * 📲 "Add Bounty to your home screen" — PWA install card (creator home). Har phone par:
@@ -37,11 +38,17 @@ export default function PushAsk() {
       /* ok */
     }
     if (standalone() || later) return;
-    const ready = () => setMode(pickMode());
+    const ready = () => {
+      const m = pickMode();
+      setMode(m);
+      if (m) gaEvent("pwa_install_card_shown", { mode: m }); // Analytics + Clarity: kis phone par kaunsa card dikha
+    };
     // Android ka install event thoda der se aata hai — tab tak steps, aate hi button
     ready();
     window.addEventListener("geek-install-ready", ready);
-    const installed = () => setMode("done");
+    const installed = () => {
+      setMode("done"); // "pwa_installed" event AutoPush bhejta hai (har page par)
+    };
     window.addEventListener("appinstalled", installed);
     return () => {
       window.removeEventListener("geek-install-ready", ready);
@@ -56,13 +63,16 @@ export default function PushAsk() {
     } catch {
       /* ok */
     }
+    gaEvent("pwa_install_card_closed", { mode });
     setMode("");
   };
   const install = async () => {
     const e = window.__geekInstall;
     if (!e) return;
+    gaEvent("pwa_install_click", { mode });
     e.prompt();
     const r = await e.userChoice.catch(() => null);
+    gaEvent(r && r.outcome === "accepted" ? "pwa_install_accepted" : "pwa_install_dismissed");
     window.__geekInstall = null;
     setMode(r && r.outcome === "accepted" ? "done" : pickMode());
   };

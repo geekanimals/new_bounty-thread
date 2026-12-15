@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers, useMyDreams, useDreamAccess, useDreamAnswers } from "@/services/creator";
+import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers, useMyDreams, useDreamAccess, useDreamAnswers, apiCreator } from "@/services/creator";
 import { getSidekick } from "@/components/creator/data";
 import { ArrowRight } from "@/components/ui/Icons";
 import { holdSteps } from "@/components/creator/ApplySteps";
 import ForYou from "@/components/creator/ForYou";
 import PushAsk from "@/components/creator/PushAsk";
+import { gaEvent } from "@/lib/ga";
 
 /* stage → chhoti line */
 const stageNote = (m) => STAGE_TXT[m.stage] || String(m.stage || "").replace(/_/g, " ");
@@ -46,6 +47,22 @@ export default function CreatorHome() {
   const myList = (Array.isArray(mine.data) ? mine.data : []).filter((c) => !c.applied_profile || !handle || String(c.applied_profile).toLowerCase().replace(/^@/, "") === handle);
   const yours = needsMe(myList);
   const progress = profileProgress(req.data, prof.data, !!ig.acct);
+  // 🎉 profile 100% → celebration push + Analytics/Clarity (sirf jab pehle adhoora dekha tha)
+  const pctNow = progress ? progress.pct : null;
+  const doneNow = !!(progress && progress.complete);
+  useEffect(() => {
+    if (pctNow == null || !req.data || !prof.data) return;
+    try {
+      const before = localStorage.getItem("bty_prof_pct");
+      localStorage.setItem("bty_prof_pct", doneNow ? "100" : String(pctNow));
+      if (doneNow && before !== null && Number(before) < 100) {
+        gaEvent("profile_complete");
+        apiCreator("push_milestone", { p_key: "profile_done" });
+      }
+    } catch {
+      /* ok */
+    }
+  }, [pctNow, doneNow, req.data, prof.data]);
   const pct = progress ? progress.pct : 0;
   const doneN = myList.filter((c) => ["completed", "published"].includes(String(c.stage))).length;
   const level = doneN + 1;

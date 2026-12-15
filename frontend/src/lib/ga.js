@@ -33,3 +33,15 @@ export function gaAuth(user, method, door = "creator") {
   const fresh = t && Date.now() - t < 5 * 60 * 1000;
   gaEvent(fresh ? "sign_up" : "login", { method, door });
 }
+
+/** Clarity custom tag — recordings / heatmaps ko isse filter kar sakte hain (jaise push=on, app=installed) */
+export function clarityTag(key, value) {
+  if (typeof window === "undefined") return;
+  try {
+    if ((window.location.pathname || "").startsWith("/vault")) return;
+    if (typeof window.clarity === "function") window.clarity("set", key, String(value).slice(0, 50));
+    if (typeof window.gtag === "function") window.gtag("set", "user_properties", { [key]: String(value).slice(0, 36) });
+  } catch {
+    /* ok */
+  }
+}
