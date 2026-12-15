@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAdmin } from "@/components/admin/AdminShell";
 
 /**
  * Super Admin ke chhote common blocks (Figma mein har page par repeat hote hain):
@@ -8,7 +9,12 @@ import Link from "next/link";
  *  - Stats: 5 stat cards (pehla purple gradient)
  *  - Back: "← Back" link
  */
-export function PageHead({ title, sub, eyebrow = "Geek OS / Super Admin", children }) {
+export function PageHead({ title, sub, eyebrow, mgrTitle, mgrSub, children }) {
+  const me = useAdmin();
+  const mgr = me?.super === false; // Campaign Manager ko apna title (mgrTitle / mgrSub)
+  eyebrow = eyebrow || (mgr ? "Geek OS / Campaign Manager" : "Geek OS / Super Admin");
+  if (mgr && mgrTitle) title = mgrTitle;
+  if (mgr && mgrSub) sub = mgrSub;
   return (
     <div className="ga-head ap-head">
       <div className="ap-head__txt">

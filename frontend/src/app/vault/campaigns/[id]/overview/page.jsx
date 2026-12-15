@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import AdminShell from "@/components/admin/AdminShell";
+import AdminShell, { useAdmin } from "@/components/admin/AdminShell";
+import { CampaignTeamCard } from "@/components/admin/CampaignTeam";
 import WorkspaceHead from "@/components/admin/WorkspaceHead";
 import { rpc, useRpc, errText } from "@/lib/supabase";
 import { coverOf } from "@/services/creator/helpers";
@@ -267,13 +268,12 @@ export default function WorkspaceOverview() {
                 </Link>
               ))}
             </div>
-            <button type="button" className="wo-del" onClick={() => (setConfirm(""), setNote(""), setDelErr(""), setAsk(true))}>
-              🗑 Delete campaign
-            </button>
+            <DeleteBtn onClick={() => (setConfirm(""), setNote(""), setDelErr(""), setAsk(true))} />
           </section>
 
           {/* 🎯 Auto-fill (new, read only) */}
           <AutoFillPanel campaignId={row?.id || id} />
+          <CampaignTeamCard campaignId={row?.id || id} campaignName={row?.name} />
           <CampaignSheetPanel campaignId={row?.id || id} />
 
           <section className="ga-card wo-card">
@@ -417,5 +417,16 @@ export default function WorkspaceOverview() {
         }
       `}</style>
     </AdminShell>
+  );
+}
+
+/* 🗑 sirf Super Admin ko (Campaign Manager delete nahi kar sakta) */
+function DeleteBtn({ onClick }) {
+  const me = useAdmin();
+  if (me?.super === false) return null;
+  return (
+    <button type="button" className="wo-del" onClick={onClick}>
+      🗑 Delete campaign
+    </button>
   );
 }

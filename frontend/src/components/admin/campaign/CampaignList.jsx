@@ -6,6 +6,8 @@ import AdminShell from "@/components/admin/AdminShell";
 import { PageHead } from "@/components/admin/ui";
 import { useRpc, errText } from "@/lib/supabase";
 import { SheetCell } from "@/components/admin/GoogleSheets";
+import { ManagerCell, CtStyle } from "@/components/admin/CampaignTeam";
+import { useIsMgr } from "@/components/admin/AdminShell";
 import { campTypeLabel, campStatusPick, campInBucket, statusTone, REPORT_APPROVED, inviteStepRank, fmtDate } from "@/components/admin/campaign/live";
 
 /* Campaign list ke tabs — har tab apna route (Back ek step) */
@@ -55,13 +57,15 @@ export default function CampaignList({ filter = "all" }) {
   const { data, error, loading, reload } = useRpc("admin", "admin_campaigns", { p_status: null }, { refreshMs: 30000 });
   const invc = useRpc("admin", "api.admin_campaign_invite_counts", {}, { refreshMs: 30000 });
   const sheets = useRpc("admin", "api.gsheet_list", {}, { refreshMs: 30000 }); // 📗 Google Sheet column
+  const mgrs = useRpc("admin", "api.campaign_managers_all", {}, { refreshMs: 60000 }); // 👥 Manager column
+  const isMgr = useIsMgr();
   const all = useMemo(() => (Array.isArray(data) ? data.map((c) => toRow(c, (invc.data || {})[c.id])) : []), [data, invc.data]);
   const rows = all.filter(tab.test).filter((c) => `${c.name} ${c.brand}`.toLowerCase().includes(q.trim().toLowerCase()));
   const emptyMsg = error ? null : loading ? "Loading campaigns…" : q.trim() ? `No campaigns match “${q}”.` : "No campaigns here yet.";
 
   return (
     <AdminShell>
-      <PageHead title="Campaigns" sub="A connected view of briefs, people, deliveries, creative and outcomes.">
+      <PageHead title="Campaigns" sub="A connected view of briefs, people, deliveries, creative and outcomes." mgrTitle="My campaigns" mgrSub="The campaigns you manage — everything for each one is inside its workspace.">
         <Link href="/vault/campaigns/new" className="ga-btn ga-btn--primary">
           ＋ New campaign
         </Link>
@@ -86,6 +90,7 @@ export default function CampaignList({ filter = "all" }) {
                 <th>Campaign / Brand</th>
                 <th>Type</th>
                 <th>Status</th>
+                <th>Manager</th>
                 <th>Creators</th>
                 <th>Approved</th>
                 <th>Completed</th>
@@ -105,6 +110,9 @@ export default function CampaignList({ filter = "all" }) {
                   <td>{c.type}</td>
                   <td>
                     <span className={`ga-badge ga-badge--${c.status === "Completed" ? "green" : statusTone(c.status)}`}>{c.status === "Shortlist completed" ? "Shortlist" : c.status}</span>
+                  </td>
+                  <td>
+                    <ManagerCell campaignId={c.id} campaignName={c.name} managers={(mgrs.data || {})[c.id]} onChange={mgrs.reload} />
                   </td>
                   <td>{c.applied}</td>
                   <td>{c.approved}</td>
@@ -133,7 +141,8 @@ export default function CampaignList({ filter = "all" }) {
               ))}
             </tbody>
           </table>
-          {!rows.length && emptyMsg && <p className="cl-empty">{emptyMsg}</p>}
+          {!rows.length && emptyMsg && <p className="cl-empty">{isMgr && !q.trim() && !loading && !error ? "No campaigns are assigned to you yet. Create one, or ask a Super Admin to add you to one." : emptyMsg}</p>}
+          <CtStyle />
           {error && (
             <p className="cl-empty">
               {errText(error)}{" "}
@@ -167,6 +176,11 @@ export default function CampaignList({ filter = "all" }) {
                 <span>
                   Ends <b>{c.ends}</b>
                 </span>
+                {((mgrs.data || {})[c.id] || [])[0] && (
+                  <span>
+                    👤 <b>{((mgrs.data || {})[c.id] || [])[0].name}</b>
+                  </span>
+                )}
               </div>
               <div className="cl-prog">
                 <span className="ga-bar">

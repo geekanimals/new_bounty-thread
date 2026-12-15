@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext } from "react";
-import { adminCheck, adminSignOut } from "@/lib/adminAuth";
+import { adminCheck, adminSignOut, myAccess, adminChangePassword } from "@/lib/adminAuth";
 import { useRpc, storageKeyFor, useBeforePaint } from "@/lib/supabase";
 import { matchQ } from "@/components/admin/creator/live";
 import OwnerAgent from "@/components/admin/OwnerAgent";
@@ -16,6 +16,11 @@ let ME = null;
 const ME_KEY = "geek_admin_me";
 function meSave(m) {
   ME = m;
+  try {
+    window.dispatchEvent(new Event("geek-admin-me"));
+  } catch {
+    /* ignore */
+  }
   try {
     if (m) localStorage.setItem(ME_KEY, JSON.stringify(m));
     else localStorage.removeItem(ME_KEY);
@@ -34,6 +39,18 @@ function meRead() {
 }
 const AdminCtx = createContext({ name: "", email: "" });
 export const useAdmin = () => useContext(AdminCtx);
+/* Campaign Manager hai? — AdminShell ke bahar (page ke upar wale hooks) se bhi chalta hai */
+export function useIsMgr() {
+  const ctx = useContext(AdminCtx);
+  const [m, setM] = useState(() => (ME ? ME.super === false : false));
+  useEffect(() => {
+    const on = () => setM(!!ME && ME.super === false);
+    on();
+    window.addEventListener("geek-admin-me", on);
+    return () => window.removeEventListener("geek-admin-me", on);
+  }, []);
+  return ctx?.super === false || m;
+}
 
 /* Figma sidebar — wahi glyph icons */
 export const NAV = [
@@ -67,6 +84,7 @@ export const NAV = [
     group: "Insights & platform",
     items: [
       { label: "Reports", href: "/vault/reports", icon: "▥" },
+      { label: "Team", href: "/vault/team", icon: "☺" },
       { label: "Activity & audit", href: "/vault/activity", icon: "◷" },
       { label: "All users", href: "/vault/users", icon: "♧" },
       { label: "Settings", href: "/vault/settings", icon: "⚙" },
@@ -74,6 +92,10 @@ export const NAV = [
   },
 ];
 const ALL = NAV.flatMap((g) => g.items);
+/* Campaign Manager (Manvi, Prachi…) — wahi admin UI, par sirf apne assigned campaigns */
+export const MGR_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }] }];
+const MGR_ALL = MGR_NAV.flatMap((g) => g.items);
+const mgrPathOk = (p) => p.startsWith("/vault/campaigns") || /^\/vault\/creators\/[^/]+/.test(p);
 
 /**
  * Super Admin ka frame — sidebar + top bar + popups (⌘K search, Owner Agent, profile menu).
@@ -100,7 +122,10 @@ export default function AdminShell({ children, wide = false }) {
   useBeforePaint(() => {
     if (!ME) {
       const m = meRead();
-      if (m) setMe((ME = m));
+      if (m) {
+        meSave(m);
+        setMe(m);
+      }
     }
   }, []);
   useEffect(() => {
@@ -109,7 +134,7 @@ export default function AdminShell({ children, wide = false }) {
       .then((r) => {
         if (!alive) return;
         if (r.ok) {
-          const m = { name: r.name, email: r.email };
+          const m = { name: r.name, email: r.email, super: r.super, campaigns: r.campaigns || [] };
           meSave(m);
           setMe(m);
         }
@@ -134,8 +159,31 @@ export default function AdminShell({ children, wide = false }) {
     };
   }, [router]);
   const authed = !!me;
+  const known = authed && typeof me.super === "boolean"; // purane cache mein role nahi tha — check aane tak ruko
+  const isMgr = known && me.super === false;
+  const nav = isMgr ? MGR_NAV : NAV;
+  const home = isMgr ? "/vault/campaigns" : "/vault/overview";
+  // Manager: sirf campaigns (+ creator profile). Doosre page → My campaigns. Naya campaign abhi bana ho to list dobara lo.
+  const campId = (pathname.match(/^\/vault\/campaigns\/([0-9a-f]{8}-[0-9a-f-]{27})/i) || [])[1] || "";
+  const [rechecked, setRechecked] = useState("");
+  useEffect(() => {
+    if (isMgr && !mgrPathOk(pathname)) router.replace("/vault/campaigns");
+  }, [isMgr, pathname, router]);
+  useEffect(() => {
+    if (!isMgr || !campId || (me.campaigns || []).includes(campId) || rechecked === campId) return;
+    myAccess().then((a) => {
+      if (a) {
+        const m = { ...ME, super: a.super, campaigns: a.campaigns };
+        meSave(m);
+        setMe(m);
+      }
+      setRechecked(campId);
+    });
+  }, [isMgr, campId, me, rechecked]);
+  const notMine = isMgr && !!campId && !(me.campaigns || []).includes(campId);
+  const [pw, setPw] = useState({ a: "", b: "", busy: false, msg: null });
   // Sidebar ke number (purane app ka nav_counts, har 30 sec)
-  const { data: counts } = useRpc("admin", "api.nav_counts", {}, { skip: !authed, refreshMs: 30000 });
+  const { data: counts } = useRpc("admin", "api.nav_counts", {}, { skip: !known || isMgr, refreshMs: 30000 });
   const badge = (it) => {
     const n = Number(counts?.[it.count]) || 0;
     return it.count && n ? (n > 99 ? "99+" : n) : null;
@@ -202,13 +250,13 @@ export default function AdminShell({ children, wide = false }) {
 
   // ⌘K: pages + creators (naam / @handle / phone / email / city / category…) + campaigns + brands — sab Supabase se
   const searchOn = panel === "search" && authed;
-  const sCr = useRpc("admin", "admin_creators", {}, { skip: !searchOn });
+  const sCr = useRpc("admin", "admin_creators", {}, { skip: !searchOn || isMgr });
   const sCp = useRpc("admin", "admin_campaigns", { p_status: null }, { skip: !searchOn });
-  const sBr = useRpc("admin", "api.brand_list", { p_q: null }, { skip: !searchOn });
+  const sBr = useRpc("admin", "api.brand_list", { p_q: null }, { skip: !searchOn || isMgr });
   const results = useMemo(() => {
     const t = q.trim();
     const lc = t.toLowerCase();
-    const pages = ALL.filter((i) => i.label.toLowerCase().includes(lc));
+    const pages = (isMgr ? MGR_ALL : ALL).filter((i) => i.label.toLowerCase().includes(lc));
     if (t.length < 2) return pages;
     const has = (arr) => arr.filter(Boolean).join(" ").toLowerCase().includes(lc);
     const cr = (Array.isArray(sCr.data) ? sCr.data : [])
@@ -224,7 +272,7 @@ export default function AdminShell({ children, wide = false }) {
       .slice(0, 5)
       .map((b) => ({ href: `/vault/brands/${b.brand_id || b.id}/overview`, icon: "🏢", label: b.name || "Brand", sub: b.category || "", kind: "Brand" }));
     return [...pages, ...cr, ...cp, ...br];
-  }, [q, sCr.data, sCp.data, sBr.data]);
+  }, [q, sCr.data, sCp.data, sBr.data, isMgr]);
   const searching = searchOn && q.trim().length >= 2 && (sCr.loading || sCp.loading || sBr.loading);
 
 
@@ -234,14 +282,26 @@ export default function AdminShell({ children, wide = false }) {
     router.replace("/vault");
   };
 
-  if (!authed) return <div className="as-wait" aria-busy="true" />;
+  const changePw = async () => {
+    if (pw.a.length < 8) return setPw({ ...pw, msg: { ok: false, t: "Use at least 8 characters." } });
+    if (pw.a !== pw.b) return setPw({ ...pw, msg: { ok: false, t: "The two passwords don't match." } });
+    setPw({ ...pw, busy: true, msg: null });
+    try {
+      await adminChangePassword(pw.a);
+      setPw({ a: "", b: "", busy: false, msg: { ok: true, t: "Password changed. Use it next time you sign in." } });
+    } catch (e) {
+      setPw({ ...pw, busy: false, msg: { ok: false, t: e.message || "Could not change the password." } });
+    }
+  };
+
+  if (!known) return <div className="as-wait" aria-busy="true" />;
 
   return (
     <AdminCtx.Provider value={me}>
     <div className="as">
       {/* ---------- Sidebar ---------- */}
       <aside className="as-side" aria-label="Super Admin menu">
-        <Link href="/vault/overview" className="as-logo">
+        <Link href={home} className="as-logo">
           <span className="as-logo__mark">geek</span>
           <span className="as-logo__txt">
             <strong>Geek OS</strong>
@@ -249,7 +309,7 @@ export default function AdminShell({ children, wide = false }) {
           </span>
         </Link>
         <nav className="as-nav">
-          {NAV.map((g) => (
+          {nav.map((g) => (
             <div key={g.group} className="as-nav__group">
               <p className="as-nav__label">{g.group}</p>
               {g.items.map((it) => (
@@ -263,10 +323,10 @@ export default function AdminShell({ children, wide = false }) {
           ))}
         </nav>
         <div className="as-side__foot">
-          <Link href="/vault/settings/super-admins" className="as-me" title="Super Admin">
+          <Link href={isMgr ? home : "/vault/settings/super-admins"} className="as-me" title={isMgr ? "Campaign Manager" : "Super Admin"}>
             <span className="as-me__av">{(me.name || "A")[0].toUpperCase()}</span>
             <span className="as-me__txt">
-              <strong>Super Admin</strong>
+              <strong>{isMgr ? "Campaign Manager" : "Super Admin"}</strong>
               <small>Geek Creative Agency</small>
             </span>
           </Link>
@@ -282,7 +342,7 @@ export default function AdminShell({ children, wide = false }) {
           <button type="button" className="as-burger" onClick={() => setPanel(panel === "menu" ? null : "menu")} aria-label="Open menu" aria-expanded={panel === "menu"}>
             {panel === "menu" ? "✕" : "☰"}
           </button>
-          <Link href="/vault/overview" className="as-mlogo" aria-label="Geek OS">
+          <Link href={home} className="as-mlogo" aria-label="Geek OS">
             <span className="as-logo__mark">geek</span>
             <strong>Geek OS</strong>
           </Link>
@@ -295,13 +355,17 @@ export default function AdminShell({ children, wide = false }) {
             <button type="button" className="as-icon as-icon--search" onClick={() => setPanel("search")} aria-label="Search">
               ⌕
             </button>
-            <button type="button" className="as-icon" onClick={() => setPanel("agent")} aria-label="AI Assistant" title="AI Assistant">
-              ♧
-            </button>
-            {authed && <AlertBell />}
-            <Link href="/vault/settings" className="as-icon" aria-label="Settings" title="Settings">
-              ⚙
-            </Link>
+            {!isMgr && (
+              <>
+                <button type="button" className="as-icon" onClick={() => setPanel("agent")} aria-label="AI Assistant" title="AI Assistant">
+                  ♧
+                </button>
+                <AlertBell />
+                <Link href="/vault/settings" className="as-icon" aria-label="Settings" title="Settings">
+                  ⚙
+                </Link>
+              </>
+            )}
             <div className="as-prof" ref={profRef}>
               <button type="button" className="as-avatar" onClick={() => setPanel(panel === "profile" ? null : "profile")} aria-label="Profile menu" aria-expanded={panel === "profile"}>
                 {(me.name || "A")[0].toUpperCase()}
@@ -312,29 +376,43 @@ export default function AdminShell({ children, wide = false }) {
                     <span className="as-me__av">{(me.name || "A")[0].toUpperCase()}</span>
                     <span>
                       <strong>{me.name}</strong>
-                      <small>Super Admin · Geek Creative Agency</small>
+                      <small>{isMgr ? "Campaign Manager" : "Super Admin"} · Geek Creative Agency</small>
                     </span>
                   </div>
-                  <Link href="/vault/overview" className="as-pmenu__link" role="menuitem">
-                    🏠 Dashboard
-                  </Link>
-                  <Link href="/vault/settings/super-admins" className="as-pmenu__link" role="menuitem">
-                    🛡️ Super Admin
-                  </Link>
-                  <p className="as-pmenu__label">🔔 Campaign updates</p>
-                  <div className="as-pmenu__row">
-                    <span>WhatsApp</span>
-                    <Link href="/vault/inbox/new">Link WhatsApp</Link>
-                  </div>
-                  <div className="as-pmenu__row">
-                    <span>Email</span>
-                    <button type="button" className={`as-on ${emailOn ? "is-on" : ""}`} onClick={() => setEmailOn(!emailOn)}>
-                      {emailOn ? "On" : "Off"}
-                    </button>
-                  </div>
-                  <Link href="/vault/settings/data-browser" className="as-pmenu__link" role="menuitem">
-                    🍪 Cookie settings
-                  </Link>
+                  {isMgr ? (
+                    <Link href="/vault/campaigns" className="as-pmenu__link" role="menuitem">
+                      ◈ My campaigns
+                    </Link>
+                  ) : (
+                    <>
+                      <Link href="/vault/overview" className="as-pmenu__link" role="menuitem">
+                        🏠 Dashboard
+                      </Link>
+                      <Link href="/vault/settings/super-admins" className="as-pmenu__link" role="menuitem">
+                        🛡️ Super Admin
+                      </Link>
+                      <p className="as-pmenu__label">🔔 Campaign updates</p>
+                      <div className="as-pmenu__row">
+                        <span>WhatsApp</span>
+                        <Link href="/vault/inbox/new">Link WhatsApp</Link>
+                      </div>
+                      <div className="as-pmenu__row">
+                        <span>Email</span>
+                        <button type="button" className={`as-on ${emailOn ? "is-on" : ""}`} onClick={() => setEmailOn(!emailOn)}>
+                          {emailOn ? "On" : "Off"}
+                        </button>
+                      </div>
+                      <Link href="/vault/settings/data-browser" className="as-pmenu__link" role="menuitem">
+                        🍪 Cookie settings
+                      </Link>
+                      <Link href="/vault/team" className="as-pmenu__link" role="menuitem">
+                        👥 Team
+                      </Link>
+                    </>
+                  )}
+                  <button type="button" className="as-pmenu__link" role="menuitem" onClick={() => setPanel("password")}>
+                    🔑 Change password
+                  </button>
                   <button type="button" className="as-pmenu__link" role="menuitem" onClick={signOut}>
                     ↪️ Sign out
                   </button>
@@ -344,7 +422,25 @@ export default function AdminShell({ children, wide = false }) {
           </div>
         </header>
 
-        <main className={`as-content ${wide ? "as-content--wide" : ""}`}>{children}</main>
+        <main className={`as-content ${wide ? "as-content--wide" : ""}`}>
+          {isMgr && (!mgrPathOk(pathname) || notMine) ? (
+            <section className="ga-card ga-card--pad as-nope">
+              {notMine && rechecked !== campId ? (
+                <p className="as-nope__t">Checking access…</p>
+              ) : (
+                <>
+                  <p className="as-nope__t">This campaign isn’t assigned to you</p>
+                  <p className="as-nope__s">Ask a Super Admin to add you to it. Your campaigns are in My campaigns.</p>
+                  <Link href="/vault/campaigns" className="ga-btn ga-btn--primary">
+                    Go to My campaigns
+                  </Link>
+                </>
+              )}
+            </section>
+          ) : (
+            children
+          )}
+        </main>
       </div>
 
       {panel === "profile" && <div className="as-pdim" aria-hidden="true" onMouseDown={() => setPanel(null)} />}
@@ -355,7 +451,7 @@ export default function AdminShell({ children, wide = false }) {
           <button type="button" className="as-drawer__search" onClick={() => setPanel("search")}>
             ⌕ Search creators, campaigns, brands…
           </button>
-          {NAV.map((g) => (
+          {nav.map((g) => (
             <div key={g.group}>
               <p className="as-nav__label">{g.group}</p>
               <div className="as-drawer__grid">
@@ -370,9 +466,11 @@ export default function AdminShell({ children, wide = false }) {
             </div>
           ))}
           <div className="as-drawer__foot">
-            <button type="button" className="ga-btn ga-btn--soft" onClick={() => setPanel("agent")}>
-              ✨ Owner Agent
-            </button>
+            {!isMgr && (
+              <button type="button" className="ga-btn ga-btn--soft" onClick={() => setPanel("agent")}>
+                ✨ Owner Agent
+              </button>
+            )}
             <button type="button" className="ga-btn ga-btn--ghost" onClick={signOut}>
               Sign out
             </button>
@@ -423,8 +521,31 @@ export default function AdminShell({ children, wide = false }) {
         </div>
       )}
 
+      {/* ---------- Change password ---------- */}
+      {panel === "password" && (
+        <div className="ga-overlay" onClick={() => !pw.busy && setPanel(null)}>
+          <div className="ga-modal as-pw" role="dialog" aria-modal="true" aria-label="Change password" onClick={(e) => e.stopPropagation()}>
+            <h2 className="ga-h2">Change password</h2>
+            <p className="ga-h2-sub">For {me.email}. You stay signed in on this device.</p>
+            <label className="ga-label" htmlFor="as-pw-a">New password</label>
+            <input id="as-pw-a" type="password" className="ga-input" autoComplete="new-password" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value, msg: null })} />
+            <label className="ga-label" htmlFor="as-pw-b">Type it again</label>
+            <input id="as-pw-b" type="password" className="ga-input" autoComplete="new-password" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value, msg: null })} />
+            {pw.msg && <p className={`as-pw__msg ${pw.msg.ok ? "is-ok" : "is-err"}`}>{pw.msg.t}</p>}
+            <div className="as-pw__btns">
+              <button type="button" className="ga-btn ga-btn--ghost" onClick={() => setPanel(null)} disabled={pw.busy}>
+                Close
+              </button>
+              <button type="button" className="ga-btn ga-btn--primary" onClick={changePw} disabled={pw.busy || !pw.a || !pw.b}>
+                {pw.busy ? "Saving…" : "Save password"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ---------- Owner Agent ---------- */}
-      {panel === "agent" && (
+      {panel === "agent" && !isMgr && (
         <div className="as-agentwrap" onClick={() => setPanel(null)}>
           <aside className="as-agent" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Owner Agent">
             <button type="button" className="as-agent__x" onClick={() => setPanel(null)} aria-label="Close">
@@ -440,6 +561,16 @@ export default function AdminShell({ children, wide = false }) {
 
       <style>{`
         .as { min-height: 100vh; }
+        .as-nope { max-width: 560px; margin: 40px auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 28px; }
+        .as-nope__t { font-family: var(--ad-head); font-size: 19px; font-weight: 800; color: var(--ad-ink); }
+        .as-nope__s { font-size: 14px; color: var(--ad-muted); line-height: 1.5; margin-bottom: 8px; }
+        .as-pw { padding: 26px 26px 24px; width: min(440px, 100%); }
+        .as-pw .ga-h2-sub { margin-bottom: 18px; }
+        .as-pw .ga-label { margin-top: 14px; }
+        .as-pw__msg { margin-top: 14px; font-size: 13px; font-weight: 700; }
+        .as-pw__msg.is-ok { color: var(--ad-green); }
+        .as-pw__msg.is-err { color: var(--ad-red); }
+        .as-pw__btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 
         /* ---------- Sidebar (Figma 246px) ---------- */
         .as-side {

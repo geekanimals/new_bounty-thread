@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { adminSignIn, adminCheck } from "@/lib/adminAuth";
+import { adminSignIn, adminCheck, myAccess } from "@/lib/adminAuth";
 
 /**
  * /vault — Super Admin login (Figma mein login frame nahi tha, isliye admin theme mein banaya).
@@ -22,7 +22,7 @@ export default function AdminLogin() {
   // Pehle se login hai to seedha overview
   useEffect(() => {
     adminCheck()
-      .then((r) => (r.ok ? router.replace("/vault/overview") : setChecking(false)))
+      .then((r) => (r.ok ? router.replace(r.super === false ? "/vault/campaigns" : "/vault/overview") : setChecking(false)))
       .catch(() => setChecking(false));
   }, [router]);
 
@@ -36,7 +36,9 @@ export default function AdminLogin() {
     try {
       await adminSignIn(id, pass);
       // replace: login page history mein na rahe — Back dabane par wapas login par nahi aayega
-      router.replace("/vault/overview");
+      // Campaign Manager → seedha apne campaigns
+      const acc = await myAccess();
+      router.replace(acc && acc.super === false ? "/vault/campaigns" : "/vault/overview");
     } catch (ex) {
       setErr(ex.message || "Something went wrong. Try again.");
       setBusy(false);

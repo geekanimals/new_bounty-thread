@@ -57,7 +57,29 @@ export async function adminCheck() {
   let name = md.full_name || "";
   const { data: me } = await sb.from("members").select("name,email").eq("id", u.id).maybeSingle();
   if (me?.name) name = me.name;
-  return { ok: true, user: u, name: name || (u.email || "").split("@")[0], email: u.email };
+  // Super Admin ya Campaign Manager? (manager ko sirf uske assigned campaigns)
+  const acc = await myAccess();
+  if (!acc) return { ok: false };
+  return { ok: true, user: u, name: name || (u.email || "").split("@")[0], email: u.email, super: acc.super, campaigns: acc.campaigns };
+}
+
+/** { super, campaigns: [campaign ids, both legacy + intel] } — null agar fetch fail */
+export async function myAccess() {
+  const { data, error } = await rpc(DOOR, "api.my_access");
+  if (error || !data) return null;
+  const ids = [];
+  (data.campaigns || []).forEach((c) => {
+    if (c.legacy_id) ids.push(String(c.legacy_id));
+    if (c.id) ids.push(String(c.id));
+  });
+  return { super: data.super === true, campaigns: ids };
+}
+
+/** Apna password badlo (login wala) */
+export async function adminChangePassword(pass) {
+  const { error } = await sbFor(DOOR).auth.updateUser({ password: pass });
+  if (error) throw new Error(error.message);
+  return true;
 }
 
 export async function adminSignOut() {
