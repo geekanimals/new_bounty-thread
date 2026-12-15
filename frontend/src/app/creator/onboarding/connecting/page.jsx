@@ -5,6 +5,18 @@ import { useRouter } from "next/navigation";
 import OnboardShell, { RumiTip } from "@/components/creator/OnboardShell";
 import { finishInstagram, readIgReturn, getCreator, track } from "@/services/creator";
 import { getSidekick } from "@/components/creator/data";
+import { gaEvent } from "@/lib/ga";
+
+// Instagram connect kyun fail hua — Analytics/Clarity event + Clarity tag (recordings mein filter) + apna activity log
+function igFail(reason) {
+  gaEvent("instagram_connect_failed", { reason });
+  try {
+    if (typeof window.clarity === "function") window.clarity("set", "ig_fail", reason);
+  } catch {
+    /* ok */
+  }
+  track("instagram_connect_failed", { reason });
+}
 
 const STEPS = ["Connecting your Instagram…", "Gathering your creator details…", "Building your media kit…", "Matching campaigns for you…"];
 
@@ -35,10 +47,12 @@ export default function ConnectingLoader() {
     ran.current = true;
     const ig = readIgReturn();
     if (!ig) {
+      igFail("no_return");
       setErr("Instagram didn't send a sign-in back. Please try connecting again.");
       return;
     }
     if (!ig.code) {
+      igFail("cancelled:" + (ig.error || "none"));
       setErr(ig.error ? `Instagram connect was cancelled (${ig.error}).` : "Instagram connect was cancelled.");
       return;
     }
@@ -58,7 +72,10 @@ export default function ConnectingLoader() {
         setDest(ac ? `/creator/discover/${ac[1]}` : r.after === "discover" ? "/creator/discover" : "/creator/media-kit");
         setOk(true);
       })
-      .catch((e) => setErr("Instagram sign-in failed: " + (e.message || e)));
+      .catch((e) => {
+        igFail("server:" + String(e.message || e).slice(0, 80));
+        setErr("Instagram sign-in failed: " + (e.message || e));
+      });
   }, []);
 
   // Dikhawe ke steps: aakhri step tabhi jab server ne connect kar diya

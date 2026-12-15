@@ -62,6 +62,16 @@ export default function CampaignBrief() {
   const [party, setParty] = useState(false); // 🎉 verify hote hi
   // 8 Dec 2026: Apply dabaya → mobile par poora apply process full screen (desktop par wahi box); link se aaye to sirf Apply tak scroll
   const [full, setFull] = useState(false);
+  // 📱 Mobile: "Apply now" button page ke neeche hota tha — Clarity mein 15 mein se 15 log bina scroll kiye nikal gaye.
+  // Jab asli Apply button screen par na dikhe → neeche chipka "Apply now" (wahi kaam karta hai).
+  const [applyEl, setApplyEl] = useState(null);
+  const [applySeen, setApplySeen] = useState(true);
+  useEffect(() => {
+    if (!applyEl || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setApplySeen(e.isIntersecting), { rootMargin: "0px 0px -90px 0px" });
+    io.observe(applyEl);
+    return () => io.disconnect();
+  }, [applyEl]);
   // login ke turant baad apne aap apply wala aaya (guest ne Apply dabaya tha) → load hote waqt bhi wahi bataao
   const [autoMode, setAutoMode] = useState(false);
   useEffect(() => {
@@ -560,10 +570,21 @@ export default function CampaignBrief() {
               </div>
             ) : (
               <>
-                <button type="button" className="bx-btn bx-btn--sky bx-btn--lg bx-btn--block" disabled={busy} onClick={startApply}>
+                <button ref={setApplyEl} type="button" className="bx-btn bx-btn--sky bx-btn--lg bx-btn--block" disabled={busy} onClick={startApply}>
                   {busy ? "One moment…" : "Apply now →"}
                 </button>
                 <p>Takes 30 seconds. You review and accept terms if selected.</p>
+                {!applySeen && !full && (
+                  <div className="cb-stick">
+                    <span className="cb-stick__t">
+                      <b>{x.name || "This campaign"}</b>
+                      <small>{compLine(x) || "Brand collab"} · takes 30 sec</small>
+                    </span>
+                    <button type="button" className="bx-btn bx-btn--sky" disabled={busy} onClick={() => startApply()}>
+                      {busy ? "…" : "Apply now →"}
+                    </button>
+                  </div>
+                )}
               </>
             )}
             {err && <p className="cb-err">{err}</p>}
@@ -816,6 +837,21 @@ export default function CampaignBrief() {
           .cb-journey { font-size: 10.5px; font-weight: 600; }
           .cb-title { font-size: 26px; }
           .cb-journey span { width: 32px; height: 32px; }
+        }
+        /* chipka Apply — sirf mobile, bottom nav ke theek upar */
+        .cb-stick { display: none; }
+        @media (max-width: 767px) {
+          .cb-stick {
+            position: fixed; left: 10px; right: 10px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 34;
+            display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 16px;
+            background: #123524; border: 1px solid rgba(232,176,74,.55); box-shadow: 0 14px 30px -12px rgba(0,0,0,.6);
+            color: #fbf3e2; text-align: left; animation: cbStick .2s ease;
+          }
+          .cb-stick__t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+          .cb-stick__t b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .cb-stick__t small { font-size: 11.5px; color: #d9cdb2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .cb-stick .bx-btn { flex-shrink: 0; height: 40px; padding: 0 16px; font-size: 14px; }
+          @keyframes cbStick { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
         }
       `}</style>
     </BountyShell>
