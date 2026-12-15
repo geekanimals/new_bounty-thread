@@ -842,7 +842,7 @@ export default function CampaignBrief() {
         .cb-stick { display: none; }
         @media (max-width: 767px) {
           .cb-stick {
-            position: fixed; left: 10px; right: 10px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 34;
+            position: fixed; left: 10px; right: 10px; bottom: calc(104px + env(safe-area-inset-bottom)); z-index: 34;
             display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 16px;
             background: #123524; border: 1px solid rgba(232,176,74,.55); box-shadow: 0 14px 30px -12px rgba(0,0,0,.6);
             color: #fbf3e2; text-align: left; animation: cbStick .2s ease;
