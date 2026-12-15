@@ -11,6 +11,7 @@ import { useCampaign, useToast, campStatusOptions, delivChips, fmtMoney, fmtDate
 import { buildRows } from "@/components/admin/campaign/journey";
 import PhotoInvite from "@/components/admin/campaign2/PhotoInvite";
 import AutoFillPanel from "@/components/admin/campaign/AutoFillPanel";
+import { CampaignSheetPanel } from "@/components/admin/GoogleSheets";
 
 /* Ideal creator profile → ek line (purane idealProfileHtml ka chhota roop) */
 function eligLine(ip) {
@@ -273,6 +274,7 @@ export default function WorkspaceOverview() {
 
           {/* 🎯 Auto-fill (new, read only) */}
           <AutoFillPanel campaignId={row?.id || id} />
+          <CampaignSheetPanel campaignId={row?.id || id} />
 
           <section className="ga-card wo-card">
             <h2 className="ga-h2">Creator journey</h2>

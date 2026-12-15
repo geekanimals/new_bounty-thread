@@ -6,6 +6,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import { PageHead } from "@/components/admin/ui";
 import { SettingsTabs, Panel, Table, useToast, fmtDate, emptyState } from "@/components/admin/settings/kit";
 import { sbFor, rpc, errText } from "@/lib/supabase";
+import { GoogleConnectCard } from "@/components/admin/GoogleSheets";
 
 /* Purane app ke roles (invites.role) — label Figma style mein */
 const ROLES = [
@@ -237,6 +238,7 @@ export default function SettingsTeam() {
       </Panel>
 
       <Panel title="Integrations">
+        <GoogleConnectCard />
         <div className="st-int">
           {INTEGRATIONS.map((x) => (
             <div key={x.name}>

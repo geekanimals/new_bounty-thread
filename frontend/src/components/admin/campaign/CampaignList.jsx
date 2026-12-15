@@ -5,6 +5,7 @@ import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { PageHead } from "@/components/admin/ui";
 import { useRpc, errText } from "@/lib/supabase";
+import { SheetCell } from "@/components/admin/GoogleSheets";
 import { campTypeLabel, campStatusPick, campInBucket, statusTone, REPORT_APPROVED, inviteStepRank, fmtDate } from "@/components/admin/campaign/live";
 
 /* Campaign list ke tabs — har tab apna route (Back ek step) */
@@ -53,6 +54,7 @@ export default function CampaignList({ filter = "all" }) {
   // purana app: admin_campaigns (har 30 sec refresh)
   const { data, error, loading, reload } = useRpc("admin", "admin_campaigns", { p_status: null }, { refreshMs: 30000 });
   const invc = useRpc("admin", "api.admin_campaign_invite_counts", {}, { refreshMs: 30000 });
+  const sheets = useRpc("admin", "api.gsheet_list", {}, { refreshMs: 30000 }); // 📗 Google Sheet column
   const all = useMemo(() => (Array.isArray(data) ? data.map((c) => toRow(c, (invc.data || {})[c.id])) : []), [data, invc.data]);
   const rows = all.filter(tab.test).filter((c) => `${c.name} ${c.brand}`.toLowerCase().includes(q.trim().toLowerCase()));
   const emptyMsg = error ? null : loading ? "Loading campaigns…" : q.trim() ? `No campaigns match “${q}”.` : "No campaigns here yet.";
@@ -88,6 +90,7 @@ export default function CampaignList({ filter = "all" }) {
                 <th>Approved</th>
                 <th>Completed</th>
                 <th>Ends</th>
+                <th>Google Sheet</th>
                 <th>Action / Risk</th>
               </tr>
             </thead>
@@ -117,6 +120,9 @@ export default function CampaignList({ filter = "all" }) {
                     </div>
                   </td>
                   <td>{c.ends}</td>
+                  <td>
+                    <SheetCell campaignId={c.id} info={(sheets.data || {})[c.id]} onChange={sheets.reload} />
+                  </td>
                   <td>
                     <Link href={`/vault/campaigns/${c.id}/overview`} className="cl-open">
                       Open workspace →
