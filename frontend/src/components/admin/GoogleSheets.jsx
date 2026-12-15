@@ -269,26 +269,33 @@ function SheetRoleRow({ role, sheet, google, busy, setBusy, campaignId, act, set
       {sheet && sheet.last_error && <p className="gsx-msg is-err">⚠️ {sheet.last_error}</p>}
       {sheet && (sheet.shared_with || []).length > 0 && <p className="gsx-shared">Shared with {(sheet.shared_with || []).join(", ")}</p>}
       {open === "share" && (
-        <div className="gsx-link">
+        <div className="gsx-drawer">
+          <div className="gsx-dr-h">Share this sheet</div>
+          <div className="gsx-link">
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`${role.who} email`} aria-label={`Share the ${role.label} sheet with`} />
           <button type="button" className="gsx-btn" onClick={share} disabled={!!busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())}>
             {busy === "share:" + k ? "Sharing…" : "Share"}
           </button>
           <small>They get Editor access and an email from Google. They should edit only the ✏️ columns.</small>
+          </div>
         </div>
       )}
       {(open === "link" || open === "change") && (
-        <>
+        <div className="gsx-drawer">
           {open === "change" && (
-            <div className="gsx-actions">
-              <button type="button" className="gsx-btn" onClick={create} disabled={!!busy || !google}>
-                {busy === "create:" + k ? "Creating…" : "Create a new sheet"}
-              </button>
-              <span className="gsx-or">or</span>
-            </div>
+            <>
+              <div className="gsx-dr-h">Start a fresh sheet</div>
+              <div>
+                <button type="button" className="gsx-btn" onClick={create} disabled={!!busy || !google}>
+                  {busy === "create:" + k ? "Creating…" : "Create a new sheet"}
+                </button>
+              </div>
+              <div className="gsx-dlg-or">or</div>
+            </>
           )}
+          <div className="gsx-dr-h">Link a sheet you already have</div>
           <div className="gsx-link">
-            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste a Google Sheet link (any owner)" aria-label={`${role.label} sheet link`} />
+            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste Google Sheet link" aria-label={`${role.label} sheet link`} />
             <button type="button" className="gsx-btn" onClick={useLink} disabled={!!busy || !isLink(link)}>
               {busy === "link:" + k ? "Connecting…" : "Use this sheet"}
             </button>
@@ -296,7 +303,7 @@ function SheetRoleRow({ role, sheet, google, busy, setBusy, campaignId, act, set
               Share it with <b>{google || "the sync Google account"}</b> as Editor first. We add one tab, “Bounty sync” — other tabs are not touched.
             </small>
           </div>
-        </>
+        </div>
       )}
     </div>
   );
@@ -462,13 +469,20 @@ function GsxStyle() {
       .gsx-log li i { color: var(--ad-muted, #6b6253); font-style: normal; margin-left: 4px; }
       .gsx-log li.is-ok span { color: #2f7a4b; font-weight: 800; }
       .gsx-log li.is-err span { color: var(--ad-red, #b3261e); font-weight: 800; }
-      .gsx-roles { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; }
-      .gsx-role { border: 1px solid var(--ad-line, #e6e1d4); border-radius: 12px; padding: 12px 14px; background: var(--ad-card, #fff); }
+      .gsx-roles { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 6px; }
+      .gsx-role { border: 1px solid var(--ad-line, #e6e1d4); border-radius: 12px; padding: 14px 16px; background: var(--ad-card, #fff); }
       .gsx-role.is-err { border-color: rgba(192, 57, 43, .35); }
       .gsx-role-top { display: grid; grid-template-columns: 10px 1fr; align-items: start; gap: 10px 12px; }
       .gsx-role-top .gsx-dot { margin-top: 5px; }
-      .gsx-role-btns { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+      .gsx-role-btns { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
       .gsx-role .gsx-link { margin-top: 10px; }
+      .gsx-drawer { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--ad-line, #e6e1d4); border-radius: 10px; background: #f8f6f0; display: flex; flex-direction: column; gap: 10px; }
+      .gsx-role .gsx-drawer .gsx-link { margin-top: 0; }
+      .gsx-dr-h { font-size: 12.5px; font-weight: 800; color: #123524; }
+      .gsx-drawer .gsx-dlg-or { margin: 4px 0; }
+      .gsx-drawer .gsx-link input { background: #fff; height: 36px; }
+      .gsx-drawer .gsx-link .gsx-btn { height: 36px; }
+      .gsx-drawer .gsx-link small { margin-top: 2px; }
       .gsx-role .gsx-actions { margin: 10px 0 0; }
       .gsx-who { font-weight: 500; color: var(--ad-muted, #6b6253); font-size: 12.5px; }
       .gsx-shared { margin: 8px 0 0; font-size: 12px; color: var(--ad-muted, #6b6253); }
