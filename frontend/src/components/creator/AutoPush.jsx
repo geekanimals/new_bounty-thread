@@ -55,8 +55,9 @@ export default function AutoPush() {
 
     // icon badge = pending kaam
     if (navigator.setAppBadge) {
-      apiCreator("get_my_notifications", { p_only_unread: true }).then((r) => {
-        const n = (Array.isArray(r.data) ? r.data : []).filter((x) => x.kind === "action_required" && !x.acted && !x.acted_at).length;
+      // wahi call jo bell icon karta hai (p_only_unread: false) — ek hi request mein dono ka kaam
+      apiCreator("get_my_notifications", { p_only_unread: false }).then((r) => {
+        const n = (Array.isArray(r.data) ? r.data : []).filter((x) => x.kind === "action_required" && !x.read_at && !x.acted && !x.acted_at).length;
         (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
       });
     }

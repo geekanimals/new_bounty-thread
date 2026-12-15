@@ -1,6 +1,8 @@
 import OpenInBrowser from "@/components/creator/OpenInBrowser";
 import CloseKeyboard from "@/components/creator/CloseKeyboard";
 import { Fraunces, DM_Sans, Plus_Jakarta_Sans, Cinzel } from "next/font/google";
+import { preconnect } from "react-dom";
+import { SUPABASE_URL } from "@/lib/supabasePublic";
 
 // Bounty creator ke fonts (Figma: Fraunces headings, DM Sans text, Jakarta onboarding, Cinzel logo)
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], weight: ["400", "600", "700"], style: ["normal", "italic"] });
@@ -24,6 +26,8 @@ export const viewport = { themeColor: "#123524" };
  * baaki CSS uski apni page.jsx mein hai.
  */
 export default function CreatorLayout({ children }) {
+  // Supabase se connection page khulte hi (DNS + TLS pehle) — pehli data call 100–300 ms jaldi
+  preconnect(SUPABASE_URL, { crossOrigin: "anonymous" });
   return (
     <div className={`bx ${fraunces.variable} ${dmSans.variable} ${jakarta.variable} ${cinzel.variable}`}>
       <OpenInBrowser />

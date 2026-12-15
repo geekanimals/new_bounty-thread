@@ -79,7 +79,26 @@ export function sbFor(door = "creator") {
  *   sb.schema("api").rpc("x")  → api schema      → rpc(door, "api.x", args)
  * Hamesha { data, error } lautata hai (throw nahi karta).
  */
-export async function rpc(door, fn, args = {}) {
+// Ek hi waqt par wahi "padhne wali" call (get_/list_/my_ …) do jagah se aaye → ek hi request, jawab dono ko.
+// (Clarity/speed check 15 Dec: creator home par 20 mein se 5 calls do-do baar ja rahi thi, har ek ~450 ms.)
+// Likhne wali calls (apply / save / set …) kabhi nahi milayi jaati.
+const READ_RPC = /^(api\.)?(get_|list_|my_|campaign_covers$|explore_campaigns$)/;
+const INFLIGHT = new Map();
+export function rpc(door, fn, args = {}) {
+  if (!READ_RPC.test(fn)) return rpcOnce(door, fn, args);
+  let key;
+  try {
+    key = door + "|" + fn + "|" + JSON.stringify(args || {});
+  } catch {
+    return rpcOnce(door, fn, args);
+  }
+  const hit = INFLIGHT.get(key);
+  if (hit) return hit;
+  const p = rpcOnce(door, fn, args).finally(() => INFLIGHT.delete(key));
+  INFLIGHT.set(key, p);
+  return p;
+}
+async function rpcOnce(door, fn, args = {}) {
   const sb = sbFor(door);
   const [schema, name] = fn.includes(".") ? fn.split(".") : [null, fn];
   try {
