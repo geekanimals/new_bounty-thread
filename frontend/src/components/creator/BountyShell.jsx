@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Logo from "@/components/creator/Logo";
-import { useSession, signOut as creatorSignOut, useCreatorGate, gateRoute, fmtFollowers, needsMe, profileProgress, STAGE_SHORT, hrefOf, iconOf, when, useMyCampaigns, useOpenCampaigns, groupOf, noteOf, engagement, useMyCampaignRows, useNotifications, markAllRead, setAvailability, getConsent, saveConsent, askSidekick, sidekickApply, sidekickNext, isHi, sidekickChats, sidekickChatGet, sidekickChatSave, sidekickChatDelete } from "@/services/creator";
+import { useSession, signOut as creatorSignOut, useCreatorGate, gateRoute, fmtFollowers, needsMe, profileProgress, STAGE_SHORT, hrefOf, iconOf, when, useMyCampaigns, useOpenCampaigns, groupOf, noteOf, engagement, useMyCampaignRows, useNotifications, markAllRead, setAvailability, getConsent, saveConsent, askSidekick, sidekickApply, sidekickNext, isHi, sidekickChats, sidekickChatGet, sidekickChatSave, sidekickChatDelete, apiCreator } from "@/services/creator";
+import { computeMood, setMood, moodSrc, moodCls, MoodStyle } from "@/components/creator/mood";
 import { useRumiTip } from "@/components/creator/rumiBus";
 import { getSidekick } from "@/components/creator/data";
 import BootLoader from "@/components/creator/BootLoader";
@@ -200,6 +201,20 @@ export default function BountyShell({ children, tone = "paper" }) {
   const turn = locked ? null : needsMe(Array.isArray(mine.data) ? mine.data : [])[0];
   const prog = profileProgress(gateC.req ? { items: gateC.req.items } : null, gateC.profile, gateC.hasIg);
   const pct = prog ? prog.pct : session.profilePct;
+  // 🐼 sidekick ka mood (creator jitna grow kare utna khush) — signals ek baar, phir har page par same chehra + chaal
+  const [moodSig, setMoodSig] = useState(null);
+  useEffect(() => {
+    if (!gateC.loggedIn) return;
+    apiCreator("my_mood_signals").then((r) => {
+      if (!r.error && r.data) setMoodSig(r.data);
+    });
+  }, [gateC.loggedIn]);
+  const moodNow = useMemo(() => computeMood({ pct, hasIg: !!gateC.hasIg, s: moodSig }), [pct, gateC.hasIg, moodSig]);
+  useEffect(() => {
+    if (moodNow) setMood(moodNow);
+  }, [moodNow]);
+  const skMood = moodNow ? moodNow.mood : null;
+  const skImg = moodSrc(sk.img, skMood);
   // Lock ki wajah: Instagram nahi → media kit; sirf WhatsApp baaki → contact par link (purana __profileGate)
   const needWaOnly = locked && session.ig && (session.joinNeeds || []).some((n) => /whatsapp/i.test(n));
   const nextMove = needWaOnly
@@ -565,7 +580,7 @@ export default function BountyShell({ children, tone = "paper" }) {
         </div>
         <div className="bs-side__bottom">
           <button type="button" className="bs-rumi bs-rumi--side" onClick={() => openRumi()} title={`Ask ${sk.name}`}>
-            <img src={sk.img} alt="" />
+            <img src={skImg} alt="" className={moodCls(skMood)} />
             <span>
               <strong>Ask {sk.name}</strong>
               <small>Help with anything</small>
@@ -786,7 +801,7 @@ export default function BountyShell({ children, tone = "paper" }) {
         {/* Desktop: sidekick screen ke right-bottom kone mein — wahi bolta hai, click par sheet */}
         {panel !== "rumi" && (
           <button type="button" className="bs-float" onClick={() => openRumi()} aria-label={`Ask ${sk.name}`} title={`Ask ${sk.name}`}>
-            <img src={sk.img} alt="" />
+            <img src={skImg} alt="" className={moodCls(skMood)} />
             <span>Ask {sk.name}</span>
           </button>
         )}
@@ -834,7 +849,7 @@ export default function BountyShell({ children, tone = "paper" }) {
             Campaigns
           </Link>
           <button type="button" className={`bs-bnav__rumi ${panel === "rumi" ? "is-active" : ""}`} onClick={() => (panel === "rumi" ? setPanel(null) : openRumi())}>
-            <img src={sk.img} alt="" />
+            <img src={skImg} alt="" className={moodCls(skMood)} />
             {sk.name}
           </button>
           <Link href="/creator/dreams" className={isActive("/creator/dreams") ? "is-active" : ""}>
@@ -889,7 +904,7 @@ export default function BountyShell({ children, tone = "paper" }) {
             </div>
           ))}
           <button type="button" className="bs-rumi bs-rumi--drawer" onClick={() => openRumi()}>
-            <img src={sk.img} alt="" />
+            <img src={skImg} alt="" className={moodCls(skMood)} />
             <span>
               <strong>Ask {sk.name}</strong>
               <small>Help with anything</small>
@@ -949,7 +964,7 @@ export default function BountyShell({ children, tone = "paper" }) {
           <aside className="bs-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`${sk.name} · Your sidekick`}>
             <i className="bs-sheet__grab" />
             <div className="bs-sheet__head">
-              <img src={sk.img} alt="" />
+              <img src={skImg} alt="" className={moodCls(skMood)} />
               <span>
                 <strong>{sk.name} · Your sidekick</strong>
                 <small>
@@ -1167,6 +1182,7 @@ export default function BountyShell({ children, tone = "paper" }) {
         </div>
       )}
 
+      <MoodStyle />
       <style>{`
         .bs { min-height: 100vh; }
 

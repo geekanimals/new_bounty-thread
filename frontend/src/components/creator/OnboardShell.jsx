@@ -9,6 +9,7 @@ import { useCreatorGate, useCreator } from "@/services/creator";
 import Logo from "@/components/creator/Logo";
 import { SIDEKICKS, getSidekick } from "@/components/creator/data";
 import { Play, Close } from "@/components/ui/Icons";
+import { useMood, moodSrc, moodCls } from "@/components/creator/mood";
 
 // Left panel ke sidekicks ka order (Figma)
 const KID_ROW = ["pip", "rumi", "mochi", "sprout", "dot", "pebble"];
@@ -131,7 +132,8 @@ export function RumiTip({ text, name: nameIn, img: imgIn, onClose, className = "
   const me = useCreator();
   const sk = getSidekick(me.prefs?.kid);
   const name = nameIn || sk.name;
-  const img = imgIn || sk.img;
+  const mood = useMood();
+  const img = moodSrc(imgIn || sk.img, mood && mood.mood); // sidekick ka aaj ka mood wala chehra
   // Page ki baat us sidekick tak bhejo jo screen par already hai (footer / sidebar / left panel).
   // inline = page ka apna bada sidekick hai, to bubble wahin (bina doosri image ke).
   useEffect(() => {
@@ -143,7 +145,7 @@ export function RumiTip({ text, name: nameIn, img: imgIn, onClose, className = "
 
   return (
     <div className={`rt ${inline ? "rt--inline" : "rt-page"} ${mobileDark ? "rt--mdark" : ""} ${className}`}>
-      {!inline && <img src={img} alt="" />}
+      {!inline && <img src={img} alt="" className={moodCls(mood && mood.mood)} />}
       <p>
         <b>{name}:</b> {text}
       </p>

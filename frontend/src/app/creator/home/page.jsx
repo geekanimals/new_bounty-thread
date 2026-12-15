@@ -10,6 +10,7 @@ import { holdSteps } from "@/components/creator/ApplySteps";
 import ForYou from "@/components/creator/ForYou";
 import PushAsk from "@/components/creator/PushAsk";
 import { gaEvent } from "@/lib/ga";
+import { useMood, moodSrc, moodCls, MoodCard } from "@/components/creator/mood";
 
 /* stage → chhoti line */
 const stageNote = (m) => STAGE_TXT[m.stage] || String(m.stage || "").replace(/_/g, " ");
@@ -26,6 +27,8 @@ const levelName = (n) => (n >= 7 ? "Pro Creator" : n >= 4 ? "Star Creator" : n >
 export default function CreatorHome() {
   const [s] = useSession();
   const sk = getSidekick(s.sidekick);
+  const skMood = (useMood() || {}).mood;
+  const skImg = moodSrc(sk.img, skMood);
   const ig = useMyIg();
   const mine = useMyCampaignRows();
   const open = useOpenCampaigns();
@@ -101,7 +104,7 @@ export default function CreatorHome() {
       <title>Home — Bounty</title>
 
       <div className="hh-hi">
-        <img src={sk.img} alt="" className="hh-hi__sk" />
+        <img src={skImg} alt="" className={`hh-hi__sk ${moodCls(skMood)}`} />
         <div>
           <h1>Hey {ready && firstName ? firstName : "creator"}! 👋</h1>
           <p>Ready for your next adventure?</p>
@@ -121,7 +124,7 @@ export default function CreatorHome() {
           </span>
           <small className="hh-adv__sub">Profile {pct}% complete</small>
         </span>
-        <img src={sk.img} alt="" className="hh-adv__sk" />
+        <img src={skImg} alt="" className={`hh-adv__sk ${moodCls(skMood)}`} />
         <span className="hh-ring" aria-hidden>
           <svg viewBox="0 0 64 64" width="64" height="64">
             <circle cx="32" cy="32" r={R} className="hh-ring__bg" />
@@ -130,6 +133,9 @@ export default function CreatorHome() {
           <b>{pct}%</b>
         </span>
       </Link>
+
+      {/* 🐼 Sidekick mood — grows when the creator grows */}
+      <MoodCard sk={sk} />
 
       {/* Active Quest */}
       <Link href={act.href} className={`hh-card hh-quest ${act.red ? "is-red" : ""}`}>
@@ -176,7 +182,7 @@ export default function CreatorHome() {
         {tiles.map((x) =>
           x.ask ? (
             <button key={x.k} type="button" className="hh-card hh-tile" onClick={openSidekick}>
-              <img src={sk.img} alt="" className="hh-tile__sk" />
+              <img src={skImg} alt="" className={`hh-tile__sk ${moodCls(skMood)}`} />
               <span>
                 <strong>{x.t}</strong>
                 <small>{x.d}</small>
