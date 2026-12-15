@@ -10,7 +10,7 @@ import { holdSteps } from "@/components/creator/ApplySteps";
 import ForYou from "@/components/creator/ForYou";
 import PushAsk from "@/components/creator/PushAsk";
 import { gaEvent } from "@/lib/ga";
-import { useMood, moodSrc, moodCls } from "@/components/creator/mood";
+import { useMoodName, moodSrc, moodCls } from "@/components/creator/mood";
 
 /* stage → chhoti line */
 const stageNote = (m) => STAGE_TXT[m.stage] || String(m.stage || "").replace(/_/g, " ");
@@ -27,7 +27,7 @@ const levelName = (n) => (n >= 7 ? "Pro Creator" : n >= 4 ? "Star Creator" : n >
 export default function CreatorHome() {
   const [s] = useSession();
   const sk = getSidekick(s.sidekick);
-  const skMood = (useMood() || {}).mood;
+  const skMood = useMoodName();
   const skImg = moodSrc(sk.img, skMood);
   const ig = useMyIg();
   const mine = useMyCampaignRows();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 
 /**
@@ -11,10 +11,44 @@ import Link from "next/link";
  * BountyShell ek baar hisaab karke setMood() karta hai; baaki jagah useMood() / moodSrc().
  */
 let current = null;
+const KEY = "bty_mood"; // aakhri mood is phone par — page khulte hi sahi chehra (data ~1 sec baad aata hai)
 
 export function setMood(m) {
   current = m;
-  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("bounty-mood", { detail: m }));
+  if (typeof window === "undefined") return;
+  try {
+    if (m && m.mood) localStorage.setItem(KEY, m.mood);
+  } catch {
+    /* ok */
+  }
+  window.dispatchEvent(new CustomEvent("bounty-mood", { detail: m }));
+}
+
+const readCached = () => {
+  try {
+    const v = localStorage.getItem(KEY);
+    return /^(sad|okay|happy|super)$/.test(v || "") ? v : null;
+  } catch {
+    return null;
+  }
+};
+const subCached = (cb) => {
+  window.addEventListener("bounty-mood", cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener("bounty-mood", cb);
+    window.removeEventListener("storage", cb);
+  };
+};
+/** pichla mood (server par null → hydration safe) */
+export function useCachedMood() {
+  return useSyncExternalStore(subCached, readCached, () => null);
+}
+/** abhi ka mood naam: taaza data, warna is phone ka aakhri */
+export function useMoodName() {
+  const m = useMood();
+  const cached = useCachedMood();
+  return (m && m.mood) || cached;
 }
 
 export function useMood() {

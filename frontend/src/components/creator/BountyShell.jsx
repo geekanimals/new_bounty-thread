@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Logo from "@/components/creator/Logo";
 import { useSession, signOut as creatorSignOut, useCreatorGate, gateRoute, fmtFollowers, needsMe, profileProgress, STAGE_SHORT, hrefOf, iconOf, when, useMyCampaigns, useOpenCampaigns, groupOf, noteOf, engagement, useMyCampaignRows, useNotifications, markAllRead, setAvailability, getConsent, saveConsent, askSidekick, sidekickApply, sidekickNext, isHi, sidekickChats, sidekickChatGet, sidekickChatSave, sidekickChatDelete, apiCreator } from "@/services/creator";
-import { computeMood, setMood, moodSrc, moodCls, MoodStyle } from "@/components/creator/mood";
+import { computeMood, setMood, moodSrc, moodCls, MoodStyle, useCachedMood } from "@/components/creator/mood";
 import { useRumiTip } from "@/components/creator/rumiBus";
 import { getSidekick } from "@/components/creator/data";
 import BootLoader from "@/components/creator/BootLoader";
@@ -213,7 +213,8 @@ export default function BountyShell({ children, tone = "paper" }) {
   useEffect(() => {
     if (moodNow) setMood(moodNow);
   }, [moodNow]);
-  const skMood = moodNow ? moodNow.mood : null;
+  const cachedMood = useCachedMood();
+  const skMood = moodNow ? moodNow.mood : cachedMood;
   const skImg = moodSrc(sk.img, skMood);
   // Lock ki wajah: Instagram nahi → media kit; sirf WhatsApp baaki → contact par link (purana __profileGate)
   const needWaOnly = locked && session.ig && (session.joinNeeds || []).some((n) => /whatsapp/i.test(n));
