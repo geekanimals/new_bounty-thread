@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BountyShell from "@/components/creator/BountyShell";
 import { RumiTip } from "@/components/creator/OnboardShell";
-import { useSession, useCreator, savePrefs, signOut as doSignOut, errText, getNotifyPrefs, apiCreator, setWaOptOut, setEmailUpdates, exportMyData, deleteAccount, pushState, enablePush } from "@/services/creator";
+import { useSession, useCreator, savePrefs, signOut as doSignOut, errText, getNotifyPrefs, apiCreator, setWaOptOut, setEmailUpdates, exportMyData, deleteAccount, pushState, enablePush, disablePush } from "@/services/creator";
 import { gaEvent } from "@/lib/ga";
 import { SIDEKICKS, getSidekick } from "@/components/creator/data";
 import { Check, LogOut } from "@/components/ui/Icons";
@@ -77,6 +77,18 @@ export default function Settings() {
     setPs(await pushState());
     if (r.ok) flash("🔔 Alerts are on for this phone");
     setBusyK("");
+  };
+  // Allow ke baad ON; creator jab chahe is phone par band / dobara on
+  const togglePhone = async () => {
+    if (busyK) return;
+    if (ps === "on" || ps === "granted") {
+      setBusyK("phone");
+      await disablePush();
+      gaEvent("push_phone_off", { from: "settings" });
+      setPs(await pushState());
+      flash("Alerts are off on this phone. Turn them on anytime.");
+      setBusyK("");
+    } else turnOnPhone();
   };
   useEffect(() => {
     if (c.loggedIn) loadNp();
@@ -213,7 +225,9 @@ export default function Settings() {
                 <small className="st-sub">
                   {ps === "on" || ps === "granted"
                     ? "On — you'll get campaign alerts here"
-                    : ps === "off"
+                    : ps === "paused"
+                      ? "Off on this phone — turn on anytime"
+                      : ps === "off"
                       ? "Blocked in your browser — tap the 🔒 next to the address → Notifications → Allow"
                       : ps === "ios-home"
                         ? "On iPhone: Share ⬆️ → Add to Home Screen, then open Bounty from there"
@@ -222,8 +236,15 @@ export default function Settings() {
                           : "Get brand replies, deadlines and payments instantly"}
                 </small>
               </span>
-              {ps === "on" || ps === "granted" ? (
-                <em className="st-ok">✓ On</em>
+              {ps === "on" || ps === "granted" || ps === "paused" ? (
+                <button
+                  type="button"
+                  className={`bx-toggle ${ps !== "paused" ? "is-on" : ""}`}
+                  onClick={togglePhone}
+                  disabled={busyK === "phone"}
+                  aria-pressed={ps !== "paused"}
+                  aria-label="Alerts on this phone"
+                />
               ) : ps === "ask" ? (
                 <button type="button" className="bx-btn bx-btn--dark bx-btn--sm" onClick={turnOnPhone} disabled={busyK === "phone"}>
                   Turn on

@@ -13,13 +13,23 @@ const b64ToU8 = (s) => {
 const isIos = () => typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent || "");
 const standalone = () => typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
 
-/** "on" | "granted" (Allow hai, subscription nahi) | "off" (mana kiya) | "ask" (abhi pucha nahi) | "ios-home" (iPhone: pehle Home Screen) | "no" (browser support nahi) */
+const OFF_KEY = "bty_push_off"; // creator ne Settings se is phone ke alerts band kiye (Allow browser mein rehta hai)
+const isPaused = () => {
+  try {
+    return localStorage.getItem(OFF_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** "on" | "granted" (Allow hai, subscription nahi) | "paused" (Allow hai, creator ne khud band kiya) | "off" (browser mein Block) | "ask" (abhi pucha nahi) | "ios-home" (iPhone: pehle Home Screen) | "no" (browser support nahi) */
 export async function pushState() {
   if (typeof window === "undefined") return "no";
   if (isIos() && !standalone()) return "ios-home";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "no";
   if (Notification.permission === "denied") return "off";
   if (Notification.permission === "default") return "ask";
+  if (isPaused()) return "paused";
   try {
     const reg = await navigator.serviceWorker.getRegistration("/creator/");
     const sub = reg && (await reg.pushManager.getSubscription());
@@ -39,6 +49,11 @@ export function enablePush() {
 }
 async function doEnablePush() {
   try {
+    try {
+      localStorage.removeItem(OFF_KEY);
+    } catch {
+      /* ok */
+    }
     const key = await apiCreator("web_push_public_key");
     if (key.error || !key.data) return { error: "Alerts are not ready yet. Please try again later." };
     const perm = await Notification.requestPermission();
@@ -67,5 +82,26 @@ export async function refreshPush() {
     await apiCreator("web_push_subscribe", { p_endpoint: j.endpoint, p_p256dh: j.keys?.p256dh, p_auth: j.keys?.auth, p_ua: navigator.userAgent });
   } catch {
     /* chupchaap */
+  }
+}
+
+/** Settings → is phone ke alerts band (creator ki marzi). Browser ka Allow rehta hai, bas subscription hata dete hain;
+ *  dobara ON = ek tap, popup nahi. */
+export async function disablePush() {
+  try {
+    localStorage.setItem(OFF_KEY, "1");
+  } catch {
+    /* ok */
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/creator/");
+    const sub = reg && (await reg.pushManager.getSubscription());
+    if (sub) {
+      await apiCreator("web_push_unsubscribe", { p_endpoint: sub.endpoint });
+      await sub.unsubscribe();
+    }
+    return { ok: true };
+  } catch (e) {
+    return { error: String((e && e.message) || e) };
   }
 }
