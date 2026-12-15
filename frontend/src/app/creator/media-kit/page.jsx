@@ -98,7 +98,7 @@ function PostTile({ p, children }) {
 
 /**
  * /creator/media-kit — Instagram se auto-bana media kit (share, edit)
- * Data: social_accounts (purane mkFetchAcct) · har 60 sec instagram-media-sync (purane jaisa) · get_my_campaigns (campaign work)
+ * Data: social_accounts (purane mkFetchAcct) · instagram-media-sync (khulte hi agar 10 min purana, phir har 5 min) · get_my_campaigns (campaign work)
  * Save: social_accounts.edits (purane "Make it yours" jaisa)
  */
 export default function MediaKit() {
@@ -140,12 +140,17 @@ export default function MediaKit() {
     const sync = async (force) => {
       const { data } = await syncIgMedia(force);
       if (!alive) return;
-      if (data && data.ok && !data.cached) setSyncedAt(Date.now());
-      else if (data && data.cached) setSyncedAt((t) => t || Date.now() - (60000 - (data.next_in_ms || 0)));
-      reload();
+      if (data && data.ok && !data.cached) {
+        setSyncedAt(Date.now());
+        reload(); // 15 Dec (speed): naya data aaya tabhi dobara load (pehle "cached" par bhi poora page + photos dobara)
+      } else if (data && data.cached) setSyncedAt((t) => t || Date.now() - (60000 - (data.next_in_ms || 0)));
     };
-    sync(false);
-    const t = setInterval(() => document.visibilityState === "visible" && sync(false), 60000);
+    // 15 Dec (speed): Instagram sync ~2.6 s leta hai — khulte hi tabhi jab pichla sync 10 min se purana ho,
+    // aur page khula rahe to har 5 min (pehle har baar + har 1 min)
+    const last = a.last_media_sync_at ? Date.parse(a.last_media_sync_at) : 0;
+    if (!last || Date.now() - last > 10 * 60000) sync(false);
+    else setSyncedAt((t) => t || last);
+    const t = setInterval(() => document.visibilityState === "visible" && sync(false), 5 * 60000);
     const c = setInterval(() => setNow(Date.now()), 5000);
     return () => {
       alive = false;
@@ -263,7 +268,8 @@ export default function MediaKit() {
   ];
   const mentions = Array.isArray(a.mentions) ? a.mentions : [];
   const liveStories = (Array.isArray(a.recent_stories) ? a.recent_stories : []).filter((x) => x && (x.media_url || x.thumbnail_url));
-  const syncTxt = syncedAt && now ? `Synced with Instagram ${Math.max(0, Math.round((now - syncedAt) / 1000))}s ago · auto-refreshes every 60s` : syncedAt ? "Synced with Instagram just now · auto-refreshes every 60s" : "Syncing with Instagram…";
+  const ago = (ms) => (ms < 60000 ? `${Math.max(0, Math.round(ms / 1000))}s` : `${Math.round(ms / 60000)} min`);
+  const syncTxt = syncedAt && now ? `Synced with Instagram ${ago(now - syncedAt)} ago · auto-refreshes every 5 min` : syncedAt ? "Synced with Instagram just now · auto-refreshes every 5 min" : "Syncing with Instagram…";
   const avatar = a.profile_picture_url || sk.img;
 
   return (
