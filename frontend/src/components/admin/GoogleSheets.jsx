@@ -112,6 +112,9 @@ export function CampaignSheetPanel({ campaignId }) {
     else if (w.error) setMsg({ ok: true, text: okText + " It will finish within a minute." });
     else setMsg({ ok: true, text: okText });
     await q.reload();
+    // the worker may still be finishing (or the minute job picked it up) — refresh again shortly
+    setTimeout(() => q.reload(), 8000);
+    setTimeout(() => q.reload(), 20000);
     setBusy("");
     setEdit(false);
     setLink("");
