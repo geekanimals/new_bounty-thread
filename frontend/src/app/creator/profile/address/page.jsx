@@ -23,11 +23,14 @@ const CITY_ALIAS = { bangalore: "Bengaluru", "bangalore urban": "Bengaluru", "be
 const citiesOf = (st) => INDIA_CITIES[st] || [];
 /** city from PIN / map → the matching name in that state's list (else the cleaned name itself) */
 function fitCity(st, raw) {
-  const c = String(raw || "").trim().replace(/\s+/g, " ");
+  // "Jaipur Municipal Corporation" / "Bangalore Urban" / "Pune District" → "Jaipur" / "Bengaluru" / "Pune"
+  const c = String(raw || "").trim().replace(/\s+/g, " ")
+    .replace(/\b(municipal corporation|municipal council|nagar nigam|nagar palika|city corporation|corporation|district|urban|rural|city)\b/gi, "").replace(/\s+/g, " ").trim();
   if (!c) return "";
   const k = c.toLowerCase();
   const name = CITY_ALIAS[k] || c;
-  const hit = citiesOf(st).find((x) => x.toLowerCase() === name.toLowerCase());
+  const list = citiesOf(st);
+  const hit = list.find((x) => x.toLowerCase() === name.toLowerCase()) || list.find((x) => name.toLowerCase().startsWith(x.toLowerCase() + " "));
   return hit || name.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
 }
 /* when our server can't reach the map service, ask it from the creator's own browser */
@@ -53,8 +56,10 @@ async function reverseInBrowser(lat, lon) {
   return null;
 }
 /* address suggestions while typing (OpenStreetMap / Photon, from the browser — no key needed) */
-async function searchInBrowser(q) {
+async function searchInBrowser(q, state) {
   try {
+    // creator already picked a state → show addresses from that state first
+    q = state && !q.toLowerCase().includes(state.toLowerCase()) ? `${q}, ${state}` : q;
     const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en&bbox=68.1,6.5,97.4,35.7`);
     const j = await r.json();
     return ((j && j.features) || [])
@@ -66,7 +71,8 @@ async function searchInBrowser(q) {
           title: p.name || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || "",
           sub: [p.street && p.name !== p.street ? p.street : "", p.district || p.locality, p.city, p.state, p.postcode].filter(Boolean).join(", "),
           house: p.housenumber || (p.type === "house" ? p.name || "" : ""),
-          street: [p.street, p.district || p.locality].filter(Boolean).join(", ") || (p.type !== "city" ? p.name || "" : ""),
+          // a road result's own name is the road ("100 Feet Road") — keep it with the area
+          street: [p.type === "street" ? p.name : p.street, p.district || p.locality].filter(Boolean).join(", ") || (p.type !== "city" ? p.name || "" : ""),
           city: p.city || p.county || "",
           state: p.state || "",
           pin: p.postcode || "",
@@ -122,8 +128,17 @@ export default function Address() {
       setSugg([]);
       return;
     }
-    const t = setTimeout(async () => setSugg(await searchInBrowser(q)), 400);
-    return () => clearTimeout(t);
+    let live = true; // a slower, older answer must not replace the newest one
+    const t = setTimeout(async () => {
+      let r = await searchInBrowser(q, f.state);
+      if (!r.length && f.state) r = await searchInBrowser(q, ""); // nothing in that state → search all of India
+      if (live) setSugg(r);
+    }, 450);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
   const pick = (x) => {
     typed.current = false;
