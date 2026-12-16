@@ -21,10 +21,10 @@ const ago = (iso) => {
 const COL = { courier: "Courier / tracking", delivered: "Delivered", post_link: "Post link", creator_ok: "Creator OK?", video_ok: "Video OK?" };
 const STATE = { create_pending: "Creating…", link_pending: "Connecting…", ready: "Syncing", error: "Needs attention" };
 const ROLES = [
-  { k: "manager", label: "Manager", who: "Your team", info: "Name, Instagram, phone, Status ▾, Review notes, video / reel links — plus story, payment, visit and courier columns when the campaign has them; address at the end. ✏️ Status, Review notes, Reel link, Courier, Delivered." },
-  { k: "client", label: "Client", who: "The brand", info: "Creator, Instagram, followers, status, video, reel and story links — no phone or address. ✏️ Creator OK?, Video OK?, Reason, Review notes. Only the campaign team and the brand's login can open it." },
-  { k: "agency", label: "Agency", who: "Partner agency", info: "Same as the Client sheet: everything needed to approve creators and videos — no phone or address. Only people it is shared with can open it." },
-  { k: "courier", label: "Courier", who: "Courier partner", info: "Only for campaigns that send a product: creators with a confirmed address — name, phone, address, PIN. ✏️ Courier, Tracking, Delivered, Review notes." },
+  { k: "manager", label: "Manager", who: "Your team", info: "Everything for the team — ✏️ Status, Review notes, Reel link (+ Courier when a product is sent)." },
+  { k: "client", label: "Client", who: "The brand", info: "Creators, videos and links to approve — ✏️ Creator OK?, Video OK?. No phone or address." },
+  { k: "agency", label: "Agency", who: "Partner agency", info: "Same as the Client sheet, for the partner agency." },
+  { k: "courier", label: "Courier", who: "Courier partner", info: "Product campaigns only — name, phone, address, PIN. ✏️ Courier, Tracking, Delivered." },
 ];
 const roleLabel = (k) => (ROLES.find((r) => r.k === k) || {}).label || k;
 const isLink = (v) => /docs\.google\.com\/spreadsheets\/d\//.test(v || "");
@@ -138,6 +138,7 @@ export function CampaignSheetPanel({ campaignId }) {
   const q = useRpc("admin", "api.gsheet_status", { p_campaign: campaignId }, { skip, refreshMs: 20000 });
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(null);
+  const [logAll, setLogAll] = useState(false);
   const ready = !!q.data;
   useEffect(() => {
     // from the campaigns list → bring this panel into view once it has drawn
@@ -149,6 +150,8 @@ export function CampaignSheetPanel({ campaignId }) {
   const d = q.data || {};
   const sheets = d.sheets || [];
   const any = sheets.length > 0;
+  // a Courier sheet only where a product is sent (unless one already exists)
+  const roles = ROLES.filter((r) => r.k !== "courier" || d.profile?.courier !== false || sheets.some((s) => s.role === "courier"));
   const allOn = sheets.every((s) => s.sync_on);
   const refresh = async () => {
     await q.reload();
@@ -184,7 +187,7 @@ export function CampaignSheetPanel({ campaignId }) {
         Four separate sheets, each synced with Bounty both ways about every minute. Only the ✏️ columns go back to Bounty — every other column comes from Bounty.
       </p>
       <div className="gsx-roles">
-        {ROLES.map((r) => (
+        {roles.map((r) => (
           <SheetRoleRow
             key={r.k}
             role={r}
@@ -212,12 +215,19 @@ export function CampaignSheetPanel({ campaignId }) {
       )}
       {(d.log || []).length > 0 && (
         <ul className="gsx-log">
-          {(d.log || []).slice(0, 8).map((l, i) => (
+          {(d.log || []).slice(0, logAll ? 30 : 4).map((l, i) => (
             <li key={i} className={l.result === "applied" ? "is-ok" : "is-err"}>
               <span>{l.result === "applied" ? "✓" : "✕"}</span> <em>{roleLabel(l.role || "manager")}</em> · {COL[l.col] || l.col}: <b>{l.new || "—"}</b>
               {l.result !== "applied" && l.message ? ` — ${l.message}` : ""} <i>{ago(l.at)}</i>
             </li>
           ))}
+          {(d.log || []).length > 4 && (
+            <li>
+              <button type="button" className="gsx-more" onClick={() => setLogAll(!logAll)}>
+                {logAll ? "Show less" : `Show all ${Math.min((d.log || []).length, 30)} changes`}
+              </button>
+            </li>
+          )}
         </ul>
       )}
       {msg && !(!msg.ok && msg.role && (sheets.find((s) => s.role === msg.role) || {}).last_error === msg.text) && (
@@ -386,7 +396,10 @@ export function SheetCell({ campaignId, campaignName, info, onChange }) {
 
 function SheetDialog({ campaignId, campaignName, have = [], onClose, onDone }) {
   const g = useRpc("admin", "api.gsheet_google_status", {});
-  const free = ROLES.filter((r) => !have.includes(r.k));
+  const st0 = useRpc("admin", "api.gsheet_status", { p_campaign: campaignId }, {});
+  const noCourier = st0.data?.profile?.courier === false && !have.includes("courier");
+  const dRoles = ROLES.filter((r) => !(noCourier && r.k === "courier"));
+  const free = dRoles.filter((r) => !have.includes(r.k));
   const [role, setRole] = useState((free[0] || ROLES[0]).k);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState("");
@@ -483,7 +496,7 @@ function SheetDialog({ campaignId, campaignName, have = [], onClose, onDone }) {
         <>
         {!connected && !g.loading && <p className="gsx-msg is-err">Google is not connected yet — Settings → Integrations → Connect Google.</p>}
         <div className="gsx-seg" role="tablist" aria-label="Sheet type">
-          {ROLES.map((x) => (
+          {dRoles.map((x) => (
             <button
               key={x.k}
               type="button"
@@ -561,6 +574,7 @@ function GsxStyle() {
       .gsx-dot.is-off { background: #b9b2a3; }
       .gsx-dot.is-err { background: #c0392b; }
       .gsx-log { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+      .gsx-more { border: 0; background: none; padding: 4px 0 0; font-size: 12.5px; font-weight: 800; color: #123524; cursor: pointer; }
       .gsx-log li i { color: var(--ad-muted, #6b6253); font-style: normal; margin-left: 4px; }
       .gsx-log li.is-ok span { color: #2f7a4b; font-weight: 800; }
       .gsx-log li.is-err span { color: var(--ad-red, #b3261e); font-weight: 800; }

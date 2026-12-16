@@ -257,6 +257,25 @@ export default function WorkspaceOverview() {
             )}
           </section>
 
+
+          {/* 🎯 Auto-fill (new, read only) */}
+          <AutoFillPanel campaignId={row?.id || id} />
+          <CampaignTeamCard campaignId={row?.id || id} campaignName={row?.name} />
+        </div>
+
+        <div className="wo-col">
+          <section className="ga-card wo-card">
+            <h2 className="ga-h2">Campaign tools</h2>
+            <div className="wo-tools">
+              {TOOLS.filter((t) => t.t !== "Payments" || ["paid", "barter_paid", "visit"].includes(row?.campaign_type)).map((t) => (
+                <Link key={t.t} href={t.href} className={`wo-tool ${t.short ? "wo-tool--s" : ""}`}>
+                  {t.ic} {t.t}
+                </Link>
+              ))}
+            </div>
+            <DeleteBtn onClick={() => (setConfirm(""), setNote(""), setDelErr(""), setAsk(true))} />
+          </section>
+
           <section className="ga-card wo-card">
             <h2 className="ga-h2">Creator journey</h2>
             <div className="wo-journey">
@@ -294,24 +313,6 @@ export default function WorkspaceOverview() {
             )}
           </section>
 
-          <CampaignTeamCard campaignId={row?.id || id} campaignName={row?.name} />
-        </div>
-
-        <div className="wo-col">
-          <section className="ga-card wo-card">
-            <h2 className="ga-h2">Campaign tools</h2>
-            <div className="wo-tools">
-              {TOOLS.filter((t) => t.t !== "Payments" || ["paid", "barter_paid", "visit"].includes(row?.campaign_type)).map((t) => (
-                <Link key={t.t} href={t.href} className={`wo-tool ${t.short ? "wo-tool--s" : ""}`}>
-                  {t.ic} {t.t}
-                </Link>
-              ))}
-            </div>
-            <DeleteBtn onClick={() => (setConfirm(""), setNote(""), setDelErr(""), setAsk(true))} />
-          </section>
-
-          {/* 🎯 Auto-fill (new, read only) */}
-          <AutoFillPanel campaignId={row?.id || id} />
           <CampaignSheetPanel campaignId={row?.id || id} />
 
         </div>
