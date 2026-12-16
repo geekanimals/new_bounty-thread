@@ -17,7 +17,8 @@ const LABEL_UI = (l) => (l === "Office" ? "Work" : ["Home", "Other"].includes(l)
 const geo = (body) => geoLookup(body).then((r) => r.data || null);
 
 /* one spelling per city ("Bangalore" → "Bengaluru") so it matches the state's list */
-const CITY_ALIAS = { bangalore: "Bengaluru", "bangalore urban": "Bengaluru", "bengaluru urban": "Bengaluru", bombay: "Mumbai", calcutta: "Kolkata", madras: "Chennai",
+const CITY_ALIAS = {
+  banglore: "Bengaluru", bengalore: "Bengaluru", bangaluru: "Bengaluru", blr: "Bengaluru", hydrabad: "Hyderabad", bangalore: "Bengaluru", "bangalore urban": "Bengaluru", "bengaluru urban": "Bengaluru", bombay: "Mumbai", calcutta: "Kolkata", madras: "Chennai",
   gurgaon: "Gurugram", mysore: "Mysuru", mangalore: "Mangaluru", poona: "Pune", trivandrum: "Thiruvananthapuram", cochin: "Kochi", baroda: "Vadodara", vizag: "Visakhapatnam",
   belgaum: "Belagavi", hubli: "Hubballi", "new delhi": "New Delhi" };
 const citiesOf = (st) => INDIA_CITIES[st] || [];
