@@ -5,6 +5,7 @@ import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
 import { useSession, useCreator, geoLookup, saveAddress, setDefaultAddress, deleteAddress, INDIA_STATES, canonState, phone10, usePrefill, pfName } from "@/services/creator";
 import { PrefillTag, PrefillTip } from "@/components/creator/Prefill";
+import { INDIA_CITIES } from "@/services/creator/indiaCities";
 import { Check, Pin, Trash, Edit } from "@/components/ui/Icons";
 
 
@@ -14,6 +15,69 @@ const EMPTY = { flat: "", area: "", landmark: "", city: "", state: "", pin: "", 
 const LABEL_DB = { Home: "Home", Work: "Office", Other: "Other" };
 const LABEL_UI = (l) => (l === "Office" ? "Work" : ["Home", "Other"].includes(l) ? l : l ? "Other" : "Home");
 const geo = (body) => geoLookup(body).then((r) => r.data || null);
+
+/* one spelling per city ("Bangalore" → "Bengaluru") so it matches the state's list */
+const CITY_ALIAS = { bangalore: "Bengaluru", "bangalore urban": "Bengaluru", "bengaluru urban": "Bengaluru", bombay: "Mumbai", calcutta: "Kolkata", madras: "Chennai",
+  gurgaon: "Gurugram", mysore: "Mysuru", mangalore: "Mangaluru", poona: "Pune", trivandrum: "Thiruvananthapuram", cochin: "Kochi", baroda: "Vadodara", vizag: "Visakhapatnam",
+  belgaum: "Belagavi", hubli: "Hubballi", "new delhi": "New Delhi" };
+const citiesOf = (st) => INDIA_CITIES[st] || [];
+/** city from PIN / map → the matching name in that state's list (else the cleaned name itself) */
+function fitCity(st, raw) {
+  const c = String(raw || "").trim().replace(/\s+/g, " ");
+  if (!c) return "";
+  const k = c.toLowerCase();
+  const name = CITY_ALIAS[k] || c;
+  const hit = citiesOf(st).find((x) => x.toLowerCase() === name.toLowerCase());
+  return hit || name.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
+}
+/* when our server can't reach the map service, ask it from the creator's own browser */
+async function reverseInBrowser(lat, lon) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${lat}&lon=${lon}&accept-language=en`);
+    const j = await r.json();
+    const a = (j && j.address) || {};
+    if (a.state || a.postcode) {
+      return { ok: true, house: [a.house_number, a.building || a.amenity].filter(Boolean).join(", "), street: [a.road, a.neighbourhood || a.suburb].filter(Boolean).join(", "),
+        landmark: a.amenity || a.shop || "", city: a.city || a.town || a.village || a.state_district || a.county || "", state: a.state || "", pin: a.postcode || "", lat, lon };
+    }
+  } catch {
+    /* next */
+  }
+  try {
+    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+    const j = await r.json();
+    if (j && (j.principalSubdivision || j.postcode)) return { ok: true, house: "", street: j.locality || "", landmark: "", city: j.city || j.locality || "", state: j.principalSubdivision || "", pin: j.postcode || "", lat, lon };
+  } catch {
+    /* none */
+  }
+  return null;
+}
+/* address suggestions while typing (OpenStreetMap / Photon, from the browser — no key needed) */
+async function searchInBrowser(q) {
+  try {
+    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en&bbox=68.1,6.5,97.4,35.7`);
+    const j = await r.json();
+    return ((j && j.features) || [])
+      .filter((x) => (x.properties || {}).countrycode === "IN")
+      .map((x) => {
+        const p = x.properties || {};
+        const [lon, lat] = (x.geometry && x.geometry.coordinates) || [];
+        return {
+          title: p.name || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || "",
+          sub: [p.street && p.name !== p.street ? p.street : "", p.district || p.locality, p.city, p.state, p.postcode].filter(Boolean).join(", "),
+          house: p.housenumber || (p.type === "house" ? p.name || "" : ""),
+          street: [p.street, p.district || p.locality].filter(Boolean).join(", ") || (p.type !== "city" ? p.name || "" : ""),
+          city: p.city || p.county || "",
+          state: p.state || "",
+          pin: p.postcode || "",
+          lat,
+          lon,
+        };
+      });
+  } catch {
+    return [];
+  }
+}
 
 /** database address → form / list shape */
 const fromDb = (a) => ({
@@ -49,13 +113,50 @@ export default function Address() {
   const [pinInfo, setPinInfo] = useState(null);
   const [coords, setCoords] = useState(null);
   const filled = useRef(false);
+  const [sugg, setSugg] = useState([]);
+  const typed = useRef(false); // suggestions only for what the creator types (not when location fills the box)
+  const [cityOther, setCityOther] = useState(false);
+  useEffect(() => {
+    const q = search.trim();
+    if (!typed.current || q.length < 3) {
+      setSugg([]);
+      return;
+    }
+    const t = setTimeout(async () => setSugg(await searchInBrowser(q)), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+  const pick = (x) => {
+    typed.current = false;
+    setSugg([]);
+    setSearch([x.title, x.sub].filter(Boolean).join(", "));
+    setF((o) => {
+      const st = canonState(x.state) || o.state;
+      return {
+        ...o,
+        flat: x.house || o.flat,
+        area: x.street || o.area,
+        state: st,
+        city: fitCity(st, x.city) || o.city,
+        pin: x.pin ? String(x.pin).replace(/\D/g, "").slice(0, 6) : o.pin,
+      };
+    });
+    if (x.lat && x.lon) setCoords({ lat: x.lat, lon: x.lon });
+    flash("Address filled — check the flat / house number");
+  };
+  const setState = (e) => {
+    const st = e.target.value;
+    setF((o) => ({ ...o, state: st, city: citiesOf(st).includes(o.city) ? o.city : "" }));
+    setCityOther(false);
+  };
+  const cityList = citiesOf(f.state);
 
   // Receiver: apna naam + WhatsApp number pehle se
   useEffect(() => {
     if (filled.current || !c.ready || !c.profile) return;
     filled.current = true;
     // signup wali city bhi pehle se (PIN daalte hi India Post wali city/state aa jaati hai)
-    setF((x) => ({ ...x, name: x.name || s.name || "", phone: x.phone || phone10(s.phone), city: x.city || s.city || "" }));
+    // city comes from the PIN / location / the creator's pick — not prefilled (it was showing without a state)
+    setF((x) => ({ ...x, name: x.name || s.name || "", phone: x.phone || phone10(s.phone) }));
     if ((c.profile.addresses || []).length) setMakeDefault(false);
   }, [c, s.name, s.phone, s.city]);
 
@@ -74,8 +175,8 @@ export default function Address() {
       const cand = {
         flat: parts.length > 1 ? parts[0] : String(a.line1).trim(),
         area: parts.length > 1 ? parts.slice(1).join(", ") : "",
-        city: a.city || pf.city || "",
         state: canonState(a.state || pf.state) || "",
+        city: fitCity(canonState(a.state || pf.state), a.city || pf.city || ""),
         pin: String(a.postal_code || "").replace(/\D/g, "").slice(0, 6),
         name: pfName(pf.name).full,
       };
@@ -83,7 +184,7 @@ export default function Address() {
       setF((x) => {
         const nx = { ...x };
         Object.keys(cand).forEach((k) => {
-          if (cand[k] && (!String(x[k] || "").trim() || (k === "city" && x[k] === s.city))) {
+          if (cand[k] && !String(x[k] || "").trim()) {
             nx[k] = cand[k];
             got[k] = true;
           }
@@ -112,7 +213,10 @@ export default function Address() {
     const r = await geo({ action: "pincode", pin });
     if (r && r.ok) {
       setPinInfo(r);
-      setF((x) => ({ ...x, city: x.city || r.city || r.district || "", state: canonState(r.state) || x.state }));
+      setF((x) => {
+        const st = canonState(r.state) || x.state;
+        return { ...x, state: st, city: x.city && st === x.state ? x.city : fitCity(st, r.city || r.district || "") };
+      });
     }
   };
   // 📍 current location → geo-lookup "reverse"
@@ -121,17 +225,21 @@ export default function Address() {
     flash("📍 Locating…");
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const r = await geo({ action: "reverse", lat: pos.coords.latitude, lon: pos.coords.longitude });
+        let r = await geo({ action: "reverse", lat: pos.coords.latitude, lon: pos.coords.longitude }).catch(() => null);
+        if (!r || !r.ok) r = await reverseInBrowser(pos.coords.latitude, pos.coords.longitude);
         if (!r || !r.ok) return flash("Couldn't look up your address — please type it.");
-        setF((x) => ({
-          ...x,
-          flat: r.house || x.flat,
-          area: r.street || x.area,
-          landmark: r.landmark ? "Near " + r.landmark : x.landmark,
-          city: r.city || x.city,
-          state: canonState(r.state) || x.state,
-          pin: r.pin ? String(r.pin).replace(/\D/g, "").slice(0, 6) : x.pin,
-        }));
+        setF((x) => {
+          const st = canonState(r.state) || x.state;
+          return {
+            ...x,
+            flat: r.house || x.flat,
+            area: r.street || x.area,
+            landmark: r.landmark ? "Near " + r.landmark : x.landmark,
+            state: st,
+            city: fitCity(st, r.city) || x.city,
+            pin: r.pin ? String(r.pin).replace(/\D/g, "").slice(0, 6) : x.pin,
+          };
+        });
         setCoords({ lat: r.lat, lon: r.lon });
         setSearch([r.street, r.city].filter(Boolean).join(", "));
         flash("Location found — check the flat / house number");
@@ -178,7 +286,7 @@ export default function Address() {
       if (payload.is_default === undefined) delete payload.is_default;
       await saveAddress(payload);
       flash(editId ? "Address updated" : "Address saved");
-      setF({ ...EMPTY, name: s.name || "", phone: phone10(s.phone), city: s.city || "" });
+      setF({ ...EMPTY, name: s.name || "", phone: phone10(s.phone) });
       setFromPf({});
       setEditId(null);
       setTried(false);
@@ -273,7 +381,29 @@ export default function Address() {
             <label className="ga-label" htmlFor="ga-q">
               🔎 Search your address
             </label>
-            <input id="ga-q" className="pf-input ga-in" placeholder="Type your building, society, street or area…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input
+              id="ga-q"
+              className="pf-input ga-in"
+              placeholder="Type your building, society, street or area…"
+              autoComplete="off"
+              value={search}
+              onChange={(e) => {
+                typed.current = true;
+                setSearch(e.target.value);
+              }}
+            />
+            {sugg.length > 0 && (
+              <ul className="ga-sugg" role="listbox">
+                {sugg.map((x, i) => (
+                  <li key={i}>
+                    <button type="button" onClick={() => pick(x)}>
+                      <b>{x.title}</b>
+                      {x.sub && <small>{x.sub}</small>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <button type="button" className="ga-loc" onClick={useLocation}>
               📍 Use my current location
             </button>
@@ -289,23 +419,47 @@ export default function Address() {
             </div>
             <div className="ga-blank" />
             <div>
-              <label className="ga-label" htmlFor="ga-city">
-                Town/City <i>*</i> <PrefillTag show={!!fromPf.city} />
-              </label>
-              <input id="ga-city" className="pf-input ga-in" value={f.city} onChange={set("city")} />
-              {bad("city") && <p className="bx-err">Required.</p>}
-            </div>
-            <div>
               <label className="ga-label" htmlFor="ga-state">
                 State <i>*</i> <PrefillTag show={!!fromPf.state} />
               </label>
-              <select id="ga-state" className="pf-input ga-in" value={f.state} onChange={set("state")}>
+              <select id="ga-state" className="pf-input ga-in" value={f.state} onChange={setState}>
                 <option value="">Choose a state</option>
                 {INDIA_STATES.map((st) => (
                   <option key={st}>{st}</option>
                 ))}
               </select>
               {bad("state") && <p className="bx-err">Required.</p>}
+            </div>
+            <div>
+              <label className="ga-label" htmlFor="ga-city">
+                Town/City <i>*</i> <PrefillTag show={!!fromPf.city} />
+              </label>
+              {cityOther || (f.state && !cityList.length) ? (
+                <>
+                  <input id="ga-city" className="pf-input ga-in" value={f.city} onChange={set("city")} placeholder="Type your town or city" autoFocus={cityOther} />
+                  {cityList.length > 0 && (
+                    <button type="button" className="ga-link" onClick={() => (setCityOther(false), setF((o) => ({ ...o, city: "" })))}>
+                      ← Pick from the list
+                    </button>
+                  )}
+                </>
+              ) : (
+                <select
+                  id="ga-city"
+                  className="pf-input ga-in"
+                  value={f.city}
+                  disabled={!f.state}
+                  onChange={(e) => (e.target.value === "__other" ? (setCityOther(true), setF((o) => ({ ...o, city: "" }))) : setF((o) => ({ ...o, city: e.target.value })))}
+                >
+                  <option value="">{f.state ? "Choose your city" : "Choose the state first"}</option>
+                  {f.city && !cityList.includes(f.city) && <option value={f.city}>{f.city}</option>}
+                  {cityList.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                  <option value="__other">Not in the list — type it</option>
+                </select>
+              )}
+              {bad("city") && <p className="bx-err">Required.</p>}
             </div>
             <div className="ga-full">
               <label className="ga-label" htmlFor="ga-flat">
@@ -440,6 +594,12 @@ export default function Address() {
         .ga-label { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; font-size: 13.5px; font-weight: 700; color: var(--bx-ink); }
         .ga-label i { font-style: normal; color: #dc2626; }
         .ga-in { height: 40px; padding: 0 12px; border-radius: 12px; }
+        .ga-sugg { list-style: none; margin: 6px 0 4px; padding: 6px; border-radius: 12px; background: #fff; border: 1px solid #cfd6bf; box-shadow: 0 10px 24px -14px rgba(0,0,0,.3); max-height: 280px; overflow-y: auto; }
+        .ga-sugg button { width: 100%; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; cursor: pointer; }
+        .ga-sugg button:hover { background: #f3f1e4; }
+        .ga-sugg b { font-size: 14px; }
+        .ga-sugg small { font-size: 12px; opacity: .7; }
+        .ga-link { margin-top: 6px; border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 700; text-decoration: underline; cursor: pointer; color: inherit; }
         .ga-search { padding: 12px 12px 12px; border-radius: 12px; background: #e9e7d6; border: 1px solid #cfd6bf; }
         .ga-search .ga-label { margin-bottom: 8px; }
         .ga-search .ga-in { height: 44px; padding: 0 14px; }
