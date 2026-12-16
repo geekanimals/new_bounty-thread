@@ -32,7 +32,7 @@ const CSP = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "media-src 'self' blob: https:",
-  `connect-src 'self' ${SUPABASE} ${SUPABASE_WS} https://docs.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com`, // GA4 + Clarity
+  `connect-src 'self' ${SUPABASE} ${SUPABASE_WS} https://docs.google.com https://*.googleusercontent.com https://cdn.jsdelivr.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com https://photon.komoot.io https://nominatim.openstreetmap.org https://api.bigdatacloud.net`, // GA4 + Clarity + address search / current location (creator address form)
   "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://docs.google.com https://drive.google.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
