@@ -21,7 +21,7 @@ const ago = (iso) => {
 const COL = { courier: "Courier / tracking", delivered: "Delivered", post_link: "Post link", creator_ok: "Creator OK?", video_ok: "Video OK?" };
 const STATE = { create_pending: "Creating…", link_pending: "Connecting…", ready: "Syncing", error: "Needs attention" };
 const ROLES = [
-  { k: "manager", label: "Manager", who: "Your team", info: "Everything for the team — ✏️ Status, Review notes, Reel link (+ Courier when a product is sent)." },
+  { k: "manager", label: "Manager", who: "Your team", info: "Everything in one file — tabs for Client view and Courier view. ✏️ Status, Review notes, Reel link (+ Courier)." },
   { k: "client", label: "Client", who: "The brand", info: "Creators, videos and links to approve — ✏️ Creator OK?, Video OK?. No phone or address." },
   { k: "agency", label: "Agency", who: "Partner agency", info: "Same as the Client sheet, for the partner agency." },
   { k: "courier", label: "Courier", who: "Courier partner", info: "Product campaigns only — name, phone, address, PIN. ✏️ Courier, Tracking, Delivered." },
@@ -177,6 +177,8 @@ export function CampaignSheetPanel({ campaignId }) {
     return !w.error;
   };
   const syncNow = () => act("sync", "api.gsheet_sync_now", { p_campaign: campaignId }, "Synced.");
+  const createAll = () =>
+    act("create:all", "api.gsheet_set", { p_campaign: campaignId, p_url: null, p_role: "manager" }, "Sheets created and filled — the links are under each sheet.", "manager");
   const pause = () => act("pause", "api.gsheet_pause", { p_campaign: campaignId, p_on: !allOn }, allOn ? "Sync paused." : "Sync is on again.");
 
   return (
@@ -184,8 +186,19 @@ export function CampaignSheetPanel({ campaignId }) {
       <h2 className="ga-h2">📗 Google Sheets</h2>
       {!d.google && !q.loading && <p className="gsx-msg is-err">Google is not connected yet — Super Admin → Settings → Connect Google.</p>}
       <p className="gsx-sub">
-        Four separate sheets, each synced with Bounty both ways about every minute. Only the ✏️ columns go back to Bounty — every other column comes from Bounty.
+        Synced with Bounty about every minute. The <b>Manager</b> file has everything — plus “Client view” and “Courier view” tabs. The brand and the courier get their
+        own file with only their columns. Only the ✏️ columns go back to Bounty.
       </p>
+      {!any && (
+        <div className="gsx-all">
+          <button type="button" className="gsx-btn" onClick={createAll} disabled={!!busy || !d.google}>
+            {busy === "create:all" ? "Creating…" : "Create all sheets"}
+          </button>
+          <small>
+            Makes the Manager file and the Client file{d.profile?.courier ? " and the Courier file" : ""} together, and shares them with this campaign’s team.
+          </small>
+        </div>
+      )}
       <div className="gsx-roles">
         {roles.map((r) => (
           <SheetRoleRow
@@ -574,6 +587,8 @@ function GsxStyle() {
       .gsx-dot.is-off { background: #b9b2a3; }
       .gsx-dot.is-err { background: #c0392b; }
       .gsx-log { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+      .gsx-all { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 14px 0 4px; padding: 14px 16px; border: 1px dashed #9aa79c; border-radius: 12px; background: #f8f6f0; }
+      .gsx-all small { flex: 1; min-width: 200px; font-size: 12.5px; line-height: 1.45; color: var(--ad-muted, #6b6253); }
       .gsx-more { border: 0; background: none; padding: 4px 0 0; font-size: 12.5px; font-weight: 800; color: #123524; cursor: pointer; }
       .gsx-log li i { color: var(--ad-muted, #6b6253); font-style: normal; margin-left: 4px; }
       .gsx-log li.is-ok span { color: #2f7a4b; font-weight: 800; }
