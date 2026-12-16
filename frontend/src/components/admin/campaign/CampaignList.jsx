@@ -65,7 +65,7 @@ export default function CampaignList({ filter = "all" }) {
 
   return (
     <AdminShell>
-      <PageHead title="Campaigns" sub="A connected view of briefs, people, deliveries, creative and outcomes." mgrTitle="My campaigns" mgrSub="The campaigns you manage — everything for each one is inside its workspace.">
+      <PageHead title="Campaigns" sub="A connected view of briefs, people, deliveries, creative and outcomes." mgrTitle="My campaigns" mgrSub="Every campaign you work on — open one to run everything inside it.">
         <Link href="/vault/campaigns/new" className="ga-btn ga-btn--primary">
           ＋ New campaign
         </Link>

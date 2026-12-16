@@ -21,10 +21,10 @@ const ago = (iso) => {
 const COL = { courier: "Courier / tracking", delivered: "Delivered", post_link: "Post link", creator_ok: "Creator OK?", video_ok: "Video OK?" };
 const STATE = { create_pending: "Creating…", link_pending: "Connecting…", ready: "Syncing", error: "Needs attention" };
 const ROLES = [
-  { k: "manager", label: "Manager", who: "Your team", info: "Everything. ✏️ Courier + Tracking, Delivered, Post link, Notes." },
-  { k: "client", label: "Client", who: "The brand", info: "Creator, Instagram, followers, status, video, post — no phone or address. ✏️ Creator OK? (Approve / Reject), Video OK? (Approve / Changes needed), Reason, Notes." },
-  { k: "agency", label: "Agency", who: "Partner agency", info: "Same as the Client sheet: everything needed to approve creators and videos — no phone or address." },
-  { k: "courier", label: "Courier", who: "Courier partner", info: "Creators with a confirmed address: name, phone, address, PIN. ✏️ Courier + Tracking, Delivered, Notes." },
+  { k: "manager", label: "Manager", who: "Your team", info: "Name, Instagram, phone, Status ▾, Review notes, video / reel links — plus story, payment, visit and courier columns when the campaign has them; address at the end. ✏️ Status, Review notes, Reel link, Courier, Delivered." },
+  { k: "client", label: "Client", who: "The brand", info: "Creator, Instagram, followers, status, video, reel and story links — no phone or address. ✏️ Creator OK?, Video OK?, Reason, Review notes. Only the campaign team and the brand's login can open it." },
+  { k: "agency", label: "Agency", who: "Partner agency", info: "Same as the Client sheet: everything needed to approve creators and videos — no phone or address. Only people it is shared with can open it." },
+  { k: "courier", label: "Courier", who: "Courier partner", info: "Only for campaigns that send a product: creators with a confirmed address — name, phone, address, PIN. ✏️ Courier, Tracking, Delivered, Review notes." },
 ];
 const roleLabel = (k) => (ROLES.find((r) => r.k === k) || {}).label || k;
 const isLink = (v) => /docs\.google\.com\/spreadsheets\/d\//.test(v || "");
@@ -36,9 +36,47 @@ async function runNow(campaignId, role = "manager") {
   const st = await rpc("admin", "api.gsheet_status", { p_campaign: campaignId });
   const sh = ((st.data && st.data.sheets) || []).find((x) => x.role === role);
   if (sh && sh.last_error && (sh.state === "error" || !sh.last_sync_at)) return { error: sh.last_error };
-  if (sh && !sh.last_sync_at && sh.state !== "ready") return { pending: true };
+  if (sh && !sh.last_sync_at && sh.state !== "ready") return { pending: true, url: sh.url || "" };
   if (w.error && !sh) return { error: errText(w.error) };
-  return {};
+  return { url: (sh && sh.url) || "" };
+}
+
+/** the sheet's link, readable + Copy — shown wherever a sheet exists */
+function SheetLink({ url }) {
+  const [copied, setCopied] = useState(false);
+  if (!url) return null;
+  const short = url.replace(/^https?:\/\//, "").replace(/\/edit.*$/, "");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const t = document.createElement("textarea");
+      t.value = url;
+      document.body.appendChild(t);
+      t.select();
+      try {
+        document.execCommand("copy");
+      } catch {
+        /* ignore */
+      }
+      t.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  return (
+    <div className="gsx-url">
+      <span className="gsx-url__ic" aria-hidden>
+        🔗
+      </span>
+      <a href={url} target="_blank" rel="noopener noreferrer" title={url}>
+        {short}
+      </a>
+      <button type="button" onClick={copy} className={copied ? "is-ok" : ""}>
+        {copied ? "Copied ✓" : "Copy link"}
+      </button>
+    </div>
+  );
 }
 
 export function GoogleConnectCard() {
@@ -200,7 +238,7 @@ function SheetRoleRow({ role, sheet, google, busy, setBusy, campaignId, act, set
   const [email, setEmail] = useState("");
   const k = role.k;
   const create = async () => {
-    if (await act("create:" + k, "api.gsheet_set", { p_campaign: campaignId, p_url: null, p_role: k }, `${role.label} sheet created and filled.`, k)) setOpen("");
+    if (await act("create:" + k, "api.gsheet_set", { p_campaign: campaignId, p_url: null, p_role: k }, "Sheets created and filled — the links are under each sheet.", k)) setOpen("");
   };
   const useLink = async () => {
     if (await act("link:" + k, "api.gsheet_set", { p_campaign: campaignId, p_url: link.trim(), p_role: k }, `${role.label} sheet connected and filled.`, k)) {
@@ -266,6 +304,7 @@ function SheetRoleRow({ role, sheet, google, busy, setBusy, campaignId, act, set
           )}
         </span>
       </div>
+      {sheet && sheet.url && <SheetLink url={sheet.url} />}
       {sheet && sheet.last_error && <p className="gsx-msg is-err">⚠️ {sheet.last_error}</p>}
       {sheet && (sheet.shared_with || []).length > 0 && <p className="gsx-shared">Shared with {(sheet.shared_with || []).join(", ")}</p>}
       {open === "share" && (
@@ -352,6 +391,8 @@ function SheetDialog({ campaignId, campaignName, have = [], onClose, onDone }) {
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(null);
+  const [done, setDone] = useState(null); // { role, url, kind } after a sheet is made / linked
+  const [added, setAdded] = useState([]);
   useEffect(() => {
     const k = (e) => e.key === "Escape" && !busy && onClose();
     window.addEventListener("keydown", k);
@@ -374,8 +415,16 @@ function SheetDialog({ campaignId, campaignName, have = [], onClose, onDone }) {
       setMsg({ ok: false, text: w.error });
       return;
     }
-    onClose();
+    // a new sheet also makes the campaign's other sheets — read them all back so every link shows here
+    const st = await rpc("admin", "api.gsheet_status", { p_campaign: campaignId });
+    const all = ((st.data && st.data.sheets) || []).filter((x) => x.url);
+    const url = w.url || ((all.find((x) => x.role === role) || {}).url || "");
+    const others = kind === "create" ? all.filter((x) => x.role !== role).map((x) => ({ role: x.role, url: x.url })) : [];
+    setAdded((a) => [...a, role, ...others.map((o) => o.role)]);
+    setLink("");
+    setDone({ role, url, kind, others });
   };
+  const taken = [...have, ...added];
   const connected = !!g.data?.connected;
   // portal: the list's sticky Action column would otherwise sit above the dim layer
   return createPortal(
@@ -388,6 +437,50 @@ function SheetDialog({ campaignId, campaignName, have = [], onClose, onDone }) {
           </button>
         </div>
         {campaignName && <p className="gsx-dlg-c">{campaignName}</p>}
+        {done ? (
+          <div className="gsx-done">
+            <p className="gsx-done__t">
+              ✓ {roleLabel(done.role)} sheet {done.kind === "link" ? "connected" : "created"} and filled
+            </p>
+            <p className="gsx-done__s">It stays in sync with Bounty about every minute. Here is its link:</p>
+            {done.url ? <SheetLink url={done.url} /> : <p className="gsx-done__s">The link will show here in a minute — it is still being made.</p>}
+            {(done.others || []).length > 0 && (
+              <>
+                <p className="gsx-done__s gsx-done__more">The campaign's other sheets were made too:</p>
+                {done.others.map((o) => (
+                  <div key={o.role} className="gsx-done__row">
+                    <b>{roleLabel(o.role)}</b>
+                    <SheetLink url={o.url} />
+                  </div>
+                ))}
+              </>
+            )}
+            <div className="gsx-done__b">
+              {done.url && (
+                <a className="gsx-btn" href={done.url} target="_blank" rel="noopener noreferrer">
+                  Open sheet ↗
+                </a>
+              )}
+              {ROLES.some((x) => !taken.includes(x.k)) && (
+                <button
+                  type="button"
+                  className="gsx-btn is-ghost"
+                  onClick={() => {
+                    setRole((ROLES.find((x) => !taken.includes(x.k)) || ROLES[0]).k);
+                    setDone(null);
+                    setMsg(null);
+                  }}
+                >
+                  Add another sheet
+                </button>
+              )}
+              <button type="button" className="gsx-btn is-ghost" onClick={onClose}>
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {!connected && !g.loading && <p className="gsx-msg is-err">Google is not connected yet — Settings → Integrations → Connect Google.</p>}
         <div className="gsx-seg" role="tablist" aria-label="Sheet type">
           {ROLES.map((x) => (
@@ -397,12 +490,12 @@ function SheetDialog({ campaignId, campaignName, have = [], onClose, onDone }) {
               role="tab"
               aria-selected={role === x.k}
               className={role === x.k ? "is-on" : ""}
-              disabled={have.includes(x.k) || !!busy}
-              title={have.includes(x.k) ? "Already added" : x.who}
+              disabled={taken.includes(x.k) || !!busy}
+              title={taken.includes(x.k) ? "Already added" : x.who}
               onClick={() => setRole(x.k)}
             >
               {x.label}
-              {have.includes(x.k) ? " ✓" : ""}
+              {taken.includes(x.k) ? " ✓" : ""}
             </button>
           ))}
         </div>
@@ -412,7 +505,7 @@ function SheetDialog({ campaignId, campaignName, have = [], onClose, onDone }) {
         <div className="gsx-dlg-b">
           <h4>Create a new sheet</h4>
           <p>Bounty makes the {r.label} sheet in the Drive of {g.data?.email || "the sync Google account"} and fills it.</p>
-          <button type="button" className="gsx-btn" onClick={() => go("create")} disabled={!!busy || !connected || have.includes(role)}>
+          <button type="button" className="gsx-btn" onClick={() => go("create")} disabled={!!busy || !connected || taken.includes(role)}>
             {busy === "create" ? "Creating…" : `Create ${r.label} sheet`}
           </button>
         </div>
@@ -426,12 +519,14 @@ function SheetDialog({ campaignId, campaignName, have = [], onClose, onDone }) {
           </p>
           <div className="gsx-link">
             <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the Google Sheet link" aria-label="Google Sheet link" />
-            <button type="button" className="gsx-btn" onClick={() => go("link")} disabled={!!busy || !connected || !isLink(link) || have.includes(role)}>
+            <button type="button" className="gsx-btn" onClick={() => go("link")} disabled={!!busy || !connected || !isLink(link) || taken.includes(role)}>
               {busy === "link" ? "Connecting…" : "Link sheet"}
             </button>
           </div>
         </div>
         {msg && <p className={`gsx-msg ${msg.ok ? "is-ok" : "is-err"}`}>{msg.text}</p>}
+        </>
+        )}
       </div>
       <GsxStyle />
     </div>,
@@ -476,6 +571,20 @@ function GsxStyle() {
       .gsx-role-top .gsx-dot { margin-top: 5px; }
       .gsx-role-btns { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
       .gsx-role .gsx-link { margin-top: 10px; }
+      .gsx-url { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px 8px 12px; border: 1px solid var(--ad-line, #e6e1d4); border-radius: 9px; background: #f8f6f0; min-width: 0; }
+      .gsx-url__ic { font-size: 13px; flex-shrink: 0; }
+      .gsx-url a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 600; color: #1d6b3e; text-decoration: none; }
+      .gsx-url a:hover { text-decoration: underline; }
+      .gsx-url button { flex-shrink: 0; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #123524; background: #fff; color: #123524; font-size: 12px; font-weight: 700; cursor: pointer; }
+      .gsx-url button.is-ok { background: #123524; color: #fff; }
+      .gsx-done { margin-top: 16px; }
+      .gsx-done__t { margin: 0; font-size: 15px; font-weight: 800; color: #2f7a4b; }
+      .gsx-done__s { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ad-muted, #6b6253); }
+      .gsx-done__more { margin-top: 16px; font-weight: 700; color: #123524; }
+      .gsx-done__row { margin-top: 10px; }
+      .gsx-done__row b { display: block; font-size: 12.5px; color: #123524; }
+      .gsx-done__row .gsx-url { margin-top: 6px; }
+      .gsx-done__b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
       .gsx-drawer { margin-top: 14px; padding: 14px 16px 16px; border: 1px solid var(--ad-line, #e6e1d4); border-radius: 10px; background: #f8f6f0; display: flex; flex-direction: column; gap: 10px; }
       .gsx-role .gsx-drawer .gsx-link { margin-top: 0; }
       .gsx-dr-h { font-size: 12.5px; font-weight: 800; color: #123524; }

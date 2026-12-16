@@ -295,3 +295,33 @@ export function useBrandGate(mode, router) {
   }, [b, mode, router]);
   return b;
 }
+
+/* ---------- Google se login (brand login ka Gmail — wahi account, password bhi chalta rahe) ---------- */
+export async function startGoogleLogin() {
+  const { error } = await sb().auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: window.location.origin + "/brands", queryParams: { prompt: "select_account" } },
+  });
+  if (error) throw new Error(error.message);
+}
+/** null = Google wapsi nahi, "" = login ho gaya, warna error message */
+export async function finishGoogleLogin() {
+  const h = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
+  const q = new URLSearchParams(window.location.search);
+  const err = h.get("error_description") || q.get("error_description");
+  if ((!h.get("access_token") || h.get("type") === "recovery") && !err) return null;
+  if (h.get("type") === "recovery") return null;
+  window.history.replaceState(window.history.state, "", window.location.pathname);
+  if (err) return err.replace(/\+/g, " ");
+  const v = await sb().auth.setSession({ access_token: h.get("access_token") || "", refresh_token: h.get("refresh_token") || "" });
+  if (v.error) return v.error.message;
+  const s = await loadBrand({ force: true });
+  if (!s.loggedIn) {
+    const email = (v.data && v.data.user && v.data.user.email) || "this Google account";
+    await signOutDoor(DOOR);
+    return s.error || `${email} has no brand login yet — ask your Geek account manager to add it.`;
+  }
+  track("login", { method: "google", door: "brand" });
+  gaAuth(v.data && v.data.user, "google", "brand");
+  return "";
+}

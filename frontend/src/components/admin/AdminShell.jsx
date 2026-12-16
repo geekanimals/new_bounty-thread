@@ -39,6 +39,11 @@ function meRead() {
 }
 const AdminCtx = createContext({ name: "", email: "" });
 export const useAdmin = () => useContext(AdminCtx);
+/* role: "super" | "manager" | "executive" */
+export function staffRole(me) {
+  if (!me || me.super !== false) return "super";
+  return me.role === "executive" ? "executive" : "manager";
+}
 /* Campaign Manager hai? — AdminShell ke bahar (page ke upar wale hooks) se bhi chalta hai */
 export function useIsMgr() {
   const ctx = useContext(AdminCtx);
@@ -93,9 +98,13 @@ export const NAV = [
 ];
 const ALL = NAV.flatMap((g) => g.items);
 /* Campaign Manager (Manvi, Prachi…) — wahi admin UI, par sirf apne assigned campaigns */
-export const MGR_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }] }];
+/* Manager: saare live campaigns + apni team (Executives). Executive: sirf assigned campaigns */
+export const MGR_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }, { label: "My team", href: "/vault/team", icon: "☺" }] }];
+export const EXEC_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }] }];
 const MGR_ALL = MGR_NAV.flatMap((g) => g.items);
-const mgrPathOk = (p) => p.startsWith("/vault/campaigns") || /^\/vault\/creators\/[^/]+/.test(p);
+const EXEC_ALL = EXEC_NAV.flatMap((g) => g.items);
+const ROLE_NAME = { manager: "Campaign Manager", executive: "Executive" };
+const mgrPathOk = (p, role) => p.startsWith("/vault/campaigns") || /^\/vault\/creators\/[^/]+/.test(p) || (role === "manager" && p.startsWith("/vault/team"));
 
 /**
  * Super Admin ka frame — sidebar + top bar + popups (⌘K search, Owner Agent, profile menu).
@@ -134,7 +143,7 @@ export default function AdminShell({ children, wide = false }) {
       .then((r) => {
         if (!alive) return;
         if (r.ok) {
-          const m = { name: r.name, email: r.email, super: r.super, campaigns: r.campaigns || [] };
+          const m = { name: r.name, email: r.email, super: r.super, role: r.role, campaigns: r.campaigns || [] };
           meSave(m);
           setMe(m);
         }
@@ -161,19 +170,21 @@ export default function AdminShell({ children, wide = false }) {
   const authed = !!me;
   const known = authed && typeof me.super === "boolean"; // purane cache mein role nahi tha — check aane tak ruko
   const isMgr = known && me.super === false;
-  const nav = isMgr ? MGR_NAV : NAV;
+  const role = isMgr ? (me.role === "executive" ? "executive" : "manager") : "super";
+  const roleName = ROLE_NAME[role] || "Super Admin";
+  const nav = role === "executive" ? EXEC_NAV : isMgr ? MGR_NAV : NAV;
   const home = isMgr ? "/vault/campaigns" : "/vault/overview";
   // Manager: sirf campaigns (+ creator profile). Doosre page → My campaigns. Naya campaign abhi bana ho to list dobara lo.
   const campId = (pathname.match(/^\/vault\/campaigns\/([0-9a-f]{8}-[0-9a-f-]{27})/i) || [])[1] || "";
   const [rechecked, setRechecked] = useState("");
   useEffect(() => {
-    if (isMgr && !mgrPathOk(pathname)) router.replace("/vault/campaigns");
-  }, [isMgr, pathname, router]);
+    if (isMgr && !mgrPathOk(pathname, role)) router.replace("/vault/campaigns");
+  }, [isMgr, pathname, router, role]);
   useEffect(() => {
     if (!isMgr || !campId || (me.campaigns || []).includes(campId) || rechecked === campId) return;
     myAccess().then((a) => {
       if (a) {
-        const m = { ...ME, super: a.super, campaigns: a.campaigns };
+        const m = { ...ME, super: a.super, role: a.role, campaigns: a.campaigns };
         meSave(m);
         setMe(m);
       }
@@ -256,7 +267,7 @@ export default function AdminShell({ children, wide = false }) {
   const results = useMemo(() => {
     const t = q.trim();
     const lc = t.toLowerCase();
-    const pages = (isMgr ? MGR_ALL : ALL).filter((i) => i.label.toLowerCase().includes(lc));
+    const pages = (role === "executive" ? EXEC_ALL : isMgr ? MGR_ALL : ALL).filter((i) => i.label.toLowerCase().includes(lc));
     if (t.length < 2) return pages;
     const has = (arr) => arr.filter(Boolean).join(" ").toLowerCase().includes(lc);
     const cr = (Array.isArray(sCr.data) ? sCr.data : [])
@@ -272,7 +283,7 @@ export default function AdminShell({ children, wide = false }) {
       .slice(0, 5)
       .map((b) => ({ href: `/vault/brands/${b.brand_id || b.id}/overview`, icon: "🏢", label: b.name || "Brand", sub: b.category || "", kind: "Brand" }));
     return [...pages, ...cr, ...cp, ...br];
-  }, [q, sCr.data, sCp.data, sBr.data, isMgr]);
+  }, [q, sCr.data, sCp.data, sBr.data, isMgr, role]);
   const searching = searchOn && q.trim().length >= 2 && (sCr.loading || sCp.loading || sBr.loading);
 
 
@@ -323,10 +334,10 @@ export default function AdminShell({ children, wide = false }) {
           ))}
         </nav>
         <div className="as-side__foot">
-          <Link href={isMgr ? home : "/vault/settings/super-admins"} className="as-me" title={isMgr ? "Campaign Manager" : "Super Admin"}>
+          <Link href={isMgr ? home : "/vault/settings/super-admins"} className="as-me" title={roleName}>
             <span className="as-me__av">{(me.name || "A")[0].toUpperCase()}</span>
             <span className="as-me__txt">
-              <strong>{isMgr ? "Campaign Manager" : "Super Admin"}</strong>
+              <strong>{roleName}</strong>
               <small>Geek Creative Agency</small>
             </span>
           </Link>
@@ -376,13 +387,20 @@ export default function AdminShell({ children, wide = false }) {
                     <span className="as-me__av">{(me.name || "A")[0].toUpperCase()}</span>
                     <span>
                       <strong>{me.name}</strong>
-                      <small>{isMgr ? "Campaign Manager" : "Super Admin"} · Geek Creative Agency</small>
+                      <small>{roleName} · Geek Creative Agency</small>
                     </span>
                   </div>
                   {isMgr ? (
-                    <Link href="/vault/campaigns" className="as-pmenu__link" role="menuitem">
-                      ◈ My campaigns
-                    </Link>
+                    <>
+                      <Link href="/vault/campaigns" className="as-pmenu__link" role="menuitem">
+                        ◈ My campaigns
+                      </Link>
+                      {role === "manager" && (
+                        <Link href="/vault/team" className="as-pmenu__link" role="menuitem">
+                          👥 My team
+                        </Link>
+                      )}
+                    </>
                   ) : (
                     <>
                       <Link href="/vault/overview" className="as-pmenu__link" role="menuitem">
@@ -423,7 +441,7 @@ export default function AdminShell({ children, wide = false }) {
         </header>
 
         <main className={`as-content ${wide ? "as-content--wide" : ""}`}>
-          {isMgr && (!mgrPathOk(pathname) || notMine) ? (
+          {isMgr && (!mgrPathOk(pathname, role) || notMine) ? (
             <section className="ga-card ga-card--pad as-nope">
               {notMine && rechecked !== campId ? (
                 <p className="as-nope__t">Checking access…</p>

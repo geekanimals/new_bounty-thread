@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { rpc, useRpc, errText } from "@/lib/supabase";
-import { useAdmin } from "@/components/admin/AdminShell";
+import { useAdmin, staffRole } from "@/components/admin/AdminShell";
 
 const initial = (n) => (String(n || "?").trim()[0] || "?").toUpperCase();
 const words = (s) => {
@@ -44,7 +44,7 @@ export function ManagerCell({ campaignId, campaignName, managers, onChange }) {
       ) : (
         <span className="ct-none">Unassigned</span>
       )}
-      {me?.super && (
+      {staffRole(me) !== "executive" && (
         <button type="button" className="ct-link" onClick={() => setOpen(true)}>
           {lead ? "Change" : "Assign"}
         </button>
@@ -91,11 +91,11 @@ export function AssignDialog({ campaignId, campaignName, onClose, onChange }) {
             ✕
           </button>
         </div>
-        <p className="ct-dlg__info">The lead runs the campaign and gets its tasks. Helpers can open it too. Managers only see campaigns they are on.</p>
+        <p className="ct-dlg__info">The lead runs the campaign and gets its tasks; helpers work on it too. Executives see only the campaigns they are put on. Managers see every live campaign.</p>
         {!d && !msg && <p className="ct-muted">Loading…</p>}
         {d && !staff.length && (
           <p className="ct-muted">
-            No campaign managers yet. Add them in <a href="/vault/team">Team</a> first.
+            No one in the team yet. Add people in <a href="/vault/team">Team</a> first.
           </p>
         )}
         <ul className="ct-pick">
@@ -106,6 +106,7 @@ export function AssignDialog({ campaignId, campaignName, onClose, onChange }) {
                 <span className="ct-who">
                   <i className="ct-av">{initial(s.name)}</i>
                   <b>{s.name}</b>
+                  <em className="ct-role">{s.role === "executive" ? "Executive" : "Manager"}</em>
                 </span>
                 <span className="ct-seg" role="group" aria-label={`${s.name} role`}>
                   {[
@@ -150,7 +151,7 @@ export function CampaignTeamCard({ campaignId, campaignName }) {
     <section className="ga-card ct-card">
       <div className="ct-card__h">
         <h2 className="ga-h2">👥 Campaign team</h2>
-        {me?.super && (
+        {staffRole(me) !== "executive" && (
           <button type="button" className="ga-btn ga-btn--ghost ga-btn--sm" onClick={() => setOpen(true)}>
             {managers.length ? "Change" : "Assign manager"}
           </button>
@@ -163,7 +164,9 @@ export function CampaignTeamCard({ campaignId, campaignName }) {
               <i className="ct-av ct-av--lg">{initial(m.name)}</i>
               <span>
                 <b>{m.name}</b>
-                <small>{m.kind === "lead" ? "Lead manager" : "Helper"}</small>
+                <small>
+                  {m.kind === "lead" ? "Lead" : "Helper"} · {m.role === "executive" ? "Executive" : "Manager"}
+                </small>
               </span>
             </li>
           ))}
@@ -228,6 +231,7 @@ export function CtStyle() {
       .ct-who em { font-style: normal; font-size: 11px; font-weight: 800; color: var(--ad-muted); background: var(--ad-soft); border-radius: 8px; padding: 1px 6px; }
       .ct-av { flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; background: var(--ad-lilac); color: var(--ad-primary); font-size: 11.5px; font-weight: 800; font-style: normal; }
       .ct-av--lg { width: 36px; height: 36px; border-radius: 11px; font-size: 13px; }
+      .ct-role { font-style: normal; font-size: 11px; font-weight: 700; color: var(--ad-muted); background: var(--ad-soft); border-radius: 7px; padding: 2px 7px; }
       .ct-none { font-size: 12.5px; color: var(--ad-faint); }
       .ct-link { border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 800; color: var(--ad-primary); }
       .ct-link:hover { text-decoration: underline; }

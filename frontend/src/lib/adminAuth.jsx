@@ -60,7 +60,7 @@ export async function adminCheck() {
   // Super Admin ya Campaign Manager? (manager ko sirf uske assigned campaigns)
   const acc = await myAccess();
   if (!acc) return { ok: false };
-  return { ok: true, user: u, name: name || (u.email || "").split("@")[0], email: u.email, super: acc.super, campaigns: acc.campaigns };
+  return { ok: true, user: u, name: name || (u.email || "").split("@")[0], email: u.email, super: acc.super, role: acc.role, campaigns: acc.campaigns };
 }
 
 /** { super, campaigns: [campaign ids, both legacy + intel] } — null agar fetch fail */
@@ -72,7 +72,7 @@ export async function myAccess() {
     if (c.legacy_id) ids.push(String(c.legacy_id));
     if (c.id) ids.push(String(c.id));
   });
-  return { super: data.super === true, campaigns: ids };
+  return { super: data.super === true, role: data.role || (data.super ? "super" : "manager"), campaigns: ids };
 }
 
 /** Apna password badlo (login wala) */
@@ -89,4 +89,39 @@ export async function adminSignOut() {
     /* ignore */
   }
   await signOutDoor(DOOR);
+}
+
+/* ---------- Google se login (wahi account: jo Gmail Team mein hai, usi ka password bhi chalta hai) ---------- */
+/** Google sign-in shuru karo — wapas /vault par aata hai (#access_token=…) */
+export async function adminGoogleStart() {
+  const { error } = await sbFor(DOOR).auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: window.location.origin + "/vault", queryParams: { prompt: "select_account" } },
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Google se wapsi: null = wapsi nahi hai, "" = login ho gaya, warna error message */
+export async function adminGoogleFinish() {
+  const h = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
+  const q = new URLSearchParams(window.location.search);
+  const err = h.get("error_description") || q.get("error_description");
+  if (!h.get("access_token") && !err) return null;
+  window.history.replaceState(window.history.state, "", window.location.pathname);
+  if (err) return err.replace(/\+/g, " ");
+  const sb = sbFor(DOOR);
+  const { data, error } = await sb.auth.setSession({ access_token: h.get("access_token") || "", refresh_token: h.get("refresh_token") || "" });
+  if (error) return error.message;
+  const { data: ok } = await rpc(DOOR, "is_platform_admin");
+  if (ok !== true) {
+    const email = data?.user?.email || "this Google account";
+    await signOutDoor(DOOR);
+    return `${email} is not in the Geek team yet — ask a Super Admin to add it in Team, then sign in again.`;
+  }
+  try {
+    sessionStorage.setItem(MEMO, "1");
+  } catch {
+    /* ignore */
+  }
+  return "";
 }
