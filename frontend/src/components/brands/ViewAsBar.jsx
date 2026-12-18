@@ -7,6 +7,7 @@ import { exitViewAs, VIEW_AS_TAB } from "@/services/brand/auth";
 /** Super Admin "View as brand" se khula tab → upar patti: kis brand ki taraf se dekh rahe ho + Exit */
 export default function ViewAsBar() {
   const [name, setName] = useState("");
+  const [exiting, setExiting] = useState(false); // Exit ke baad: poori screen dhak do (brand logout par login page na chamke)
   const path = usePathname(); // layout ek hi baar banta hai — har page badalne par dobara dekho (view-as → dashboard)
   useEffect(() => {
     try {
@@ -15,12 +16,19 @@ export default function ViewAsBar() {
       /* ok */
     }
   }, [path]);
+  if (exiting)
+    return (
+      <div className="br-viewas-out" role="status">
+        👁️ Leaving the brand view…
+        <style>{`.br-viewas-out { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: #f4f5fa; color: #3b3f5c; font-size: 16px; font-weight: 600; }`}</style>
+      </div>
+    );
   if (!name) return null;
   const exit = async () => {
+    setExiting(true); // pehle screen dhako, phir logout — layout wahi rehta hai, to ye parda login page ke upar bhi bana rahta hai
     await exitViewAs();
-    setName("");
     window.close(); // admin ne khola tha — tab band; browser na maane to Brand CRM par wapas
-    window.location.href = "/vault/brands";
+    window.location.replace("/vault/brands");
   };
   return (
     <div className="br-viewas" role="status">
