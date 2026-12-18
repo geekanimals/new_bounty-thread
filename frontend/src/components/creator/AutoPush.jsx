@@ -122,16 +122,19 @@ export default function AutoPush() {
       if (s === "granted") return enablePush(); // Allow pehle se — popup nahi aata, seedha subscribe
       if (s !== "ask") return;
       if (Number(lsGet(ASK_KEY) || 0) > Date.now()) return; // abhi-abhi mana kiya tha
-      const go = () => {
+      // 17 Dec 2026 (Clarity: popup on the first random tap → almost nobody allowed): ask only when the creator taps a
+      // main action (Apply / Submit / Continue / Save …) — the moment they care about their next step. UI same.
+      const MAIN = ".bx-btn--dark, .bx-btn--sky, .bx-btn--lg, .as-cta, .cb-quote__cta, .hh-card, [data-push-ask], button[type='submit']"; // .hh-card = Home ke kaam wale cards
+      const go = (e) => {
+        const t = e && e.target && e.target.closest ? e.target.closest("button, a") : null;
+        if (e && e.type === "pointerdown" && !(t && t.matches(MAIN))) return; // scroll / random tap → wait for a real action
         off();
         gaEvent("push_permission_asked");
         enablePush().then(done);
       };
-      window.addEventListener("pointerdown", go, { once: true, capture: true });
-      window.addEventListener("keydown", go, { once: true, capture: true });
+      window.addEventListener("pointerdown", go, { capture: true });
       off = () => {
         window.removeEventListener("pointerdown", go, { capture: true });
-        window.removeEventListener("keydown", go, { capture: true });
       };
     });
     return () => {

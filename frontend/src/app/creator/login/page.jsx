@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import OnboardShell from "@/components/creator/OnboardShell";
-import { sendOtp, invitePreview } from "@/services/creator";
+import { sendOtp, invitePreview, phoneFromLink } from "@/services/creator";
 
 /** /creator/login — WhatsApp number (step 1). Code bhejne par → /creator/verify */
 export default function CreatorLogin() {
@@ -21,6 +21,11 @@ export default function CreatorLogin() {
       const p = JSON.parse(window.sessionStorage.getItem("bounty_login") || "{}");
       if (p.phone) setPhone(p.phone);
       if (p.alerts) setAlerts(true);
+      // WhatsApp link se aaye → number pehle se bhara (OTP phir bhi lagega)
+      if (!p.phone)
+        phoneFromLink()
+          .then((ph) => ph && setPhone((cur) => cur || ph))
+          .catch(() => {});
     } catch {
       /* ignore */
     }

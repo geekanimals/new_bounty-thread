@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
-import { useSession, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers, useMyDreams, useDreamAccess, useDreamAnswers, apiCreator } from "@/services/creator";
+import { useSession, useCreator, useMyIg, needsMe, STAGE_TXT, STAGE_SHORT, profileProgress, homeCard, useMyCampaignRows, useOpenCampaigns, useMyProfile, useProfileRequirements, useCovers, useMyDreams, useDreamAccess, useDreamAnswers, apiCreator } from "@/services/creator";
 import { getSidekick } from "@/components/creator/data";
 import { ArrowRight } from "@/components/ui/Icons";
 import { holdSteps } from "@/components/creator/ApplySteps";
@@ -49,7 +49,9 @@ export default function CreatorHome() {
   const handle = String(ig.acct?.username || "").toLowerCase();
   const myList = (Array.isArray(mine.data) ? mine.data : []).filter((c) => !c.applied_profile || !handle || String(c.applied_profile).toLowerCase().replace(/^@/, "") === handle);
   const yours = needsMe(myList);
-  const progress = profileProgress(req.data, prof.data, !!ig.acct);
+  // ek hi % har jagah: wahi checklist jo top bar + Profile page use karte hain (manual details samet)
+  const cr = useCreator();
+  const progress = cr.req ? profileProgress({ items: cr.req.items }, prof.data, !!ig.acct) : profileProgress(req.data, prof.data, !!ig.acct);
   // 🎉 profile 100% → celebration push + Analytics/Clarity (sirf jab pehle adhoora dekha tha)
   const pctNow = progress ? progress.pct : null;
   const doneNow = !!(progress && progress.complete);
@@ -112,7 +114,8 @@ export default function CreatorHome() {
       </div>
 
       {/* My Adventure */}
-      <Link href={progress && !progress.complete ? "/creator/profile/finish" : "/creator/profile"} className="hh-card hh-adv">
+      {/* My Adventure → wahi Profile page jo neeche ka Profile tab kholta hai (wahan "x% complete — tap to finish" checklist tak le jaata hai) */}
+      <Link href="/creator/profile" className="hh-card hh-adv">
         <span className="hh-adv__icon" aria-hidden>🌿</span>
         <span className="hh-adv__mid">
           <strong>My Adventure</strong>

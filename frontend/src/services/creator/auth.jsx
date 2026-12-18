@@ -153,11 +153,44 @@ function readSnap(uid) {
 }
 
 let loading = null;
+/** 📱 WhatsApp link mein ?lt=<token> → login page par creator ka number pehle se bhara (wa-phone-hint).
+ *  Login NAHI hota — OTP hamesha chahiye. Token URL se turant hata ke sessionStorage mein (login page padhta hai). */
+let hintTaken = false;
+function captureHintFromUrl() {
+  if (hintTaken || typeof window === "undefined") return;
+  hintTaken = true;
+  try {
+    const u = new URL(window.location.href);
+    const lt = u.searchParams.get("lt");
+    if (!lt) return;
+    u.searchParams.delete("lt");
+    window.history.replaceState(window.history.state, "", u.pathname + (u.search || "") + u.hash);
+    if (/^[0-9a-f]{64}$/.test(lt)) window.sessionStorage.setItem("bty_hint", lt);
+  } catch {
+    /* ok */
+  }
+}
+/** login page: link wala number (10 digit) ya null. Ek baar use → hata do */
+export async function phoneFromLink() {
+  let t = null;
+  try {
+    t = window.sessionStorage.getItem("bty_hint");
+    window.sessionStorage.removeItem("bty_hint");
+  } catch {
+    return null;
+  }
+  if (!t) return null;
+  const r = await fn("wa-phone-hint", { token: t });
+  const p = r.data && r.data.phone;
+  return /^[6-9]\d{9}$/.test(String(p || "")) ? String(p) : null;
+}
+
 /** Poora creator load (session → member → invites → Instagram → profile gate). force = dobara */
 export function loadCreator({ force = false } = {}) {
   if (loading && !force) return loading;
   loading = (async () => {
     try {
+      captureHintFromUrl();
       const {
         data: { session },
       } = await sb().auth.getSession();

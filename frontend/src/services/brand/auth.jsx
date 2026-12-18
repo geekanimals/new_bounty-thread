@@ -325,3 +325,34 @@ export async function finishGoogleLogin() {
   gaAuth(v.data && v.data.user, "google", "brand");
   return "";
 }
+
+/* ---------- 👁️ Super Admin → "View as brand" (Brand CRM) ---------- */
+export const VIEW_AS_KEY = "geek_view_as"; // localStorage hand-off (admin tab → brand tab), 1 minute, used once
+export const VIEW_AS_TAB = "geek_view_as_name"; // sessionStorage (sirf is tab): "viewing as <brand>" patti
+/** admin tab se aaya one-time token → is browser ka brand door us brand ke login se. "" = ho gaya, warna error */
+export async function viewAsBrand(tokenHash, name) {
+  await signOutDoor(DOOR); // pehle wala brand login (agar koi) — warna galat brand khul jaata
+  resetDashCache();
+  clearNotifications();
+  const v = await sb().auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
+  if (v.error) return v.error.message;
+  const st = await loadBrand({ force: true });
+  if (!st.loggedIn) return st.error || "Couldn't open the brand panel.";
+  try {
+    window.sessionStorage.setItem(VIEW_AS_TAB, name || brandName(st) || "this brand");
+  } catch {
+    /* ok */
+  }
+  track("login", { method: "super_admin_view_as", door: "brand" });
+  return "";
+}
+/** "Exit" — brand session band (admin login alag door hai, wo chalta rahta hai) */
+export async function exitViewAs() {
+  try {
+    window.sessionStorage.removeItem(VIEW_AS_TAB);
+  } catch {
+    /* ok */
+  }
+  await signOut();
+}
+

@@ -1,4 +1,5 @@
 import { Plus_Jakarta_Sans } from "next/font/google";
+import ViewAsBar from "@/components/brands/ViewAsBar";
 
 // Brand panel ka font (Figma: Plus Jakarta Sans)
 const jakarta = Plus_Jakarta_Sans({
@@ -20,6 +21,7 @@ export const metadata = {
 export default function BrandsLayout({ children }) {
   return (
     <div className={`br ${jakarta.variable}`}>
+      <ViewAsBar />
       {children}
 
       <style>{`

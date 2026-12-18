@@ -37,6 +37,27 @@ function BrandLogins() {
   const [ask, setAsk] = useState(null); // { kind: "remove" | "reset", x }
   const [toast, say] = useToast();
 
+  // 👁️ Super Admin → is brand ka apna panel (sirf iske campaigns, brand ke saare kaam), bina password. Naya tab pehle
+  // kholte hain (warna browser popup rok deta hai), phir ek baar ka token localStorage se us tab tak (1 minute).
+  const [opening, setOpening] = useState(false);
+  const viewAs = async () => {
+    if (!rows.length) return say("Add a login for this brand first.");
+    const w = window.open("/brands/view-as", "_blank");
+    setOpening(true);
+    const r = await invoke("admin", "brand-login", { action: "view_as", brand_id: b.brand_id });
+    setOpening(false);
+    if (r.error || !r.data?.token_hash) {
+      if (w) w.close();
+      return say(errText(r.error) || "Couldn't open the brand panel.");
+    }
+    try {
+      window.localStorage.setItem("geek_view_as", JSON.stringify({ th: r.data.token_hash, name: b.name, at: Date.now() }));
+    } catch {
+      say("Couldn't open the brand panel.");
+    }
+    if (!w) say("Allow pop-ups for this site, then tap View as brand again.");
+  };
+
   const refresh = () => {
     reload(true);
     portal.reload(true);
@@ -212,9 +233,9 @@ function BrandLogins() {
           <button type="button" className="ga-btn ga-btn--primary" onClick={() => setAdding(!adding)}>
             🔑 {adding ? "Cancel" : "Add a login"}
           </button>
-          <a href="/brands" target="_blank" rel="noreferrer" className="ga-btn ga-btn--ghost">
-            👁️ View as brand
-          </a>
+          <button type="button" className="ga-btn ga-btn--ghost" onClick={viewAs} disabled={opening}>
+            👁️ {opening ? "Opening…" : "View as brand"}
+          </button>
         </div>
       </section>
 
@@ -222,9 +243,9 @@ function BrandLogins() {
         <h3 className="bp-sec__t">🏢 Brand portal</h3>
         <p className="bp-sec__s">What {b.name} sees: their campaigns, the final creator list to approve, posts and the report.</p>
         <div className="bp-btns">
-          <a href="/brands" target="_blank" rel="noreferrer" className="ga-btn ga-btn--ghost">
-            Open brand portal ↗
-          </a>
+          <button type="button" className="ga-btn ga-btn--ghost" onClick={viewAs} disabled={opening}>
+            {opening ? "Opening…" : "Open brand portal ↗"}
+          </button>
         </div>
         <PortalExtras b={b} portal={portal} say={say} />
       </section>

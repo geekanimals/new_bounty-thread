@@ -87,7 +87,7 @@ export default function LegacyRouter() {
     }
     // OAuth wapsi: code/state as-is aage
     if (roundTrip) ["code", "state", "error", "error_description", "error_reason"].forEach((k) => q.has(k) && keep.set(k, q.get(k)));
-    ["t", "invite", "from"].forEach((k) => q.has(k) && keep.set(k, q.get(k)));
+    ["t", "invite", "from", "lt"].forEach((k) => q.has(k) && keep.set(k, q.get(k))); // lt = WhatsApp ek-tap login
 
     // 9 Dec 2026 speed: creator ka Instagram connect wapsi → seedha connecting loader (beech ka /creator page-load hata)
     if (door === "creator" && /^instagram:/.test(q.get("state") || "")) to = "/creator/onboarding/connecting";
