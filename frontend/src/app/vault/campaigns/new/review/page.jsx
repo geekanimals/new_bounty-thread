@@ -36,7 +36,7 @@ export default function NewCampaignReview() {
     d.type === "Paid"
       ? { t: "Payment terms (when creators are paid)", ok: !String(d.payDue ?? "").trim() || Number(d.payDue) > 0, href: to("basics", "payDue"), fix: "Add in how many days creators are paid" }
       : d.type === "Physical visit"
-      ? { t: "Place to visit", ok: (d.vVenues || []).some((v) => String(v.name || "").trim() && String(v.address || "").trim()), href: to("basics", "vMode"), fix: "Add the place name and address" }
+      ? { t: "Place to visit", ok: !!(d.vSelf && d.vSelf.place) || (d.vVenues || []).some((v) => String(v.name || "").trim() && String(v.address || "").trim()), href: to("basics", "vMode"), fix: "Add the place name and address" }
       : prodList.length
       ? { t: "Products to pick from", ok: prodList.every((x) => /^\d+$/.test(String(x.qty ?? "").trim())), href: to("basics", "products"), fix: "Add the stock for every product" }
       : { t: "Product / payment terms", ok: !!(d.reward.trim() && d.value), href: to("deliverables", !d.reward.trim() ? "reward" : "value"), fix: !d.reward.trim() ? "Add the product / reward" : "Add the product value ₹" },
@@ -85,7 +85,7 @@ export default function NewCampaignReview() {
         {d.type === "Physical visit" ? (
           <Link href={to("basics", "vMode")} className="nr-line">
             📍 {d.vMode === "experience" ? "Experience only (no payment)" : `Visit + payment · ${d.vPayMode === "full_after" ? "full payment after the campaign" : `${d.vAdvPct || 0}% advance + balance`}`} ·{" "}
-            {(d.vVenues || []).filter((v) => v.name).map((v) => v.name + (v.city ? ` (${v.city})` : "")).join(", ") || "No place added"} ·{" "}
+            {(d.vVenues || []).filter((v) => v.name).map((v) => v.name + (v.city ? ` (${v.city})` : "")).join(", ") || (d.vSelf && d.vSelf.place ? "Creator picks the place" : "No place added")} ·{" "}
             {{ local: "local creators only", travel_covered: "travel + stay paid", travel_own: "anyone, own cost" }[d.vReach] || ""} · {n("rights")} month(s) usage rights
           </Link>
         ) : d.type === "Paid" ? (

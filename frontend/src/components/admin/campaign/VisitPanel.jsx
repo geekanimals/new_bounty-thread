@@ -90,9 +90,28 @@ export default function VisitPanel({ campaignId, all, V: V0, reload: reload0, ve
             const ed = edit && edit.id === row.c.id;
             return (
               <div key={row.c.id} className={`vp-row vp-row--${st}`}>
-                <div className="vp-who">
-                  <b>{row.c.name}</b>
-                  <span>{row.c.handle}</span>
+                <div className="vp-whobox">
+                  <div className="vp-who">
+                    <b>{row.c.name}</b>
+                    <span>{row.c.handle}</span>
+                  </div>
+                  {(v.place_name || v.place_address || v.place_link || v.proof_photo) && (
+                    <div className="vp-proof">
+                      {v.place_name && <span>📍 {v.place_name}</span>}
+                      {v.place_address && <span>{v.place_address}</span>}
+                      {v.place_link && /^https:\/\//i.test(v.place_link) && (
+                        <a href={v.place_link} target="_blank" rel="noopener noreferrer">
+                          Place link ↗
+                        </a>
+                      )}
+                      {v.proof_photo && /^https:\/\//i.test(v.proof_photo) && (
+                        <a href={v.proof_photo} target="_blank" rel="noopener noreferrer">
+                          Photo ↗
+                        </a>
+                      )}
+                      {v.self_booked && <em>Chosen by creator</em>}
+                    </div>
+                  )}
                 </div>
                 {ed ? (
                   <div className="vp-edit">
@@ -107,7 +126,7 @@ export default function VisitPanel({ campaignId, all, V: V0, reload: reload0, ve
                   </div>
                 ) : (
                   <div className="vp-acts">
-                    <span className={`vp-chip vp-chip--${st}`}>{st === "visited" ? "✓ Visited" : st === "missed" ? "Missed" : st === "booked" ? "Booked" : "Not booked"}</span>
+                    <span className={`vp-chip vp-chip--${st}`}>{st === "visited" ? "✓ Visited" : st === "missed" ? "Missed" : v.proof_at ? "Proof sent — check" : st === "booked" ? "Booked" : "Not booked"}</span>
                     {v.visit_on && !v.visited_at && (
                       <button type="button" className="vp-b vp-b--main" disabled={!!busy} onClick={() => set(row, "visited")}>
                         Visited
@@ -158,6 +177,10 @@ export default function VisitPanel({ campaignId, all, V: V0, reload: reload0, ve
         .vp-who { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
         .vp-who b { font-size: 14px; color: var(--ad-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
         .vp-who span { font-size: 12.5px; color: var(--ad-muted, #7a8099); white-space: nowrap; }
+        .vp-whobox { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+        .vp-proof { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: #4b5563; }
+        .vp-proof a { color: #5b45e0; font-weight: 700; text-decoration: none; }
+        .vp-proof em { font-style: normal; font-size: 11px; font-weight: 700; color: #7a8099; background: #f4f5fa; padding: 1px 8px; border-radius: 999px; }
         .vp-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
         .vp-chip { padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #eef0f5; color: #4b5563; white-space: nowrap; }
         .vp-chip--booked { background: #fff4dc; color: #a16207; }

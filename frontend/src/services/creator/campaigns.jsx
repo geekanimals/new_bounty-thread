@@ -305,3 +305,25 @@ export const cancelBackout = (id) => api("backout_cancel", { p_id: id });
 export const shipBackout = (id, courier, tracking, url) => api("backout_mark_shipped", { p_id: id, p_courier: courier, p_tracking: tracking, p_url: url || null });
 /** participation backout se hata (reason "Backed out — …") — "Not selected" nahi, "Left" dikhana hai */
 export const isBackedOut = (m) => /^Backed out/.test(String((m && m.reason) || ""));
+
+/* =====================================================================
+ * Physical visit — creator decides (campaign ticks: place / slot / proof)
+ * ===================================================================== */
+/** Place / date / slot choose karo — jaane se pehle kabhi bhi badal sakte hain */
+export const myVisitBook = (participation, { place, on, slot }) =>
+  api("my_visit_book", { p_participation: participation, p_place: place || null, p_on: on || null, p_slot: slot || null });
+
+/** "I've visited" + proof (place link / location / photo — jo campaign maange) */
+export const myVisitDone = (participation, { link, address, photo, place }) =>
+  gaOnOk(api("my_visit_done", { p_participation: participation, p_link: link || null, p_address: address || null, p_photo: photo || null, p_place: place || null }), "visit_proof_added", { participation_id: participation });
+
+/** Visit ki photo → review-proofs/c/<uid>/<campaign>/visit-… → URL */
+export async function uploadVisitPhoto(campaignId, file) {
+  const uid = await myUserId();
+  if (!uid) throw new Error("Please log in again");
+  if (!file || !/^image\//.test(file.type || "image/")) throw new Error("Pick a photo (image)");
+  const ext = ((file.name || "").match(/\.[^.]+$/) || [".jpg"])[0].toLowerCase();
+  const up = await uploadMedia(DOOR, "review-proofs", file, { scope: campaignId, fallback: { bucket: "review-proofs", path: `c/${uid}/${campaignId}/visit-${Date.now()}${ext}` } });
+  if (!up || !up.url) throw new Error("The photo did not upload — try again");
+  return up.url;
+}

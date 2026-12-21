@@ -4,6 +4,15 @@ import { useState } from "react";
 import Wizard, { Field, useDraft, useBrands, uploadCampaignFile, newProduct } from "@/components/admin/campaign/Wizard";
 
 const TYPES = ["Barter", "Paid", "Barter + Paid", "Physical visit", "Monthly programme"];
+// Physical visit — "Creator decides the visit": team ticks what the creator chooses / proves
+const SELF = [
+  ["place", "Creator picks the place", "Any branch / outlet — the creator writes where they will go (the places above are suggestions)"],
+  ["slot", "Creator picks their own date & slot", "Inside the visit window — they can change it until they go"],
+  ["proof_link", "After the visit: place link", "Google Maps or Instagram location link of where they went"],
+  ["proof_place", "After the visit: location / address", "Branch name, area or full address"],
+  ["proof_photo", "After the visit: photo at the place", "One photo taken at the place"],
+  ["auto_visited", "Mark Visited automatically", "Their proof opens the video brief at once. Off = the team checks the proof and marks Visited"],
+];
 const COVERS = [["food", "Food / meal"], ["stay", "Stay (hotel / room)"], ["entry", "Entry / experience"], ["travel", "Travel"], ["service", "Service / treatment"]];
 
 /* Figma: New campaign — 1 Basics */
@@ -20,6 +29,7 @@ export default function NewCampaignBasics() {
   const venues = Array.isArray(d.vVenues) && d.vVenues.length ? d.vVenues : [{ name: "", address: "", map: "", city: "" }];
   const setVenue = (i, k, v) => set("vVenues", venues.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const covers = Array.isArray(d.vCovers) ? d.vCovers : [];
+  const vSelf = (d.vSelf && typeof d.vSelf === "object" && d.vSelf) || {};
   const prods = Array.isArray(d.products) ? d.products : [];
   const setProd = (i, k, v) => set("products", prods.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const files = Array.isArray(d.files) ? d.files : [];
@@ -247,6 +257,19 @@ export default function NewCampaignBasics() {
             </label>
           </div>
 
+          <p className="nc-label nv-l">Creator decides the visit — tick what applies (nothing ticked = the team books each visit)</p>
+          <div className="nv-self">
+            {SELF.map(([k, l, h]) => (
+              <label key={k} className={`nv-tick ${vSelf[k] ? "is-on" : ""}`}>
+                <input type="checkbox" checked={!!vSelf[k]} onChange={(e) => set("vSelf", { ...vSelf, [k]: e.target.checked })} />
+                <span>
+                  <b>{l}</b>
+                  <small>{h}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+
           <div className="nc-grid">
             <Field label="Visit window — first day" k="vFrom" d={d} set={set} type="date" />
             <Field label="Visit window — last day" k="vTo" d={d} set={set} type="date" />
@@ -398,6 +421,13 @@ export default function NewCampaignBasics() {
         .nv-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ad-line-2); background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
         .nv-chip.is-on { border-color: var(--ad-primary); background: #f1efff; color: var(--ad-primary); }
         .nv-chip input { margin: 0; }
+        .nv-self { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-bottom: 16px; }
+        .nv-tick { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--ad-line-2); background: #fff; cursor: pointer; }
+        .nv-tick.is-on { border-color: var(--ad-primary); background: #f1efff; }
+        .nv-tick input { margin: 3px 0 0; flex: none; }
+        .nv-tick span { display: flex; flex-direction: column; gap: 3px; }
+        .nv-tick b { font-size: 13.5px; color: var(--ad-ink); }
+        .nv-tick small { font-size: 12px; line-height: 1.45; color: var(--ad-muted, #7a8099); }
         @media (max-width: 640px) { .nv-venue { grid-template-columns: 1fr; } }
         .nb-types .ga-tab { height: 38px; font-weight: 800; color: #65718a; }
         .nb-types .ga-tab.is-on { color: #fff; }

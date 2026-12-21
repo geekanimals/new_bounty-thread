@@ -22,7 +22,7 @@ const KEY = "geek_admin_new_campaign";
 export const TYPE_KEYS = { Barter: "barter", Paid: "paid", "Barter + Paid": "barter_paid", "Physical visit": "visit", "Monthly programme": "monthly" };
 const TYPE_LABELS = { barter: "Barter", paid: "Paid", barter_paid: "Barter + Paid", visit: "Physical visit", monthly: "Monthly programme" };
 /* Physical visit — creator jagah par jaata hai (restaurant / hotel / club / store / event), product nahi jaata */
-export const VISIT_DEFAULT = { vMode: "paid", vReach: "local", vVenues: [{ name: "", address: "", map: "", city: "" }], vCovers: ["food"], vPlusOne: false, vFrom: "", vTo: "", vSlots: "", vNotes: "", vPayMode: "advance", vAdvPct: "50" };
+export const VISIT_DEFAULT = { vMode: "paid", vReach: "local", vVenues: [{ name: "", address: "", map: "", city: "" }], vCovers: ["food"], vPlusOne: false, vFrom: "", vTo: "", vSlots: "", vNotes: "", vPayMode: "advance", vAdvPct: "50", vSelf: {} };
 /* 📅 Monthly programme — creator kai mahine kaam karta hai: har mahine deliverables, monthly fee, (optional) products.
    Sab variable: mahine, renew, kaun manage karega (Geek / brand direct), review din, revisions, notice … */
 export const MONTHLY_DEFAULT = { mMonths: "3", mRenew: "3", mManaged: "agency", mFee: "", mPayDays: "15", mProducts: "0", mProductValue: "", mRevisions: "2", mReviewDays: "5", mDeemedDays: "3", mNotice: "15", mProfile: true, mPlatform: "Instagram", mLength: "15–20 seconds", mFormat: "Vertical 9:16, at least 1080p" };
@@ -131,6 +131,7 @@ function draftFromRow(c) {
           vTo: ct.visit.window_end || "",
           vSlots: ct.visit.slots || "",
           vNotes: ct.visit.notes || "",
+          vSelf: ct.visit.self && typeof ct.visit.self === "object" ? ct.visit.self : {},
           vPayMode: ct.visit.pay_mode || "advance",
           vAdvPct: ct.visit.advance_pct != null ? String(ct.visit.advance_pct) : "50",
         }
@@ -367,8 +368,13 @@ export async function saveCampaign(d, { draft = false } = {}) {
   let visit = null;
   if (t === "visit") {
     const venues = (d.vVenues || []).map((v) => ({ name: String(v.name || "").trim(), address: String(v.address || "").trim(), map_url: String(v.map || "").trim() || null, city: String(v.city || "").trim() || null })).filter((v) => v.name || v.address);
-    if (!venues.length) throw new Error("Add at least one place to visit (name + address).");
-    if (venues.some((v) => !v.name || !v.address)) throw new Error("Every place needs a name and an address.");
+    // creator picks the place → the places listed are only suggestions (a name is enough)
+    const SELF_KEYS = ["place", "slot", "proof_link", "proof_place", "proof_photo", "auto_visited"];
+    const self = Object.fromEntries(SELF_KEYS.filter((k) => d.vSelf && d.vSelf[k]).map((k) => [k, true]));
+    if (!self.place && !venues.length) throw new Error("Add at least one place to visit (name + address).");
+    if (!self.place && venues.some((v) => !v.name || !v.address)) throw new Error("Every place needs a name and an address.");
+    if (self.place && venues.some((v) => !v.name)) throw new Error("Every place listed needs a name (or remove it).");
+    if (self.slot && (!d.vFrom || !d.vTo)) throw new Error("Creators pick their own date — add the visit window (first and last day).");
     if (venues.some((v) => v.map_url && !/^https:\/\//i.test(v.map_url))) throw new Error("The Google Maps link must start with https://");
     if (d.vFrom && d.vTo && d.vTo < d.vFrom) throw new Error("Visit window: the last day must be after the first day.");
     const adv = Math.min(100, Math.max(0, parseInt(d.vAdvPct) || 0));
@@ -378,6 +384,7 @@ export async function saveCampaign(d, { draft = false } = {}) {
       venues,
       covers: Array.isArray(d.vCovers) ? d.vCovers : [],
       plus_one: !!d.vPlusOne,
+      self: Object.keys(self).length ? self : null,
       window_start: d.vFrom || null,
       window_end: d.vTo || null,
       slots: String(d.vSlots || "").trim().slice(0, 300) || null,
