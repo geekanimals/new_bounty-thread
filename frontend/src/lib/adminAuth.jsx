@@ -6,6 +6,7 @@
  *  Admin nahi hai to turant logout + error. Browser kabhi decide nahi karta — database karta hai.
  */
 import { sbFor, rpc, signOutDoor } from "@/lib/supabase";
+import { googleIdStart, googleIdFinish } from "@/lib/googleId";
 
 const DOOR = "admin";
 const MEMO = "geek_admin_ok"; // is tab mein check ho chuka (har page par dobara network call na ho)
@@ -94,23 +95,26 @@ export async function adminSignOut() {
 /* ---------- Google se login (wahi account: jo Gmail Team mein hai, usi ka password bhi chalta hai) ---------- */
 /** Google sign-in shuru karo — wapas /vault par aata hai (#access_token=…) */
 export async function adminGoogleStart() {
-  const { error } = await sbFor(DOOR).auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: window.location.origin + "/vault", queryParams: { prompt: "select_account" } },
-  });
-  if (error) throw new Error(error.message);
+  // seedha Google (pehle Supabase ke page se jaata tha → Google "continue to …supabase.co" dikhata tha)
+  await googleIdStart("/vault");
 }
 
 /** Google se wapsi: null = wapsi nahi hai, "" = login ho gaya, warna error message */
 export async function adminGoogleFinish() {
-  const h = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
-  const q = new URLSearchParams(window.location.search);
-  const err = h.get("error_description") || q.get("error_description");
-  if (!h.get("access_token") && !err) return null;
-  window.history.replaceState(window.history.state, "", window.location.pathname);
-  if (err) return err.replace(/\+/g, " ");
   const sb = sbFor(DOOR);
-  const { data, error } = await sb.auth.setSession({ access_token: h.get("access_token") || "", refresh_token: h.get("refresh_token") || "" });
+  let data, error;
+  const gi = await googleIdFinish(sb); // nayi wapsi (#id_token=…)
+  if (gi) ({ data, error } = gi);
+  else {
+    // purani wapsi (Supabase ke page se, #access_token=…) — koi purana tab / link
+    const h = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
+    const q = new URLSearchParams(window.location.search);
+    const err = h.get("error_description") || q.get("error_description");
+    if (!h.get("access_token") && !err) return null;
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (err) return err.replace(/\+/g, " ");
+    ({ data, error } = await sb.auth.setSession({ access_token: h.get("access_token") || "", refresh_token: h.get("refresh_token") || "" }));
+  }
   if (error) return error.message;
   const { data: ok } = await rpc(DOOR, "is_platform_admin");
   if (ok !== true) {

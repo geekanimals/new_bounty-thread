@@ -8,6 +8,7 @@
  *  - Store: login user + member row + api.brand_portal (brands, campaigns, videos, to_approve, facebook, role)
  */
 import { useEffect, useState } from "react";
+import { googleIdStart, googleIdFinish } from "@/lib/googleId";
 import { DOOR, sb, call, api, fn, ss } from "./core";
 import { signOutDoor } from "@/lib/supabase";
 import { clearNotifications } from "./notifications";
@@ -298,22 +299,23 @@ export function useBrandGate(mode, router) {
 
 /* ---------- Google se login (brand login ka Gmail — wahi account, password bhi chalta rahe) ---------- */
 export async function startGoogleLogin() {
-  const { error } = await sb().auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: window.location.origin + "/brands", queryParams: { prompt: "select_account" } },
-  });
-  if (error) throw new Error(error.message);
+  // seedha Google (pehle Supabase ke page se jaata tha → Google "continue to …supabase.co" dikhata tha)
+  await googleIdStart("/brands");
 }
 /** null = Google wapsi nahi, "" = login ho gaya, warna error message */
 export async function finishGoogleLogin() {
-  const h = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
-  const q = new URLSearchParams(window.location.search);
-  const err = h.get("error_description") || q.get("error_description");
-  if ((!h.get("access_token") || h.get("type") === "recovery") && !err) return null;
-  if (h.get("type") === "recovery") return null;
-  window.history.replaceState(window.history.state, "", window.location.pathname);
-  if (err) return err.replace(/\+/g, " ");
-  const v = await sb().auth.setSession({ access_token: h.get("access_token") || "", refresh_token: h.get("refresh_token") || "" });
+  let v = await googleIdFinish(sb()); // nayi wapsi (#id_token=…)
+  if (!v) {
+    // purani wapsi (Supabase ke page se, #access_token=…)
+    const h = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
+    const q = new URLSearchParams(window.location.search);
+    const err = h.get("error_description") || q.get("error_description");
+    if ((!h.get("access_token") || h.get("type") === "recovery") && !err) return null;
+    if (h.get("type") === "recovery") return null;
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (err) return err.replace(/\+/g, " ");
+    v = await sb().auth.setSession({ access_token: h.get("access_token") || "", refresh_token: h.get("refresh_token") || "" });
+  }
   if (v.error) return v.error.message;
   const s = await loadBrand({ force: true });
   if (!s.loggedIn) {

@@ -33,7 +33,7 @@ export default function BrandSignIn() {
 
   // Google login ki wapsi (#access_token=…)
   useEffect(() => {
-    if (!/access_token=|error_description=/.test(window.location.hash + window.location.search) || /type=recovery/.test(window.location.hash)) return;
+    if (!/access_token=|error_description=|id_token=|[#&]error=/.test(window.location.hash + window.location.search) || /type=recovery/.test(window.location.hash)) return;
     setFbBack(true);
     finishGoogleLogin().then((m) => {
       if (m) {
