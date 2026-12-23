@@ -63,6 +63,11 @@ export function useCampaignAnalytics(id) {
   return { ...st, reload: () => load(true) };
 }
 
+/** React: Google + District review proofs per creator (api.brand_campaign_reviews — sirf naam, @handle, link / screenshot) */
+export function useCampaignReviews(id) {
+  return useRpc(DOOR, "api.brand_campaign_reviews", { p_campaign: id }, { skip: !real(id) });
+}
+
 /* ---------- top posts (purana loadTop + thumbsFix: post-thumb se missing pictures) ---------- */
 export function useTopPosts(id) {
   const [st, setSt] = useState({ list: [], loading: real(id) });

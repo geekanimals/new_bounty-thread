@@ -340,6 +340,13 @@ export default function CampaignReport() {
         ]);
       });
     });
+    // REVIEWS — Google / District review har creator ka (link ya screenshot) — brief mein hon to
+    const rvc = ((rv.data || {}).creators || []).filter((x) => (x.proofs || []).some((p) => p.kind === "google_review" || p.kind === "district_review"));
+    if (rvc.length) {
+      const pick = (x, k) => (x.proofs || []).filter((p) => p.kind === k).map((p) => p.link || abs(p.url)).filter(Boolean).join(" ");
+      out.push([], [`REVIEWS — ${rvc.length}`], ["Instagram", "Name", "Google review", "District review"]);
+      rvc.forEach((x) => out.push([x.handle ? "@" + x.handle : "", x.name || "", pick(x, "google_review"), pick(x, "district_review")]));
+    }
     downloadFile(`${(c.name || "campaign").replace(/[^\w-]+/g, "_")}_report.csv`, out);
     show("Campaign report downloaded");
   };

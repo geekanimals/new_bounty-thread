@@ -6,6 +6,7 @@
  */
 import { loadBrandCampaign, loadCampaignAnalytics } from "./campaigns";
 import { B_TYPE, B_STATUS, B_STEPS, bNum, bDate } from "./shape";
+import { api } from "./core";
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -32,6 +33,25 @@ export function downloadCsv(name, rows) {
   }, 500);
 }
 
+/** Google + District reviews → { by: { handle: { google: [..], district: [..] } }, list } (brief mein na hon to khaali) */
+async function loadReviews(id) {
+  const r = await api("brand_campaign_reviews", { p_campaign: id });
+  const list = (r && !r.error && r.data && r.data.creators) || [];
+  const by = {};
+  list.forEach((c) => {
+    const o = { google: [], district: [] };
+    (c.proofs || []).forEach((p) => {
+      const v = p.link || p.url;
+      if (!v) return;
+      if (p.kind === "google_review") o.google.push(v);
+      if (p.kind === "district_review") o.district.push(v);
+    });
+    c.rv = o;
+    if (c.handle) by[String(c.handle).toLowerCase()] = o;
+  });
+  return { by, list };
+}
+
 /** Ek campaign ka Excel (purana campCsv: brand_campaign + campaign_analytics) → { error } */
 export async function campaignCsv(id) {
   const d = await loadBrandCampaign(id);
@@ -42,7 +62,9 @@ export async function campaignCsv(id) {
     const u = ((r.creator || {}).username || "").toLowerCase();
     if (u) byU[u] = r;
   });
-  const rows = [["Creator", "Instagram", "Followers", "City", "Status", "Video", "Post links", "Views", "Reach", "Likes", "Comments", "Shares", "Saves"]];
+  const rv = await loadReviews(id);
+  const hasRv = rv.list.length > 0;
+  const rows = [["Creator", "Instagram", "Followers", "City", "Status", "Video", "Post links", "Views", "Reach", "Likes", "Comments", "Shares", "Saves", ...(hasRv ? ["Google review", "District review"] : [])]];
   ((d.data || {}).creators || []).forEach((x) => {
     const c = x.creator || {};
     const q = (byU[(c.username || "").toLowerCase()] || {}).totals || {};
@@ -63,6 +85,7 @@ export async function campaignCsv(id) {
       q.comments,
       q.shares,
       q.saves,
+      ...(hasRv ? [((rv.by[(c.username || "").toLowerCase()] || {}).google || []).join(" "), ((rv.by[(c.username || "").toLowerCase()] || {}).district || []).join(" ")] : []),
     ]);
   });
   downloadCsv(((d.data || {}).campaign || {}).name + " - report", rows);
@@ -83,6 +106,7 @@ export async function campaignPdf(id) {
     return { error: d.error };
   }
   const a = await loadCampaignAnalytics(id);
+  const rv = await loadReviews(id);
   const c = d.data.campaign || {};
   const an = (a && a.data) || {};
   const t = an.totals || {};
@@ -158,6 +182,16 @@ export async function campaignPdf(id) {
         }).join("") +
         "</tbody></table>"
       : '<div class="m">No posts yet.</div>') +
+    (rv.list.length
+      ? "<h2>Reviews</h2><table><thead><tr><th>Creator</th><th>Google review</th><th>District review</th></tr></thead><tbody>" +
+        rv.list
+          .map((x) => {
+            const cell = (L) => (L.length ? L.map((v, i) => '<a href="' + esc(v) + '">Open' + (L.length > 1 ? " " + (i + 1) : "") + "</a>").join(" ") : "—");
+            return "<tr><td>" + esc(x.handle ? "@" + x.handle : x.name || "") + "</td><td>" + cell(x.rv.google) + "</td><td>" + cell(x.rv.district) + "</td></tr>";
+          })
+          .join("") +
+        "</tbody></table>"
+      : "") +
     '<div class="foot">Geek OS · report made ' +
     new Date().toLocaleString("en-IN") +
     "</div></body></html>";

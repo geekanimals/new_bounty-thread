@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ToneIcon } from "@/components/brands/BrandShell";
 import CampaignFrame from "@/components/brands/CampaignFrame";
 import { BrLoading, BrError } from "@/components/brands/BrandStates";
-import { useCampaignAnalytics, useTopPosts, useTrackReport, bWho, bShort, bEr, bGrad } from "@/services/brand";
+import { useCampaignAnalytics, useTopPosts, useTrackReport, useCampaignReviews, bWho, bShort, bEr, bGrad } from "@/services/brand";
 import { BarChart, Play, Eye, ChevronDown, Rupee } from "@/components/ui/Icons";
 
 const MODES = [
@@ -106,6 +106,7 @@ function AnalyticsTab({ id }) {
   const [mode, setMode] = useState("views");
   const [shown, setShown] = useState(5);
   const trk = useTrackReport(mode === "clicks" ? id : null); // clicks sirf maangne par (tracking.js track_report)
+  const rv = useCampaignReviews(id); // Google + District reviews (brief mein ho to)
 
   if (an.loading && !an.data) return <BrLoading rows={6} />;
   if (an.error) return <BrError error={an.error.message} onRetry={an.reload} />;
@@ -223,6 +224,8 @@ function AnalyticsTab({ id }) {
         )}
       </section>
 
+      <ReviewsCard rv={rv} />
+
       <div className="ca-grid">
         {/* By creator */}
         <section className="br-card ca-card ca-by">
@@ -276,5 +279,97 @@ function AnalyticsTab({ id }) {
         </section>
       </div>
     </>
+  );
+}
+
+const RV_KINDS = [
+  ["google_review", "Google review"],
+  ["district_review", "District review"],
+];
+/** Reviews — har creator ka Google / District review (link ya screenshot). Brief mein reviews na hon to kuch nahi dikhta. */
+function ReviewsCard({ rv }) {
+  const d = rv.data || {};
+  const need = d.need || {};
+  const list = d.creators || [];
+  const kinds = RV_KINDS.filter(([k]) => Number(need[k]) > 0 || list.some((c) => (c.proofs || []).some((p) => p.kind === k)));
+  if (!kinds.length || (!list.length && !rv.loading)) return null;
+  const count = (k) => list.filter((c) => (c.proofs || []).some((p) => p.kind === k)).length;
+  return (
+    <section className="br-card ca-card ca-rv">
+      <div className="br-card__head">
+        <div>
+          <h2 className="br-card__title">Reviews</h2>
+          <p className="br-card__sub">{kinds.map(([k, l]) => `${count(k)} ${l}${count(k) === 1 ? "" : "s"}`).join(" · ")}</p>
+        </div>
+      </div>
+      {rv.loading && !rv.data ? (
+        <p className="ca-none">Loading reviews…</p>
+      ) : (
+        <div className="ca-rv__wrap" data-scroll>
+          <table className="ca-rv__t">
+            <thead>
+              <tr>
+                <th>Creator</th>
+                {kinds.map(([k, l]) => (
+                  <th key={k}>{l}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((c) => (
+                <tr key={c.key}>
+                  <td>
+                    <strong>{c.name || (c.handle ? "@" + c.handle : "—")}</strong>
+                    {c.handle && <small>@{c.handle}</small>}
+                  </td>
+                  {kinds.map(([k]) => {
+                    const ps = (c.proofs || []).filter((p) => p.kind === k);
+                    return (
+                      <td key={k}>
+                        {ps.length ? (
+                          <span className="ca-rv__cell">
+                            {ps.map((p, i) => (
+                              <span key={i} className="ca-rv__pf">
+                                {p.url && (
+                                  <a href={p.url} target="_blank" rel="noopener noreferrer" title="Open screenshot">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={p.url} alt="Review screenshot" className="ca-rv__th" loading="lazy" />
+                                  </a>
+                                )}
+                                {p.link && (
+                                  <a href={p.link} target="_blank" rel="noopener noreferrer" className="ca-rv__link" title={p.link}>
+                                    Open review ↗
+                                  </a>
+                                )}
+                              </span>
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="ca-rv__none">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <style>{`
+        .ca-rv__wrap { margin-top: 14px; overflow-x: auto; }
+        .ca-rv__t { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .ca-rv__t th { text-align: left; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--br-faint); padding: 10px 14px; border-bottom: 1px solid var(--br-border); }
+        .ca-rv__t td { padding: 12px 14px; border-top: 1px solid var(--br-border); vertical-align: middle; }
+        .ca-rv__t td strong { display: block; font-weight: 700; }
+        .ca-rv__t td small { display: block; font-size: 12px; color: var(--br-muted); }
+        .ca-rv__cell { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .ca-rv__pf { display: inline-flex; align-items: center; gap: 8px; }
+        .ca-rv__th { width: 34px; height: 46px; object-fit: cover; border-radius: 6px; border: 1px solid var(--br-border); display: block; }
+        .ca-rv__link { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: var(--br-lilac); color: var(--br-primary); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+        .ca-rv__link:hover { filter: brightness(.97); }
+        .ca-rv__none { color: var(--br-faint); }
+      `}</style>
+    </section>
   );
 }
