@@ -425,6 +425,7 @@ export function useAsk() {
   };
   const setV = (k, val) =>
     setSt((s) => {
+      if (!s) return s; // popup already closed (e.g. Cancel while a screenshot was still being read) → ignore late values
       let v = { ...s.v, [k]: val };
       if (s.derive) v = { ...v, ...(s.derive(k, v, s.v) || {}) };
       return { ...s, v };
