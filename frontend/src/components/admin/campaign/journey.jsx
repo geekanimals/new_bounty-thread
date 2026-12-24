@@ -476,12 +476,14 @@ export function useAsk() {
                   className="ga-input"
                   type="file"
                   accept={f.accept || "image/*"}
+                  multiple={!!f.multiple}
                   onChange={async (e) => {
-                    const file = e.target.files && e.target.files[0];
+                    const list = Array.from((e.target.files || [])).filter(Boolean);
+                    const file = list[0];
                     setV(f.k, file || "");
                     if (file && f.onFile) {
-                      setV("_note", "⏳ Reading the numbers…");
-                      const note = await f.onFile(file, setV);
+                      setV("_note", list.length > 1 ? `⏳ Reading ${list.length} screenshots…` : "⏳ Reading the numbers…");
+                      const note = await f.onFile(f.multiple ? list : file, setV);
                       setV("_note", note || "");
                     }
                   }}
@@ -534,34 +536,75 @@ export function useAsk() {
   return [el, ask];
 }
 
-/** 📷 Insights screenshot → numbers (purana shotReader — edge function post-shot-read) */
+/** 📷 Insights screenshot → numbers (edge function post-shot-read = AI reader; browser OCR only as a backup) */
 export const SHOT_KEYS = OCR_KEYS;
-/** Insights screenshot → numbers into the form. Free OCR in the browser first (no key needed);
- *  the server reader (post-shot-read) only as a backup when OCR found nothing and that reader is switched on. */
-export async function readInsightsShot(file, kind, setV) {
-  if (file.size > 8 * 1024 * 1024) return "That screenshot is over 8 MB — crop it first.";
-  let why = "";
+// screenshot → small JPEG data URL (fast upload to the reader, numbers stay sharp)
+async function shotDataUrl(file) {
+  const url = URL.createObjectURL(file);
   try {
-    const { metrics } = await readInsightsOcr(file, String(kind || "reel").toLowerCase().includes("stor") ? "story" : "reel");
-    const ks = Object.keys(metrics);
-    ks.forEach((k) => setV(k, String(metrics[k])));
-    if (ks.length) return `✓ Read ${ks.length} number${ks.length > 1 ? "s" : ""} off the screenshot — check them below, then save.`;
-  } catch (e) {
-    why = e.message || "";
+    const img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = () => rej(new Error("That file isn't an image we can read."));
+      i.src = url;
+    });
+    const scale = Math.min(1, 2000 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.92);
+  } finally {
+    URL.revokeObjectURL(url);
   }
-  const b64 = await new Promise((r) => {
-    const fr = new FileReader();
-    fr.onload = () => r(String(fr.result || ""));
-    fr.onerror = () => r("");
-    fr.readAsDataURL(file);
-  });
-  const { data, error } = await invoke("admin", "post-shot-read", { image: b64, media_type: kind || "reel" });
-  if (data && data.off) return `No numbers found on this screenshot — is it the insights screen? Type them below.${why ? " (" + why + ")" : ""}`;
-  if (error || !data || data.error) return "Couldn't read it — type the numbers below. " + ((data && data.error) || "");
-  const m = data.metrics || {};
-  Object.entries(m).forEach(([k, v]) => SHOT_KEYS.includes(k) && setV(k, String(v)));
-  const n = Object.keys(m).length;
-  return n ? `✓ Read ${n} number${n > 1 ? "s" : ""} — check them below.${data.note ? " " + data.note : ""}` : data.note || "No numbers found — type them below.";
+}
+/** One screenshot → { metrics, note, by } — AI reader first (reads every column), free OCR only if the AI couldn't. */
+export async function readInsightsAuto(file, kind) {
+  const k = String(kind || "reel").toLowerCase().includes("stor") ? "story" : String(kind || "").toLowerCase() === "post" || String(kind || "").toLowerCase() === "feed" ? "post" : "reel";
+  let note = "",
+    limited = false;
+  try {
+    const b64 = await shotDataUrl(file);
+    const { data, error } = await invoke("admin", "post-shot-read", { image: b64, media_type: k });
+    if (data && data.limit) limited = true;
+    if (!error && data && !data.error && data.metrics) {
+      const m = {};
+      Object.entries(data.metrics).forEach(([key, v]) => SHOT_KEYS.includes(key) && v != null && (m[key] = v));
+      if (Object.keys(m).length) return { metrics: m, note: data.note || "", by: "ai" };
+      note = data.note || "";
+    } else note = (data && data.error) || (error && error.message) || "";
+  } catch (e) {
+    note = e.message || "";
+  }
+  try {
+    const { metrics } = await readInsightsOcr(file, k === "story" ? "story" : "reel");
+    return { metrics: metrics || {}, note, by: "ocr", limited };
+  } catch (e) {
+    return { metrics: {}, note: note || e.message || "", by: "none", limited };
+  }
+}
+/** Insights screenshot(s) → numbers into the form. Several screenshots (Overview + Engagement + story pages) add up:
+ *  the first one that shows a number wins, the next ones fill what is still empty. */
+export async function readInsightsShot(fileOrFiles, kind, setV) {
+  const files = (Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles]).filter(Boolean);
+  if (!files.length) return "";
+  if (files.some((f) => f.size > 12 * 1024 * 1024)) return "A screenshot is over 12 MB — crop it first.";
+  const got = {};
+  let ocr = false,
+    limited = false,
+    notes = [];
+  for (const f of files) {
+    const r = await readInsightsAuto(f, kind);
+    if (r.by === "ocr") ocr = true;
+    if (r.limited) limited = true;
+    if (r.note) notes.push(r.note);
+    Object.entries(r.metrics || {}).forEach(([k, v]) => got[k] == null && (got[k] = v));
+  }
+  const ks = Object.keys(got);
+  ks.forEach((k) => setV(k, String(got[k])));
+  const later = limited ? " The AI reader's daily limit is used up — save it anyway: the empty numbers fill in on their own from the saved screenshot once the limit resets." : "";
+  if (!ks.length) return limited ? later.trim() : `No numbers found — is it the insights screen? Type them below.${notes[0] ? " (" + notes[0] + ")" : ""}`;
+  return `✓ Read ${ks.length} number${ks.length > 1 ? "s" : ""} off ${files.length > 1 ? files.length + " screenshots" : "the screenshot"} — check them below, then save.${ocr ? " (backup reader used — check each number)" : ""}${later}`;
 }
 /** Screenshot proof upload — purana uploadProof (campaign-files/<org>/proof/…) */
 export async function uploadInsightsProof(file) {
@@ -753,7 +796,7 @@ export async function runAction(key, row, ctx) {
       const fields = [];
       if (posts.length > 1) fields.push({ k: "post", label: "Post", options: posts.map((q) => [q.post_id, `${q.media_type || "post"} · ${fmtDate(q.posted_at)}`]), value: posts[posts.length - 1].post_id, required: true });
       const kindOf = () => (posts[posts.length - 1] || {}).media_type || "reel";
-      fields.push({ k: "shot", label: "📷 Insights screenshot (optional) — we read the numbers off it", file: true, onFile: (f, setV) => readInsightsShot(f, kindOf(), setV) });
+      fields.push({ k: "shot", label: "📷 Insights screenshot(s) (optional) — we read the numbers off them", file: true, multiple: true, onFile: (f, setV) => readInsightsShot(f, kindOf(), setV) });
       NUMS.forEach(([k, l]) => fields.push({ k, label: l, placeholder: "e.g. 12,400 or 12.4k" }));
       const v = await ask({ title: "Add the numbers", text: "Instagram insights load on their own when the creator's account allows it. If not, add their insights screenshot — we read the numbers — or type them.", ok: "Save numbers", fields });
       if (!v) return;

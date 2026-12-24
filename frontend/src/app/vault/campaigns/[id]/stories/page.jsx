@@ -9,8 +9,7 @@ import ContentTabs, { useProofNeeds } from "@/components/admin/campaign2/Content
 import { Panel, Note, TableState, useToast } from "@/components/admin/campaign2/kit";
 import { rpc, errText } from "@/lib/supabase";
 import IgImg from "@/lib/igFresh";
-import { uploadInsightsProof } from "@/components/admin/campaign/journey";
-import { readInsightsOcr } from "@/lib/insightsOcr";
+import { uploadInsightsProof, readInsightsAuto } from "@/components/admin/campaign/journey";
 import { shotSha, sigOf, shotDupMessage, rememberShot } from "@/lib/proofShot";
 
 /*
@@ -105,7 +104,7 @@ export default function StoryShots() {
   // replacing = the new one is saved first, then the old one removed (nothing is lost if the upload fails)
   const saveOne = async (file, c, { replace = null, seen = null } = {}) => {
     if (!replace && need > 0 && c.shots.length >= need) throw new Error("already has its story — use ↻ Replace to change it");
-    const [sha, read] = await Promise.all([shotSha(file), readInsightsOcr(file, "story").catch(() => ({ metrics: {} }))]);
+    const [sha, read] = await Promise.all([shotSha(file), readInsightsAuto(file, "story").catch(() => ({ metrics: {} }))]);
     const metrics = (read && read.metrics) || {};
     const sig = sigOf(metrics);
     if (seen) {

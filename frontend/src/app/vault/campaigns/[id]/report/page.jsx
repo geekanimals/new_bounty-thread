@@ -233,7 +233,7 @@ export default function CampaignReport() {
         : "Add the insights screenshot — we read every number off it (views, reach, likes…). Check them, fix anything, then save. Leave a box empty if it isn't on the screenshot.",
       ok: "Save numbers",
       fields: [
-        { k: "shot", label: isNewStory ? "📸 Story insights screenshot (needed)" : "📷 Insights screenshot — numbers fill in on their own", file: true, onFile: (f, setV) => readInsightsShot(f, k0, setV) },
+        { k: "shot", label: isNewStory ? "📸 Story insights screenshot(s) (needed) — pick all its pages at once" : "📷 Insights screenshot(s) — pick all pages (Overview, Engagement…) at once, numbers fill in on their own", file: true, multiple: true, onFile: (f, setV) => readInsightsShot(f, k0, setV) },
         ...keys.map((k) => ({ k, label: FORM_LABEL[k], value: st[k] == null ? "" : String(st[k]), placeholder: k === "avg_watch_s" ? "e.g. 7s" : /_pct$/.test(k) ? "e.g. 67.85" : "e.g. 12,400 or 12.4k" })),
       ],
     });
