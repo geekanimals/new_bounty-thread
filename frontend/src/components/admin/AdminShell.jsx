@@ -65,6 +65,7 @@ export const NAV = [
     items: [
       { label: "Overview", href: "/vault/overview", icon: "▦" },
       { label: "Action queue", href: "/vault/action-queue", icon: "⚡", count: "approvals" },
+      { label: "Issues", href: "/vault/issues", icon: "⚠", count: "issues" }, // sheet changes not saved + errors
       { label: "Campaigns", href: "/vault/campaigns", icon: "◈", count: "process" },
       { label: "Applications", href: "/vault/applications", icon: "✓", count: "applicants" },
       { label: "Logistics", href: "/vault/logistics", icon: "▣", count: "logistics" },
@@ -100,12 +101,12 @@ export const NAV = [
 const ALL = NAV.flatMap((g) => g.items);
 /* Campaign Manager (Manvi, Prachi…) — wahi admin UI, par sirf apne assigned campaigns */
 /* Manager: saare live campaigns + apni team (Executives). Executive: sirf assigned campaigns */
-export const MGR_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }, { label: "My team", href: "/vault/team", icon: "☺" }] }];
-export const EXEC_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }] }];
+export const MGR_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }, { label: "Issues", href: "/vault/issues", icon: "⚠", count: "issues" }, { label: "My team", href: "/vault/team", icon: "☺" }] }];
+export const EXEC_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }, { label: "Issues", href: "/vault/issues", icon: "⚠", count: "issues" }] }];
 const MGR_ALL = MGR_NAV.flatMap((g) => g.items);
 const EXEC_ALL = EXEC_NAV.flatMap((g) => g.items);
 const ROLE_NAME = { manager: "Campaign Manager", executive: "Executive" };
-const mgrPathOk = (p, role) => p.startsWith("/vault/campaigns") || /^\/vault\/creators\/[^/]+/.test(p) || (role === "manager" && p.startsWith("/vault/team"));
+const mgrPathOk = (p, role) => p.startsWith("/vault/campaigns") || p.startsWith("/vault/issues") || /^\/vault\/creators\/[^/]+/.test(p) || (role === "manager" && p.startsWith("/vault/team"));
 
 /**
  * Super Admin ka frame — sidebar + top bar + popups (⌘K search, Owner Agent, profile menu).
@@ -196,8 +197,10 @@ export default function AdminShell({ children, wide = false }) {
   const [pw, setPw] = useState({ a: "", b: "", busy: false, msg: null });
   // Sidebar ke number (purane app ka nav_counts, har 30 sec)
   const { data: counts } = useRpc("admin", "api.nav_counts", {}, { skip: !known || isMgr, refreshMs: 30000 });
+  // Issues: what Bounty could not save from this person's campaigns (everyone on the team sees their own campaigns')
+  const { data: iss } = useRpc("admin", "api.ops_alerts", { p_campaign: null, p_status: "open", p_limit: 1 }, { skip: !known, refreshMs: 60000 });
   const badge = (it) => {
-    const n = Number(counts?.[it.count]) || 0;
+    const n = it.count === "issues" ? Number(iss?.new) || 0 : Number(counts?.[it.count]) || 0;
     return it.count && n ? (n > 99 ? "99+" : n) : null;
   };
   const first = (me?.name || "").split(" ")[0] || "there";
