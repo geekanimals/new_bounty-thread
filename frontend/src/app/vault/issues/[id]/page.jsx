@@ -21,6 +21,7 @@ const isLink = (v) => typeof v === "string" && /^https?:\/\//i.test(v);
 export default function IssuePage() {
   const { id } = useParams();
   const res = useRpc("admin", "api.ops_alert_get", { p_id: Number(id) }, { skip: !id });
+  const hist = useRpc("admin", "api.ops_alert_history", { p_id: Number(id), p_limit: 300 }, { skip: !id }); // every time it happened
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const a = res.data;
@@ -80,6 +81,24 @@ export default function IssuePage() {
               <div><dt>Times</dt><dd>{a.hits}</dd></div>
             </dl>
           </section>
+          <section className="ga-card oi-sec">
+            <h2 className="ga-h2">Every time it happened ({a.hits})</h2>
+            {!hist.data ? (
+              <p className="oi-muted">Loading…</p>
+            ) : (
+              <div className="oi-hist">
+                {hist.data.map((h, i) => {
+                  const d = Object.entries(h.details || {}).filter(([k, v]) => v != null && v !== "" && !["browser", "at", "stack"].includes(k));
+                  return (
+                    <div key={i} className="oi-hrow">
+                      <span>{when(h.at)}</span>
+                      <span>{d.length ? d.map(([k, v]) => `${LABEL[k] || k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ") : (h.body || "").split("\n")[0]}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </>
       )}
       <style>{`
@@ -97,6 +116,10 @@ export default function IssuePage() {
         .oi-dl dd a { color: #5b5fe8; }
         .oi-dl pre { margin: 0; padding: 12px; border-radius: 10px; background: #f6f7fb; font-size: 12px; overflow-x: auto; white-space: pre-wrap; }
         .oi-muted { color: #7a8099; font-size: 14px; }
+        .oi-hist { display: flex; flex-direction: column; max-height: 420px; overflow-y: auto; }
+        .oi-hrow { display: grid; grid-template-columns: 170px 1fr; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--ad-line, #eef0f5); font-size: 13.5px; }
+        .oi-hrow span:first-child { color: #7a8099; white-space: nowrap; }
+        .oi-hrow span:last-child { word-break: break-word; }
         .oi-err { color: #a3262b; font-size: 14px; }
       `}</style>
     </AdminShell>
