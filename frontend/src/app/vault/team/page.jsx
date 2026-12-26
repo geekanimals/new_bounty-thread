@@ -8,6 +8,7 @@
  * Manager ko ye page nahi dikhta (AdminShell use My campaigns par bhej deta hai).
  */
 import { useState } from "react";
+import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import AdminShell, { useAdmin, staffRole } from "@/components/admin/AdminShell";
 import { PageHead } from "@/components/admin/ui";
@@ -153,6 +154,7 @@ function Team() {
                       <span>
                         <b>{r.name}</b>
                         <small>{r.email}</small>
+                        {r.other_emails?.length > 0 && <small className="tm-also">Also signs in with {r.other_emails.join(", ")}</small>}
                         <span className={`ga-badge tm-role ${r.kind === "super" ? "ga-badge--violet" : r.kind === "executive" ? "ga-badge--orange" : "ga-badge--blue"}`}>
                           {r.kind === "super" ? "Super Admin" : r.kind === "executive" ? "Executive" : "Manager"}
                         </span>
@@ -194,9 +196,12 @@ function Team() {
                   <td>{r.last_action_at ? ago(r.last_action_at) : "—"}</td>
                   <td>
                     {r.kind !== "super" && (r.email || "").toLowerCase() !== (me?.email || "").toLowerCase() && !(myRole === "manager" && r.kind === "manager") ? (
-                      <button type="button" className={`ga-btn ga-btn--sm ${r.active ? "ga-btn--ghost" : "ga-btn--soft"}`} onClick={() => toggle(r)} disabled={!!busy}>
-                        {busy === r.member_id ? "…" : r.active ? "Switch off" : "Switch on"}
-                      </button>
+                      <span className="tm-acts">
+                        <Link href={`/vault/team/${r.member_id}`} className="ga-btn ga-btn--sm ga-btn--ghost">Edit</Link>
+                        <button type="button" className={`ga-btn ga-btn--sm ${r.active ? "ga-btn--ghost" : "ga-btn--soft"}`} onClick={() => toggle(r)} disabled={!!busy}>
+                          {busy === r.member_id ? "…" : r.active ? "Switch off" : "Switch on"}
+                        </button>
+                      </span>
                     ) : (
                       <span className="tm-muted">Full access</span>
                     )}
@@ -267,6 +272,7 @@ function Team() {
         tr.is-off td { opacity: .55; }
         tr.is-off td:last-child { opacity: 1; }
         .tm-muted { font-size: 12.5px; color: var(--ad-muted); }
+        .tm-acts { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
         .tm-empty { padding: 22px; text-align: center; color: var(--ad-muted); }
         .tm-lead { max-width: 760px; line-height: 1.55; margin-bottom: 20px; }
         .tm-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: end; }
@@ -274,6 +280,7 @@ function Team() {
         .tm-g .ga-input { height: 32px; width: 210px; font-size: 13px; }
         .tm-link { border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 800; color: var(--ad-primary); }
         .tm-under { display: block; margin-top: 4px; font-size: 11.5px; color: var(--ad-muted); }
+        .tm-also { display: block; margin-top: 2px; font-size: 12px; color: #4a4fd1; }
         .tm-add { height: 42px; }
         .tm-msg { margin-top: 14px; font-size: 13px; font-weight: 700; line-height: 1.5; }
         .tm-msg.is-ok { color: var(--ad-green); }
