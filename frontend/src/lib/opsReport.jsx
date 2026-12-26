@@ -53,7 +53,7 @@ export function reportError(source, message, details = {}) {
     fetch(`${SUPABASE_URL}/rest/v1/rpc/ops_report_error`, {
       method: "POST",
       keepalive: true,
-      headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, "Content-Profile": "api", ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, ...(tok ? { Authorization: `Bearer ${tok}` } : {}) }, // public.ops_report_error (guests too)
       body,
     }).catch(() => {});
   } catch {

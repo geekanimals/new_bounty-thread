@@ -14,8 +14,10 @@ export const when = (t) => (t ? new Date(t).toLocaleString("en-IN", { day: "2-di
 export const KIND = {
   sheet_refused: ["📗", "Google Sheet"], sheet_error: ["📗", "Sheet sync"], app_error: ["🖥️", "App"], function_error: ["⚙️", "Background"],
   function_failed: ["⚙️", "Background"], cron_failed: ["⏰", "Scheduled job"], shot_read_failed: ["📷", "Screenshot reader"],
+  ext_error: ["🧩", "Other software"],
 };
 export const kindOf = (k) => KIND[k] || ["⚠️", "Issue"];
+const PROJECT = { crm: "Geek CRM", website: "Geek website", gbtg: "Give Back To Gurugram" };
 
 export function IssueCard({ a, compact }) {
   const [ic, label] = kindOf(a.kind);
@@ -26,6 +28,7 @@ export function IssueCard({ a, compact }) {
         <span>{when(a.last_at)}</span>
       </div>
       <div className="oi-chips">
+        {a.project && a.project !== "bounty" ? <span className="oi-chip oi-chip--dev">{PROJECT[a.project] || a.project}</span> : null}
         <span className="oi-chip">{label}</span>
         {a.campaign ? <span className="oi-chip oi-chip--camp">{a.campaign}</span> : null}
         {a.hits > 1 ? <span className="oi-chip oi-chip--hits">{a.hits}× </span> : null}
