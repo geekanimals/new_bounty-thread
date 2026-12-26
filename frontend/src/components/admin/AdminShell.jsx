@@ -101,12 +101,12 @@ export const NAV = [
 const ALL = NAV.flatMap((g) => g.items);
 /* Campaign Manager (Manvi, Prachi…) — wahi admin UI, par sirf apne assigned campaigns */
 /* Manager: saare live campaigns + apni team (Executives). Executive: sirf assigned campaigns */
-export const MGR_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }, { label: "Issues", href: "/vault/issues", icon: "⚠", count: "issues" }, { label: "My team", href: "/vault/team", icon: "☺" }] }];
-export const EXEC_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }, { label: "Issues", href: "/vault/issues", icon: "⚠", count: "issues" }] }];
+export const MGR_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }, { label: "Tasks", href: "/vault/tasks", icon: "☑", count: "tasks" }, { label: "Issues", href: "/vault/issues", icon: "⚠", count: "issues" }, { label: "My team", href: "/vault/team", icon: "☺" }] }];
+export const EXEC_NAV = [{ group: "My work", items: [{ label: "My campaigns", href: "/vault/campaigns", icon: "◈" }, { label: "Tasks", href: "/vault/tasks", icon: "☑", count: "tasks" }, { label: "Issues", href: "/vault/issues", icon: "⚠", count: "issues" }] }];
 const MGR_ALL = MGR_NAV.flatMap((g) => g.items);
 const EXEC_ALL = EXEC_NAV.flatMap((g) => g.items);
 const ROLE_NAME = { manager: "Campaign Manager", executive: "Executive" };
-const mgrPathOk = (p, role) => p.startsWith("/vault/campaigns") || p.startsWith("/vault/issues") || /^\/vault\/creators\/[^/]+/.test(p) || (role === "manager" && p.startsWith("/vault/team"));
+const mgrPathOk = (p, role) => p.startsWith("/vault/campaigns") || p.startsWith("/vault/issues") || p.startsWith("/vault/tasks") || /^\/vault\/creators\/[^/]+/.test(p) || (role === "manager" && p.startsWith("/vault/team"));
 
 /**
  * Super Admin ka frame — sidebar + top bar + popups (⌘K search, Owner Agent, profile menu).
@@ -199,8 +199,12 @@ export default function AdminShell({ children, wide = false }) {
   const { data: counts } = useRpc("admin", "api.nav_counts", {}, { skip: !known || isMgr, refreshMs: 30000 });
   // Issues: what Bounty could not save from this person's campaigns (everyone on the team sees their own campaigns')
   const { data: iss } = useRpc("admin", "api.ops_alerts", { p_campaign: null, p_status: "open", p_limit: 1 }, { skip: !known, refreshMs: 60000 });
+  // Tasks: campaign autopilot — steps this person must move today (managers / Super Admin: their campaigns' too)
+  //   (only the campaign team — Super Admin does not get tasks)
+  const { data: tsk } = useRpc("admin", "api.ops_tasks", { p_state: "open", p_limit: 1 }, { skip: !known || !isMgr, refreshMs: 120000 });
+  const myTasks = Number(tsk?.mine) || 0;
   const badge = (it) => {
-    const n = it.count === "issues" ? Number(iss?.new) || 0 : Number(counts?.[it.count]) || 0;
+    const n = it.count === "issues" ? Number(iss?.new) || 0 : it.count === "tasks" ? Number(tsk?.open) || 0 : Number(counts?.[it.count]) || 0;
     return it.count && n ? (n > 99 ? "99+" : n) : null;
   };
   const first = (me?.name || "").split(" ")[0] || "there";
@@ -462,7 +466,15 @@ export default function AdminShell({ children, wide = false }) {
               )}
             </section>
           ) : (
-            children
+            <>
+              {myTasks > 0 && !pathname.startsWith("/vault/tasks") && (
+                <Link href="/vault/tasks" className="as-taskbar">
+                  <span>☑ You have <b>{myTasks}</b> campaign task{myTasks === 1 ? "" : "s"} to finish today — move the creators and update the sheet.</span>
+                  <span className="as-taskbar__go">Open tasks →</span>
+                </Link>
+              )}
+              {children}
+            </>
           )}
         </main>
       </div>
@@ -670,6 +682,8 @@ export default function AdminShell({ children, wide = false }) {
         .as-on.is-on { background: var(--ad-green-bg); color: var(--ad-green); }
 
         .as-content { width: 100%; max-width: 1400px; padding: 32px 36px 56px; flex: 1; }
+        .as-taskbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 0 0 22px; padding: 14px 18px; border-radius: 14px; background: #fff6e0; border: 1px solid #f1dca6; color: #5c4300; font-size: 14px; text-decoration: none; }
+        .as-taskbar__go { font-weight: 800; color: #8a5a00; white-space: nowrap; }
         .as-content--wide { max-width: none; }
 
         /* ⌘K */
