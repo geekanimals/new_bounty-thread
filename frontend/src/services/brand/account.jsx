@@ -57,7 +57,7 @@ const fbLogin = async (body) => {
 };
 const fbRedirect = authReturnUrl;
 
-/** "Link Facebook business" (purana fbStart("link")) — after = "settings" | "facebook" (wapsi kahan) */
+/** "Link Facebook business" (purana fbStart("link")) — after = "settings" | "facebook" | "ads" (wapsi kahan) */
 export async function startFacebookLink(after = "settings") {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)))
     .map((x) => x.toString(16).padStart(2, "0"))
@@ -90,7 +90,8 @@ export async function finishFacebookLink() {
   window.history.replaceState(window.history.state, "", window.location.pathname);
   const saved = ss.get("geek_fb_brand") || "";
   ss.del("geek_fb_brand");
-  const after = /fbreturn=facebook/.test(ss.get("geek_fb_after") || "") ? "facebook" : "settings";
+  const afterRaw = ss.get("geek_fb_after") || "";
+  const after = /fbreturn=facebook/.test(afterRaw) ? "facebook" : /fbreturn=ads/.test(afterRaw) ? "ads" : "settings";
   ss.del("geek_fb_after");
   if (saved !== st.split(":")[2] + ":link") return { ok: false, message: "Facebook link expired — try again.", after };
   if (!code) return { ok: false, message: "Facebook link was cancelled.", after };

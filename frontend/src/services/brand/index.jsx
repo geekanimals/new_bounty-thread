@@ -41,3 +41,4 @@ export * from "./campaigns";
 export * from "./reports";
 export * from "./facebook";
 export * from "./instagram";
+export * from "./ads";

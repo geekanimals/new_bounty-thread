@@ -52,6 +52,7 @@ function PanelFrame({ id, children }) {
     { k: "logins", label: `Logins (${n("logins")})` },
     { k: "logins#portal", label: "🏢 Brand portal", portal: true },
     { k: "billing", label: "💳 Billing" },
+    { k: "ads", label: "📣 Meta Ads" },
   ];
   const name = b.name || (loading ? "Loading…" : "Brand");
   const value = Number(T.spend) ? inr(T.spend) : Number(T.product_value) ? inr(T.product_value) : "—";

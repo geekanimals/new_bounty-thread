@@ -78,6 +78,7 @@ export default function BrandSettings() {
       flash(r.message);
       reloadPortal();
       if (r.ok && r.after === "facebook") router.replace("/brands/facebook");
+      if (r.after === "ads") router.replace(r.ok ? "/brands/ads/setup" : "/brands/ads/setup?fb=failed");
     });
   }, [router]);
 
