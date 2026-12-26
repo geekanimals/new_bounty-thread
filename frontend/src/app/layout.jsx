@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import SiteChrome from "@/components/layout/SiteChrome";
 import Analytics from "@/components/layout/Analytics";
 import ChunkReload from "@/components/layout/ChunkReload";
+import ErrorReporter from "@/components/layout/ErrorReporter";
 import "./globals.css";
 
 // Serif — headings ke liye (italic olive words bhi isi se)
@@ -33,6 +34,8 @@ export default function RootLayout({ children }) {
     <html lang="en" data-scroll-behavior="smooth" className={`${serif.variable} ${sans.variable}`}>
       <body>
         <ChunkReload />
+        {/* koi bhi galti → software admin ke Issues mein */}
+        <ErrorReporter />
         {/* Suspense: dynamic routes (/kit/x, /vault/.../[id]) ka URL browser mein padha jata hai — build ke liye boundary zaroori */}
         <Suspense fallback={null}>
           <SiteChrome>{children}</SiteChrome>

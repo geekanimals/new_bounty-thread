@@ -12,6 +12,7 @@
  * Keys: .env.local mein NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_KEY.
  * Sirf publishable (browser-safe) key yahan aati hai — secret / service_role key KABHI nahi.
  */
+import { reportError, isExpected } from "@/lib/opsReport";
 import { createClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -101,11 +102,17 @@ export function rpc(door, fn, args = {}) {
 async function rpcOnce(door, fn, args = {}) {
   const sb = sbFor(door);
   const [schema, name] = fn.includes(".") ? fn.split(".") : [null, fn];
+  let res;
   try {
-    return schema ? await sb.schema(schema).rpc(name, args) : await sb.rpc(name, args);
+    res = schema ? await sb.schema(schema).rpc(name, args) : await sb.rpc(name, args);
   } catch (e) {
-    return { data: null, error: { message: e?.message || String(e) } };
+    res = { data: null, error: { message: e?.message || String(e) } };
   }
+  // an unexpected database error → software admin (Issues). Never the reporter itself.
+  if (res?.error && name !== "ops_report_error" && !isExpected(res.error)) {
+    reportError("rpc:" + fn, res.error.message, { door, code: res.error.code || null, hint: res.error.hint || null, detail: res.error.details || null });
+  }
+  return res;
 }
 
 /** Edge function call — error mein function ka apna message (purane fnError jaisa) */
@@ -113,7 +120,12 @@ export async function invoke(door, name, body = {}) {
   const sb = sbFor(door);
   try {
     const { data, error } = await sb.functions.invoke(name, { body });
-    if (error) return { data: null, error: { message: await fnError(error) } };
+    if (error) {
+      const message = await fnError(error);
+      const status = error?.context?.status || 0;
+      if (status >= 500 || (!status && !isExpected({ message }))) reportError("function:" + name, message, { door, status: status || null });
+      return { data: null, error: { message } };
+    }
     if (data && data.error) return { data, error: { message: String(data.error) } };
     return { data, error: null };
   } catch (e) {

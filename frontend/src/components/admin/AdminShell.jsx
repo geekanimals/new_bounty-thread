@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertBell } from "@/components/admin/DeliveryAlerts";
+import { IssuesBell } from "@/components/admin/OpsIssues";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -377,6 +378,8 @@ export default function AdminShell({ children, wide = false }) {
                 </Link>
               </>
             )}
+            {/* ⚠️ Issues: Super Admin + Campaign Manager / Executive (sirf apne campaigns) */}
+            <IssuesBell />
             <div className="as-prof" ref={profRef}>
               <button type="button" className="as-avatar" onClick={() => setPanel(panel === "profile" ? null : "profile")} aria-label="Profile menu" aria-expanded={panel === "profile"}>
                 {(me.name || "A")[0].toUpperCase()}
