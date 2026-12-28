@@ -27,6 +27,22 @@ const kindOf = (p) => {
   return m.includes("stor") ? "story" : m.includes("reel") || m === "video" ? "reel" : "feed";
 };
 const KIND_LABEL = { reel: "Reel", story: "Story", feed: "Post" };
+// a post taken out of the report (e.g. a Trial reel that isn't the brand collab) — shown greyed, never counted or downloaded
+const isHidden = (p) => !!(p && p.hidden);
+// real posting date only: Instagram's own date (tracked posts) — a typed-in post's date was just the day the team added it
+const postDate = (p) => (!p || !p.posted_at ? null : p.kind === "campaign_post" && !p.tracked ? null : p.posted_at);
+// client-friendly name: "Harshitha_gowda" → "Harshitha Gowda", "sumnima" → "Sumnima"
+const niceName = (s) =>
+  String(s || "")
+    .replace(/[_.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b([a-z])/g, (m) => m.toUpperCase());
+const engRate = (st) => {
+  const v = Number(st.views), parts = ["likes", "comments", "shares", "saves"].map((k) => st[k]);
+  if (!v || parts.some((x) => x == null || x === "")) return "";
+  return `${((parts.reduce((a, b) => a + Number(b), 0) / v) * 100).toFixed(1)}%`;
+};
 const COLS = {
   all: [["views", "Views"], ["reach", "Reach"], ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"]],
   reel: [["views", "Views"], ["reach", "Reach"], ["likes", "Likes"], ["comments", "Comments"], ["reposts", "Reposts"], ["shares", "Shares"], ["saves", "Saves"], ["avg_watch_s", "Avg watch"], ["skip_rate_pct", "Skip rate"], ["follows", "Follows"]],
@@ -123,7 +139,7 @@ export default function CampaignReport() {
   // All posts → har type ka apna hissa (Reels · Stories · Posts), apne columns ke saath — kabhi mila ke nahi
   const sections =
     kind === "all"
-      ? ["reel", "story", "feed"].map((kd) => ({ kd, list: shown.filter(({ p }) => kindOf(p) === kd), total: allRows.filter(({ p }) => kindOf(p) === kd).length })).filter((x) => x.total > 0)
+      ? ["reel", "story", "feed"].map((kd) => ({ kd, list: shown.filter(({ p }) => kindOf(p) === kd), total: allRows.filter(({ p }) => kindOf(p) === kd && !isHidden(p)).length })).filter((x) => x.list.length > 0)
       : [{ kd: kind, list: shown, total: allRows.length }];
 
   // ☑ tick wale columns — table aur CSV dono yahi use karte hain
@@ -165,7 +181,7 @@ export default function CampaignReport() {
         eNum += (+x.likes || 0) + (+x.comments || 0) + (+x.shares || 0) + (+x.saves || 0);
       }
     });
-    const of = (kd) => rows.flatMap((r) => (r.posts || []).filter((p) => kindOf(p) === kd).map((p) => p.stats || {}));
+    const of = (kd) => rows.flatMap((r) => (r.posts || []).filter((p) => kindOf(p) === kd && !isHidden(p)).map((p) => p.stats || {}));
     const reelV = sumOf(of("reel"), "views"),
       storyV = sumOf(of("story"), "views");
     tiles = [
@@ -182,12 +198,13 @@ export default function CampaignReport() {
       { value: eFol ? ((100 * eNum) / eFol).toFixed(1) + "%" : "—", label: "Engagement on followers" },
     ];
   } else if (kind !== "story") {
-    const ps = allRows.filter((x) => x.p).map((x) => x.p.stats || {});
+    const ps = allRows.filter((x) => x.p && !isHidden(x.p)).map((x) => x.p.stats || {});
     const views = sumOf(ps, "views"),
       reach = sumOf(ps, "reach");
     let eNum = 0,
       eFol = 0;
     allRows.forEach(({ r, p }) => {
+      if (isHidden(p)) return;
       const s = (p && p.stats) || {},
         f = +(r.creator || {}).followers || 0;
       if (p && f > 0 && (s.likes != null || s.comments != null)) {
@@ -204,7 +221,7 @@ export default function CampaignReport() {
       { value: w.length ? fmt("avg_watch_s", Math.round((10 * w.reduce((x, s) => x + +s.avg_watch_s, 0)) / w.length) / 10) : "—", label: "Average watch time", note: w.length ? cov(w.length, N) : "" },
     ];
   } else {
-    const ps = allRows.filter((x) => x.p).map((x) => x.p.stats || {});
+    const ps = allRows.filter((x) => x.p && !isHidden(x.p)).map((x) => x.p.stats || {});
     const views = sumOf(ps, "views"),
       inter = sumOf(ps, "interactions"),
       prof = sumOf(ps, "profile_visits"),
@@ -304,7 +321,7 @@ export default function CampaignReport() {
       rows.forEach((r) => {
         let n = 0;
         [...(r.posts || [])]
-          .filter((p) => kindOf(p) === kd)
+          .filter((p) => kindOf(p) === kd && !isHidden(p))
           .sort((x, y) => String(x.posted_at || "").localeCompare(String(y.posted_at || "")))
           .forEach((p) => list.push({ r, p, n: ++n }));
       });
@@ -332,7 +349,7 @@ export default function CampaignReport() {
           ...V("followers", cr.followers ?? ""),
           `${KIND_LABEL[kd]} ${n}`,
           ...V("post_link", p.permalink || ""),
-          ...V("posted_on", p.posted_at ? new Date(p.posted_at).toLocaleDateString("en-IN") : ""),
+          ...V("posted_on", postDate(p) ? new Date(postDate(p)).toLocaleDateString("en-IN") : ""),
           ...cols.map(([k]) => st[k] ?? ""),
           ...V("screenshot", st.screenshot_url || p.screenshot_url || ""),
           ...V("source", SRC_TXT(st)),
@@ -349,6 +366,81 @@ export default function CampaignReport() {
     }
     downloadFile(`${(c.name || "campaign").replace(/[^\w-]+/g, "_")}_report.csv`, out);
     show("Campaign report downloaded");
+  };
+
+  // ---- Client report: what the brand sees — summary on top, clean names, engagement rate, no internal columns,
+  //      posts taken out of the report left out. Views = Instagram's live count (as on the report page).
+  const downloadClient = () => {
+    const c = a.campaign || {};
+    const keep = (kd) => {
+      const list = [];
+      rows.forEach((r) => {
+        let n = 0;
+        [...(r.posts || [])]
+          .filter((p) => kindOf(p) === kd && !isHidden(p))
+          .sort((x, y) => String(x.posted_at || "").localeCompare(String(y.posted_at || "")))
+          .forEach((p) => list.push({ r, p, n: ++n }));
+      });
+      return list.sort((x, y) => (Number((y.p.stats || {}).views) || 0) - (Number((x.p.stats || {}).views) || 0));
+    };
+    const reels = keep("reel"), stories = keep("story"), feed = keep("feed");
+    const sum = (list, k) => list.reduce((acc, { p }) => acc + (Number((p.stats || {})[k]) || 0), 0);
+    const live = new Set([...reels, ...stories, ...feed].map(({ r }) => r.participation_id || r.invite_id));
+    const followers = [...live].reduce((acc, id) => {
+      const r = rows.find((x) => (x.participation_id || x.invite_id) === id);
+      return acc + (Number(((r || {}).creator || {}).followers) || 0);
+    }, 0);
+    const posts = [...reels, ...feed];
+    const eng = ["likes", "comments", "shares", "saves"].reduce((acc, k) => acc + sum(posts, k), 0);
+    const views = sum(posts, "views");
+    const rvc = ((rv.data || {}).creators || []);
+    const nG = rvc.filter((x) => (x.proofs || []).some((p) => p.kind === "google_review")).length;
+    const nD = rvc.filter((x) => (x.proofs || []).some((p) => p.kind === "district_review")).length;
+    const nm = (r) => niceName((r.creator || {}).name || handleOf(r));
+    const dates = [c.starts_on, c.ends_on].filter(Boolean).map((d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })).join(" – ");
+    const out = [[`${c.brand ? c.brand + " × Geek — " : ""}${c.name || "Campaign"}`], ["Campaign report by Geek Creative Agency"], ...(dates ? [[dates]] : []), [], ["SUMMARY"],
+      ["Creators live", live.size], ["Combined followers", followers]];
+    if (posts.length) out.push(["Reel / post views", views], ["Reach (accounts)", sum(posts, "reach")], ["Likes", sum(posts, "likes")], ["Comments", sum(posts, "comments")],
+      ["Shares", sum(posts, "shares")], ["Saves", sum(posts, "saves")], ["Engagement rate", views ? `${((eng / views) * 100).toFixed(1)}%` : ""]);
+    if (stories.length) out.push(["Story views", sum(stories, "views")], ["Story link clicks", sum(stories, "link_clicks")], ["Story sticker taps", sum(stories, "sticker_taps")]);
+    if (nG || nD) out.push(["Google reviews", nG], ["District reviews", nD]);
+    const tbl = (title, list, cols, linkLabel) => {
+      if (!list.length) return;
+      out.push([], [`${title} — ${list.length}`], ["Creator", "Instagram", "Followers", ...cols.map(([, l]) => l), linkLabel]);
+      list.forEach(({ r, p }) => {
+        const st = p.stats || {};
+        out.push([nm(r), handleOf(r) ? "@" + handleOf(r) : "", (r.creator || {}).followers ?? "",
+          ...cols.map(([k]) => (k === "_er" ? engRate(st) : st[k] ?? "")), p.permalink || ""]);
+      });
+    };
+    const postCols = [["views", "Views"], ["reach", "Reach"], ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"], ["_er", "Engagement rate"]];
+    tbl("REELS", reels, postCols, "Reel link");
+    tbl("POSTS", feed, postCols, "Post link");
+    tbl("STORIES", stories, [["views", "Views"], ["reach", "Reach"], ["interactions", "Interactions"], ["profile_visits", "Profile visits"], ["link_clicks", "Link clicks"], ["sticker_taps", "Sticker taps"]], "Story link");
+    const withRv = rvc.filter((x) => (x.proofs || []).some((p) => p.kind === "google_review" || p.kind === "district_review"));
+    if (withRv.length) {
+      const pickRv = (x, k) => (x.proofs || []).filter((p) => p.kind === k).map((p) => p.link || abs(p.url)).filter(Boolean).join(" ");
+      out.push([], [`REVIEWS — ${withRv.length}`], ["Creator", "Instagram", "Google review", "District review"]);
+      withRv.forEach((x) => out.push([niceName(x.name || x.handle), x.handle ? "@" + x.handle : "", pickRv(x, "google_review"), pickRv(x, "district_review")]));
+    }
+    out.push([], ["About the numbers"], ["Views are Instagram's live count; for collab posts this includes views from the brand's own audience."],
+      ["Reach, shares and saves come from each creator's Instagram insights. Engagement rate = (likes + comments + shares + saves) ÷ views."],
+      ["A blank cell means the creator's insights did not show that number."]);
+    downloadFile(`${(c.name || "campaign").replace(/[^\w-]+/g, "_")}_client_report.csv`, out);
+    show("Client report downloaded");
+  };
+
+  // take a post out of the report / put it back (nothing is deleted)
+  const [hideBusy, setHideBusy] = useState("");
+  const toggleHide = async (p, key) => {
+    const hide = !isHidden(p);
+    setHideBusy(key);
+    const args = p.kind === "campaign_post" ? { p_kind: "campaign_post", p_ref: p.post_id } : p.kind === "invite_post" ? { p_kind: "invite_post", p_ref: p.id } : { p_kind: "invite_link", p_invite: p.invite_id, p_link: p.permalink };
+    const { error: e } = await rpc("admin", "api.report_post_hide", { p_campaign: id, p_hidden: hide, ...args });
+    setHideBusy("");
+    if (e) return show(errText(e));
+    show(hide ? "Left out of the report" : "Added back to the report");
+    reload(true);
   };
 
   // ---- reviews chip ----
@@ -372,8 +464,11 @@ export default function CampaignReport() {
                 ☑ Columns <span>{sections.reduce((n, { kd, list }) => n + effCols(kd, list).length, 0) + det.length}</span> {colsOpen ? "▴" : "▾"}
               </button>
             )}
-            <button type="button" className="ga-btn ga-btn--primary" onClick={download} disabled={!rows.length}>
-              ⬇️ Download report
+            <button type="button" className="ga-btn ga-btn--ghost" onClick={download} disabled={!rows.length} title="Every column you ticked — for the team">
+              ⬇️ Team report
+            </button>
+            <button type="button" className="ga-btn ga-btn--primary" onClick={downloadClient} disabled={!rows.length} title="Summary + clean tables for the brand — no internal columns">
+              ⬇️ Client report
             </button>
           </div>
         }
@@ -568,7 +663,7 @@ export default function CampaignReport() {
                           const shot = s.screenshot_url || (p && p.screenshot_url);
                           const has = cols.some(([k]) => s[k] != null);
                           return (
-                            <tr key={key} className={p ? "" : "rp-miss"}>
+                            <tr key={key} className={!p ? "rp-miss" : isHidden(p) ? "rp-hid" : ""}>
                               <td className="rp-c1">
                                 {/* creators list jaisa: Instagram photo + naam + @handle (saada text — profile link sirf download mein) */}
                                 <div className="rp-who">
@@ -591,8 +686,9 @@ export default function CampaignReport() {
                                 ) : (
                                   KIND_LABEL[kd]
                                 )}
+                                {isHidden(p) && <small className="rp-hidtag">Left out of report</small>}
                               </td>
-                              {hasDet("posted_on") && <td>{p && p.posted_at ? new Date(p.posted_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—"}</td>}
+                              {hasDet("posted_on") && <td>{postDate(p) ? new Date(postDate(p)).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—"}</td>}
                               {cols.map(([k]) => (
                                 <td key={k} className="rp-n">{p ? fmt(k, s[k]) : ""}</td>
                               ))}
@@ -617,12 +713,22 @@ export default function CampaignReport() {
                                       📸 Add story
                                     </button>
                                   ) : null
-                                ) : canEdit(r, p) ? (
-                                  <button type="button" className="rp-ins" onClick={() => addNums(r, p)} title="Add the insights screenshot — the numbers fill in on their own">
-                                    {has ? "✏️ Update" : "📷 Add insights"}
-                                  </button>
                                 ) : (
-                                  <span className="rp-mute" title="No post link yet">—</span>
+                                  <span className="rp-cz__in">
+                                    {isHidden(p) ? null : canEdit(r, p) ? (
+                                      <button type="button" className="rp-ins" onClick={() => addNums(r, p)} title="Add the insights screenshot — the numbers fill in on their own">
+                                        {has ? "✏️ Update" : "📷 Add insights"}
+                                      </button>
+                                    ) : (
+                                      <span className="rp-mute" title="No post link yet">—</span>
+                                    )}
+                                    {p.kind && (
+                                      <button type="button" className="rp-hidbtn" onClick={() => toggleHide(p, key)} disabled={hideBusy === key}
+                                        title={isHidden(p) ? "Count this post in the report again" : "Take this post out of the report (nothing is deleted)"}>
+                                        {hideBusy === key ? "…" : isHidden(p) ? "↩ Add back" : "Leave out"}
+                                      </button>
+                                    )}
+                                  </span>
                                 )}
                               </td>
                             </tr>
@@ -641,7 +747,15 @@ export default function CampaignReport() {
       {askEl}
 
       <style>{`
-        .rp-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+        .rp-acts { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; justify-content: flex-end; }
+        .rp-acts .ga-btn { white-space: nowrap; }
+        .rp-hid td { color: #a7abc0; }
+        .rp-hid td a, .rp-hid td b { color: #a7abc0; }
+        .rp-hid img, .rp-hid .rp-av { opacity: .45; }
+        .rp-hidtag { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: #b45309; }
+        .rp-cz__in { display: inline-flex; align-items: center; gap: 8px; }
+        .rp-hidbtn { border: 0; background: none; padding: 0; font-size: 12px; font-weight: 700; color: var(--ad-muted); cursor: pointer; white-space: nowrap; }
+        .rp-hidbtn:hover { color: #b45309; }
         .rp-colbtn span { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: #efedff; color: #6657e9; font-size: 11px; }
         .rp-colbtn.is-on { border-color: #6657e9; color: #3b2fc4; }
         .rp-pick { margin: -4px 0 16px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--ad-line-2); background: #fafbff; }
