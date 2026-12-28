@@ -385,7 +385,14 @@ export default function CampaignReport() {
           if (v == null || v === "" || isNaN(Number(v))) return;
           stats[k] = (stats[k] || 0) + Number(v);
         }));
-        list.push({ r, n: ps.length, p: { stats, permalink: ps.map((p) => p.permalink).filter(Boolean).join(" | ") } });
+        let permalink = ps.map((p) => p.permalink).filter(Boolean).join(" | ");
+        // no link on the post itself → use an Instagram link the creator gave as proof for this kind (e.g. a story highlight)
+        if (!permalink) {
+          const h = String(handleOf(r) || "").toLowerCase();
+          const pr = (((rv.data || {}).creators || []).find((x) => String(x.handle || "").toLowerCase() === h) || {}).proofs || [];
+          permalink = pr.filter((x) => x.kind === kd && /instagram\.com\//i.test(x.link || "")).map((x) => x.link).join(" | ");
+        }
+        list.push({ r, n: ps.length, p: { stats, permalink } });
       });
       return list.sort((x, y) => (Number((y.p.stats || {}).views) || 0) - (Number((x.p.stats || {}).views) || 0));
     };
