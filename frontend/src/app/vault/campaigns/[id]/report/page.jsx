@@ -381,6 +381,8 @@ export default function CampaignReport() {
           .sort((x, y) => String(x.posted_at || "").localeCompare(String(y.posted_at || "")))
           .forEach((p) => list.push({ r, p, n: ++n }));
       });
+      const many = new Set(list.filter((x) => x.n > 1).map((x) => x.r.participation_id || x.r.invite_id));
+      list.forEach((x) => (x.label = many.has(x.r.participation_id || x.r.invite_id) ? `${KIND_LABEL[kd]} ${x.n}` : KIND_LABEL[kd]));
       return list.sort((x, y) => (Number((y.p.stats || {}).views) || 0) - (Number((x.p.stats || {}).views) || 0));
     };
     const reels = keep("reel"), stories = keep("story"), feed = keep("feed");
@@ -406,10 +408,11 @@ export default function CampaignReport() {
     if (nG || nD) out.push(["Google reviews", nG], ["District reviews", nD]);
     const tbl = (title, list, cols, linkLabel) => {
       if (!list.length) return;
-      out.push([], [`${title} — ${list.length}`], ["Creator", "Instagram", "Followers", ...cols.map(([, l]) => l), linkLabel]);
-      list.forEach(({ r, p }) => {
+      const people = new Set(list.map((x) => x.r.participation_id || x.r.invite_id)).size;
+      out.push([], [`${title} — ${list.length}${people !== list.length ? ` (${people} creators)` : ""}`], ["Creator", "Instagram", "Followers", "Post", ...cols.map(([, l]) => l), linkLabel]);
+      list.forEach(({ r, p, label }) => {
         const st = p.stats || {};
-        out.push([nm(r), handleOf(r) ? "@" + handleOf(r) : "", (r.creator || {}).followers ?? "",
+        out.push([nm(r), handleOf(r) ? "@" + handleOf(r) : "", (r.creator || {}).followers ?? "", label,
           ...cols.map(([k]) => (k === "_er" ? engRate(st) : st[k] ?? "")), p.permalink || ""]);
       });
     };
