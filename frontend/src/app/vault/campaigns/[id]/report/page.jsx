@@ -43,6 +43,161 @@ const engRate = (st) => {
   if (!v || parts.some((x) => x == null || x === "")) return "";
   return `${((parts.reduce((a, b) => a + Number(b), 0) / v) * 100).toFixed(1)}%`;
 };
+// ---- one-page client PDF (hand-written PDF, standard Helvetica fonts — no extra package) ----
+const HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const HELVB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+const WIN = { "×": [0xd7, 584], "·": [0xb7, 278], "—": [0x97, 1000], "–": [0x96, 556], "÷": [0xf7, 584], "’": [0x92, 222], "‘": [0x91, 222], "“": [0x93, 333], "”": [0x94, 333], "•": [0x95, 350], "…": [0x85, 1000] };
+const pdfChars = (s) => [...String(s ?? "")].map((ch) => {
+  const c = ch.charCodeAt(0);
+  if (c >= 32 && c <= 126) return [c, null];
+  if (WIN[ch]) return WIN[ch];
+  if (c >= 0xa0 && c <= 0xff) return [c, 556];
+  return null;
+}).filter(Boolean);
+const pdfWidth = (s, size, bold) => pdfChars(s).reduce((a, [c, w]) => a + (w ?? (bold ? HELVB : HELV)[c - 32]), 0) * size / 1000;
+const pdfStr = (s) => "(" + pdfChars(s).map(([c]) => (c === 40 || c === 41 || c === 92 ? "\\" + String.fromCharCode(c) : String.fromCharCode(c))).join("") + ")";
+const pdfFit = (s, size, bold, maxW) => {
+  let t = String(s ?? "");
+  if (pdfWidth(t, size, bold) <= maxW) return t;
+  while (t.length > 1 && pdfWidth(t + "…", size, bold) > maxW) t = t.slice(0, -1);
+  return t.trimEnd() + "…";
+};
+const hex = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ");
+function makePdf() {
+  const H = 842, ops = [], links = [];
+  const api = {
+    rect(x, y, w, h, fill) { ops.push(`${hex(fill)} rg ${x} ${H - y - h} ${w} ${h} re f`); },
+    line(x1, y1, x2, y2, color = "#e3e5ee", lw = 0.8) { ops.push(`${hex(color)} RG ${lw} w ${x1} ${H - y1} m ${x2} ${H - y2} l S`); },
+    text(x, y, s, { size = 10, bold = false, color = "#1d1f2b", align = "left", maxW } = {}) {
+      const t = maxW ? pdfFit(s, size, bold, maxW) : String(s ?? "");
+      const w = pdfWidth(t, size, bold);
+      const xx = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
+      ops.push(`BT /${bold ? "F2" : "F1"} ${size} Tf ${hex(color)} rg ${xx.toFixed(2)} ${(H - y).toFixed(2)} Td ${pdfStr(t)} Tj ET`);
+      return w;
+    },
+    // words: [{t, b}] — wraps mixed bold/regular words inside maxW; returns the y after the last line
+    para(x, y, words, { size = 9.5, lh = 13.5, maxW = 500, color = "#2d3040" } = {}) {
+      const sp = (b) => pdfWidth(" ", size, b);
+      let cx = x, cy = y;
+      words.forEach(({ t, b }) => {
+        const w = pdfWidth(t, size, b);
+        if (cx > x && cx + w > x + maxW) { cx = x; cy += lh; }
+        api.text(cx, cy, t, { size, bold: b, color });
+        cx += w + sp(b);
+      });
+      return cy + lh;
+    },
+    link(x, y, w, h, url) { if (url) links.push([x, H - y - h, x + w, H - y, url]); },
+    blob() {
+      const content = ops.join("\n");
+      const objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R${links.length ? ` /Annots [${links.map((_, i) => `${7 + i} 0 R`).join(" ")}]` : ""} >>`,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+        `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+        ...links.map(([a, b, c, d, u]) => `<< /Type /Annot /Subtype /Link /Rect [${a.toFixed(1)} ${b.toFixed(1)} ${c.toFixed(1)} ${d.toFixed(1)}] /Border [0 0 0] /A << /S /URI /URI ${pdfStr(u)} >> >>`),
+      ];
+      let out = "%PDF-1.4\n";
+      const offs = objs.map((o, i) => { const at = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+      const xref = out.length;
+      out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("")}`;
+      out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+      const bytes = new Uint8Array(out.length);
+      for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+      return new Blob([bytes], { type: "application/pdf" });
+    },
+  };
+  return api;
+}
+const inr = (n) => Number(n || 0).toLocaleString("en-IN");
+const lakh = (n) => (n >= 100000 ? `${(n / 100000).toFixed(1)} lakh` : inr(n));
+const words = (s, b = false) => String(s).split(/\s+/).filter(Boolean).map((t) => ({ t, b }));
+
+// d = { title, dates, brand, live, followers, views, reach, reachFrom, eng, er, shares, saves, storyViews, nStories, linkClicks, stickerTaps, nG, nD, top: [{name, followers, views, reach, er, link}], highEr: [{name, er}] }
+function onePagePdf(d) {
+  const P = makePdf(), L = 40, W = 515, ink = "#1d1f2b", mute = "#6b7080", accent = "#4f46e5", soft = "#f4f5fa";
+  P.rect(0, 0, 595, 6, accent);
+  P.text(L, 50, d.title, { size: 18, bold: true, color: ink, maxW: W });
+  P.text(L, 68, ["Campaign report by Geek Creative Agency", d.dates].filter(Boolean).join("  ·  "), { size: 9.5, color: mute, maxW: W });
+  P.line(L, 82, L + W, 82);
+
+  const tiles = [
+    ["Creators live", inr(d.live), ""],
+    ["Combined followers", lakh(d.followers), ""],
+    ["Reel views", d.views ? inr(d.views) : "—", ""],
+    ["Accounts reached", d.reach ? inr(d.reach) : "—", d.reach && d.reachFrom && d.reachFrom < d.live ? `reels · ${d.reachFrom} of ${d.live} creators shared` : "reels"],
+    ["Engagement rate", d.er || "—", d.eng ? `${inr(d.eng)} engagements` : ""],
+    ["Shares · Saves", `${inr(d.shares)} · ${inr(d.saves)}`, ""],
+    ["Story views", d.storyViews ? inr(d.storyViews) : "—", d.nStories ? `across ${d.nStories} stories` : ""],
+    ["Reviews", `${d.nG || 0} · ${d.nD || 0}`, "Google · District"],
+  ];
+  const tw = (W - 30) / 4, th = 60;
+  tiles.forEach(([lab, val, note], i) => {
+    const x = L + (i % 4) * (tw + 10), y = 96 + Math.floor(i / 4) * (th + 10);
+    P.rect(x, y, tw, th, soft);
+    P.text(x + 10, y + 16, lab, { size: 8, color: mute, maxW: tw - 20 });
+    P.text(x + 10, y + 37, val, { size: 15, bold: true, color: ink, maxW: tw - 20 });
+    if (note) P.text(x + 10, y + 51, note, { size: 6.8, color: mute, maxW: tw - 20 });
+  });
+
+  let y = 252;
+  P.text(L, y, "Key takeaways", { size: 12, bold: true, color: ink });
+  y += 20;
+  const tk = [];
+  if (d.top.length >= 2 && d.views) {
+    const a = d.top[0], b = d.top[1], pct = Math.round(((a.views + b.views) / d.views) * 100);
+    tk.push([`${a.name} and ${b.name} led the campaign.`, `Their reels (${inr(a.views)} and ${inr(b.views)} views) delivered ${pct}% of all reel views.`]);
+  }
+  if (d.shares + d.saves > 0) tk.push(["People shared and saved, not just liked.", `${inr(d.shares)} shares and ${inr(d.saves)} saves show the audience passing ${d.brand} on and keeping it for later.`]);
+  if (d.highEr.length) tk.push(["Strong engagement from smaller creators.", `${d.highEr.map((x) => `${x.name} (${x.er})`).join(", ")} beat the ${d.er} campaign rate.`]);
+  if (d.linkClicks + d.stickerTaps > 0) tk.push([`Stories sent people to ${d.brand}.`, `${inr(d.linkClicks)} link clicks and ${inr(d.stickerTaps)} sticker taps came from creator stories.`]);
+  if (d.nG || d.nD) tk.push(["Social proof is live.", `${[d.nG ? `${d.nG} Google reviews` : "", d.nD ? `${d.nD} District reviews` : ""].filter(Boolean).join(" and ")} now sit on ${d.brand}'s listings.`]);
+  tk.slice(0, 5).forEach(([lead, rest]) => {
+    P.text(L + 2, y, "•", { size: 10, color: accent });
+    y = P.para(L + 14, y, [...words(lead, true), ...words(rest)], { maxW: W - 14 }) + 3;
+  });
+
+  if (d.top.length) {
+    y += 14;
+    P.text(L, y, `Top ${d.top.length} reels`, { size: 12, bold: true, color: ink });
+    y += 12;
+    const cols = [["#", 22, "left"], ["Creator", 213, "left"], ["Followers", 70, "right"], ["Views", 70, "right"], ["Reach", 70, "right"], ["Eng. rate", 70, "right"]];
+    P.rect(L, y, W, 20, soft);
+    let x = L + 8;
+    cols.forEach(([h, w, al]) => { P.text(al === "right" ? x + w - 16 : x, y + 13.5, h, { size: 8, bold: true, color: mute, align: al }); x += w; });
+    y += 20;
+    d.top.forEach((r, i) => {
+      x = L + 8;
+      const cells = [String(i + 1), r.name, inr(r.followers), inr(r.views), r.reach ? inr(r.reach) : "—", r.er || "—"];
+      cells.forEach((v, j) => {
+        const [, w, al] = cols[j];
+        const isName = j === 1;
+        const wd = P.text(al === "right" ? x + w - 16 : x, y + 14, v, { size: 9, bold: isName, color: isName && r.link ? accent : ink, align: al, maxW: isName ? w - 12 : w });
+        if (isName && r.link) P.link(x, y + 4, wd, 13, r.link);
+        x += w;
+      });
+      P.line(L, y + 21, L + W, y + 21);
+      y += 21;
+    });
+  }
+
+  y += 24;
+  P.text(L, y, "About the numbers", { size: 9.5, bold: true, color: ink });
+  y += 15;
+  [
+    "Views are Instagram's live count; for collab posts this includes views from the brand's own audience.",
+    "Reach, shares and saves come from each creator's Instagram insights. Engagement rate = (likes + comments + shares + saves) ÷ views.",
+    "Creator-wise numbers, links and reviews are in the attached sheet.",
+  ].forEach((s) => { y = P.para(L, y, words(s), { size: 8.2, lh: 11.5, maxW: W, color: mute }); });
+
+  P.line(L, 806, L + W, 806);
+  P.text(L, 820, "Geek Creative Agency", { size: 8, bold: true, color: mute });
+  P.text(L + W, 820, new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }), { size: 8, color: mute, align: "right" });
+  return P.blob();
+}
+
 const COLS = {
   all: [["views", "Views"], ["reach", "Reach"], ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"]],
   reel: [["views", "Views"], ["reach", "Reach"], ["likes", "Likes"], ["comments", "Comments"], ["reposts", "Reposts"], ["shares", "Shares"], ["saves", "Saves"], ["avg_watch_s", "Avg watch"], ["skip_rate_pct", "Skip rate"], ["follows", "Follows"]],
@@ -390,7 +545,10 @@ export default function CampaignReport() {
         if (!permalink) {
           const h = String(handleOf(r) || "").toLowerCase();
           const pr = (((rv.data || {}).creators || []).find((x) => String(x.handle || "").toLowerCase() === h) || {}).proofs || [];
-          permalink = pr.filter((x) => x.kind === kd && /instagram\.com\//i.test(x.link || "")).map((x) => x.link).join(" | ");
+          // never reuse a link that already belongs to one of this creator's posts (e.g. a post left out of the report)
+          const norm = (u) => String(u || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").split(/[?#]/)[0].replace(/\/+$/, "");
+          const taken = new Set((r.posts || []).map((x) => norm(x.permalink)).filter(Boolean));
+          permalink = pr.filter((x) => x.kind === kd && /instagram\.com\//i.test(x.link || "") && !taken.has(norm(x.link))).map((x) => x.link).join(" | ");
         }
         list.push({ r, n: ps.length, p: { stats, permalink } });
       });
@@ -442,8 +600,31 @@ export default function CampaignReport() {
     out.push([], ["About the numbers"], ["Views are Instagram's live count; for collab posts this includes views from the brand's own audience."],
       ["Reach, shares and saves come from each creator's Instagram insights. Engagement rate = (likes + comments + shares + saves) ÷ views."],
       ["Where a creator posted more than one story or reel, their numbers are added together in one row."]);
-    downloadFile(`${(c.name || "campaign").replace(/[^\w-]+/g, "_")}_client_report.csv`, out);
-    show("Client report downloaded");
+    const base = (c.name || "campaign").replace(/[^\w-]+/g, "_");
+    downloadFile(`${base}_client_report.csv`, out);
+    // the one-page PDF goes with the sheet, made from the same numbers
+    const erOf = (st) => engRate(st);
+    const fol = (r) => Number((r.creator || {}).followers) || 0;
+    const campEr = views ? `${((eng / views) * 100).toFixed(1)}%` : "";
+    const ranked = [...reels, ...feed].sort((x, y) => (Number(y.p.stats.views) || 0) - (Number(x.p.stats.views) || 0));
+    const top = ranked.slice(0, 10).map(({ r, p }) => ({ name: nm(r), followers: fol(r), views: Number(p.stats.views) || 0, reach: Number(p.stats.reach) || 0, er: erOf(p.stats), link: String(p.permalink || "").split(" | ")[0] }));
+    const campErN = views ? eng / views : 0;
+    const highEr = [...reels, ...feed]
+      .map(({ r, p }) => ({ name: nm(r), er: erOf(p.stats), n: parseFloat(erOf(p.stats)) || 0, f: fol(r) }))
+      .filter((x) => x.er && x.n / 100 > campErN && x.f < followers / Math.max(live.size, 1))
+      .sort((a, b) => b.n - a.n).slice(0, 3);
+    const pdf = onePagePdf({
+      title: out[0][0], dates, brand: c.brand || "the brand", live: live.size, followers, views, reach: sum(posts, "reach"),
+      reachFrom: posts.filter(({ p }) => Number(p.stats.reach) > 0).length, eng, er: campEr, shares: sum(posts, "shares"), saves: sum(posts, "saves"),
+      storyViews: sum(stories, "views"), nStories: stories.reduce((a, x) => a + x.n, 0), linkClicks: sum(stories, "link_clicks"), stickerTaps: sum(stories, "sticker_taps"),
+      nG, nD, top, highEr,
+    });
+    setTimeout(() => {
+      const u = URL.createObjectURL(pdf), a = document.createElement("a");
+      a.href = u; a.download = `${base}_one_page_report.pdf`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 4000);
+    }, 600);
+    show("Client report downloaded — sheet + one-page PDF");
   };
 
   // take a post out of the report / put it back (nothing is deleted)
@@ -483,7 +664,7 @@ export default function CampaignReport() {
             <button type="button" className="ga-btn ga-btn--ghost" onClick={download} disabled={!rows.length} title="Every column you ticked — for the team">
               ⬇️ Team report
             </button>
-            <button type="button" className="ga-btn ga-btn--primary" onClick={downloadClient} disabled={!rows.length} title="Summary + clean tables for the brand — no internal columns">
+            <button type="button" className="ga-btn ga-btn--primary" onClick={downloadClient} disabled={!rows.length} title="Clean sheet + one-page PDF for the brand — no internal columns">
               ⬇️ Client report
             </button>
           </div>
