@@ -204,7 +204,7 @@ export default function AdminShell({ children, wide = false }) {
   const { data: tsk } = useRpc("admin", "api.ops_tasks", { p_state: "open", p_limit: 1 }, { skip: !known || !isMgr, refreshMs: 120000 });
   const myTasks = Number(tsk?.mine) || 0;
   const badge = (it) => {
-    const n = it.count === "issues" ? Number(iss?.new) || 0 : it.count === "tasks" ? Number(tsk?.open) || 0 : Number(counts?.[it.count]) || 0;
+    const n = it.count === "issues" ? Number(iss?.new) || 0 : it.count === "tasks" ? (Number(tsk?.open) || 0) + (Number(tsk?.sheet_open) || 0) : Number(counts?.[it.count]) || 0;
     return it.count && n ? (n > 99 ? "99+" : n) : null;
   };
   const first = (me?.name || "").split(" ")[0] || "there";
