@@ -372,17 +372,21 @@ export default function CampaignReport() {
   //      posts taken out of the report left out. Views = Instagram's live count (as on the report page).
   const downloadClient = () => {
     const c = a.campaign || {};
+    // one row per creator: if a creator made 2+ posts of a kind, their numbers are added up into that one row
     const keep = (kd) => {
       const list = [];
       rows.forEach((r) => {
-        let n = 0;
-        [...(r.posts || [])]
+        const ps = [...(r.posts || [])]
           .filter((p) => kindOf(p) === kd && !isHidden(p))
-          .sort((x, y) => String(x.posted_at || "").localeCompare(String(y.posted_at || "")))
-          .forEach((p) => list.push({ r, p, n: ++n }));
+          .sort((x, y) => String(x.posted_at || "").localeCompare(String(y.posted_at || "")));
+        if (!ps.length) return;
+        const stats = {};
+        ps.forEach((p) => Object.entries(p.stats || {}).forEach(([k, v]) => {
+          if (v == null || v === "" || isNaN(Number(v))) return;
+          stats[k] = (stats[k] || 0) + Number(v);
+        }));
+        list.push({ r, n: ps.length, p: { stats, permalink: ps.map((p) => p.permalink).filter(Boolean).join(" | ") } });
       });
-      const many = new Set(list.filter((x) => x.n > 1).map((x) => x.r.participation_id || x.r.invite_id));
-      list.forEach((x) => (x.label = many.has(x.r.participation_id || x.r.invite_id) ? `${KIND_LABEL[kd]} ${x.n}` : KIND_LABEL[kd]));
       return list.sort((x, y) => (Number((y.p.stats || {}).views) || 0) - (Number((x.p.stats || {}).views) || 0));
     };
     const reels = keep("reel"), stories = keep("story"), feed = keep("feed");
@@ -408,11 +412,13 @@ export default function CampaignReport() {
     if (nG || nD) out.push(["Google reviews", nG], ["District reviews", nD]);
     const tbl = (title, list, cols, linkLabel) => {
       if (!list.length) return;
-      const people = new Set(list.map((x) => x.r.participation_id || x.r.invite_id)).size;
-      out.push([], [`${title} — ${list.length}${people !== list.length ? ` (${people} creators)` : ""}`], ["Creator", "Instagram", "Followers", "Post", ...cols.map(([, l]) => l), linkLabel]);
-      list.forEach(({ r, p, label }) => {
+      const total = list.reduce((acc, x) => acc + x.n, 0);
+      const many = total !== list.length;
+      out.push([], [`${title} — ${list.length} creators${many ? `, ${total} ${title.toLowerCase()}` : ""}`],
+        ["Creator", "Instagram", "Followers", ...(many ? [`No. of ${title.toLowerCase()}`] : []), ...cols.map(([, l]) => l), linkLabel]);
+      list.forEach(({ r, p, n }) => {
         const st = p.stats || {};
-        out.push([nm(r), handleOf(r) ? "@" + handleOf(r) : "", (r.creator || {}).followers ?? "", label,
+        out.push([nm(r), handleOf(r) ? "@" + handleOf(r) : "", (r.creator || {}).followers ?? "", ...(many ? [n] : []),
           ...cols.map(([k]) => (k === "_er" ? engRate(st) : st[k] ?? "")), p.permalink || ""]);
       });
     };
@@ -428,7 +434,7 @@ export default function CampaignReport() {
     }
     out.push([], ["About the numbers"], ["Views are Instagram's live count; for collab posts this includes views from the brand's own audience."],
       ["Reach, shares and saves come from each creator's Instagram insights. Engagement rate = (likes + comments + shares + saves) ÷ views."],
-      ["A blank cell means the creator's insights did not show that number."]);
+      ["Where a creator posted more than one story or reel, their numbers are added together in one row."]);
     downloadFile(`${(c.name || "campaign").replace(/[^\w-]+/g, "_")}_client_report.csv`, out);
     show("Client report downloaded");
   };
