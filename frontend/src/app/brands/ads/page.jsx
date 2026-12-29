@@ -123,7 +123,7 @@ function Overview({ me }) {
                             <Link href={`/brands/ads/campaign?id=${c.id}`} className="ao-name">
                               {c.name}
                             </Link>
-                            <span className={`ad-pill ${sc}`}>{sl}</span>
+                            <span className={`mta-pill ${sc}`}>{sl}</span>
                           </td>
                           <td>{OBJ_LABEL[c.objective] || String(c.objective || "").replace(/OUTCOME_|_/g, " ").toLowerCase()}</td>
                           <td>{c.daily_budget ? `${adMoney(c.daily_budget, cur)}/day` : c.lifetime_budget ? `${adMoney(c.lifetime_budget, cur)} total` : "—"}</td>

@@ -79,17 +79,17 @@ function Creative({ me }) {
       <NewSteps at="creative" />
       <div className="ncr">
         <div>
-          <div className="br-card ad-sec">
+          <div className="br-card mta-sec">
             <h3>Format</h3>
-            <div className="ad-pick">
+            <div className="mta-pick">
               {[["image", "Single image", ImageIcon], ["video", "Video (e.g. a creator's UGC video)", Film], ["carousel", "Carousel (2–10 images)", Layers]].map(([k, l, I]) => (
-                <button key={k} type="button" className={`ad-opt ${c.format === k ? "is-on" : ""}`} onClick={() => setC({ format: k })}>
+                <button key={k} type="button" className={`mta-opt ${c.format === k ? "is-on" : ""}`} onClick={() => setC({ format: k })}>
                   <b><I size={14} /> {l}</b>
                 </button>
               ))}
             </div>
           </div>
-          <div className="br-card ad-sec">
+          <div className="br-card mta-sec">
             <h3>Media</h3>
             {c.format === "image" && (
               <label className="ncr-drop">
@@ -140,34 +140,34 @@ function Creative({ me }) {
                 {cards.length < 10 && <button type="button" className="br-btn br-btn--soft" onClick={() => setC({ cards: [...cards, {}] })}>+ Add card</button>}
               </div>
             )}
-            {err && <p className="ad-err">{err}</p>}
+            {err && <p className="mta-err">{err}</p>}
           </div>
-          <div className="br-card ad-sec">
+          <div className="br-card mta-sec">
             <h3>Text &amp; link</h3>
-            <label className="ad-field">
+            <label className="mta-field">
               <span className="br-label">Primary text</span>
               <textarea className="br-input" rows={4} maxLength={2000} value={c.primary_text} placeholder="Tell people what your ad is about" onChange={(e) => setC({ primary_text: e.target.value })} />
             </label>
-            <div className="ad-row">
-              <label className="ad-field">
+            <div className="mta-row">
+              <label className="mta-field">
                 <span className="br-label">Headline</span>
                 <input className="br-input" maxLength={255} value={c.headline} onChange={(e) => setC({ headline: e.target.value })} placeholder="e.g. Flat 30% off this week" />
               </label>
-              <label className="ad-field">
+              <label className="mta-field">
                 <span className="br-label">Description (optional)</span>
                 <input className="br-input" maxLength={255} value={c.description} onChange={(e) => setC({ description: e.target.value })} />
               </label>
             </div>
-            <div className="ad-row">
-              <label className="ad-field">
+            <div className="mta-row">
+              <label className="mta-field">
                 <span className="br-label">Website link</span>
                 <input className="br-input" value={c.link} onChange={(e) => setC({ link: e.target.value })} placeholder="https://yourbrand.com/offer" />
               </label>
-              <label className="ad-field">
+              <label className="mta-field">
                 <span className="br-label">Display link (optional)</span>
                 <input className="br-input" value={c.display_link} onChange={(e) => setC({ display_link: e.target.value })} placeholder="yourbrand.com" />
               </label>
-              <label className="ad-field">
+              <label className="mta-field">
                 <span className="br-label">Button</span>
                 <select className="br-input" value={c.cta} onChange={(e) => setC({ cta: e.target.value })}>
                   {CTA_LIST.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -189,10 +189,10 @@ function Creative({ me }) {
               <em>{(CTA_LIST.find((x) => x[0] === c.cta) || [0, "Learn more"])[1]}</em>
             </div>
           </div>
-          <p className="ad-hint">How it looks can differ a little on each placement.</p>
+          <p className="mta-hint">How it looks can differ a little on each placement.</p>
         </aside>
       </div>
-      <div className="ad-nav">
+      <div className="mta-nav">
         <Link href="/brands/ads/new/placements" className="br-btn br-btn--ghost">← Back</Link>
         <Link href="/brands/ads/new/review" className={`br-btn br-btn--primary ${ok ? "" : "is-disabled"}`} onClick={(e) => { if (!ok) { e.preventDefault(); window.alert(okMedia ? "Add your website link (https://…)." : "Add your image / video first."); } }}>Next: Review →</Link>
       </div>
@@ -251,7 +251,7 @@ function CreatorVideos({ onPick, busy }) {
         {(camps.list || []).map((x) => <option key={x.id || x.campaign_id} value={x.id || x.campaign_id}>{x.name || x.title}</option>)}
       </select>
       {rows.loading && <BrLoading rows={1} />}
-      {cid && !rows.loading && !rows.list.length && <p className="ad-hint">No creator videos in this campaign yet.</p>}
+      {cid && !rows.loading && !rows.list.length && <p className="mta-hint">No creator videos in this campaign yet.</p>}
       {rows.list.map((x, i) => (
         <div key={i} className="cv-row">
           <span><b>{x.name}</b><small>{x.handle ? `@${String(x.handle).replace(/^@/, "")} · ` : ""}{x.status}</small></span>
@@ -259,7 +259,7 @@ function CreatorVideos({ onPick, busy }) {
           <button type="button" className="br-btn br-btn--primary br-btn--sm" disabled={busy} onClick={() => onPick(x.url)}>Use this video</button>
         </div>
       ))}
-      <p className="ad-hint">The creator&apos;s Drive file must be shared as &quot;Anyone with the link&quot; for Meta to read it.</p>
+      <p className="mta-hint">The creator&apos;s Drive file must be shared as &quot;Anyone with the link&quot; for Meta to read it.</p>
       <style>{`
         .cv { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
         .cv-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--br-border); border-radius: 12px; }

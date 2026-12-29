@@ -43,9 +43,9 @@ function Setup({ me, reload }) {
   return (
     <>
       {S && !edit && (
-        <div className="br-card ad-sec">
+        <div className="br-card mta-sec">
           <h3>Connected</h3>
-          <p className="ad-hint">
+          <p className="mta-hint">
             Connected by <b>{S.connected_by_name || "your team"}</b>
             {S.updated_at ? ` · last changed ${new Date(S.updated_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : ""}. Meta charges your ad account&apos;s own payment method — Bounty never touches ad money.
           </p>
@@ -63,13 +63,13 @@ function Setup({ me, reload }) {
               )}
             </div>
           )}
-          {err && <p className="ad-err">{err}</p>}
+          {err && <p className="mta-err">{err}</p>}
         </div>
       )}
       {edit && me.can_write && (
-        <div className="br-card ad-sec">
+        <div className="br-card mta-sec">
           <h3>{S ? "Change your ad account" : "Connect Facebook & Instagram"}</h3>
-          <p className="ad-hint">
+          <p className="mta-hint">
             Log in with the Facebook account that manages your brand&apos;s ad account and Page. Allow every permission Facebook asks for — then pick what your ads run from. Your teammates with Ads access use this connection too.
           </p>
           {!me.fb_linked ? (
@@ -77,15 +77,15 @@ function Setup({ me, reload }) {
               <button type="button" className="br-btn br-btn--primary as-fb" disabled={busy === "fb"} onClick={connect}>
                 <Facebook size={15} /> {busy === "fb" ? "Opening Facebook…" : "Continue with Facebook"}
               </button>
-              {err && <p className="ad-err">{err}</p>}
+              {err && <p className="mta-err">{err}</p>}
             </>
           ) : (
             <Pickers me={me} onSaved={(m) => { setMsg("Ads setup saved"); setEdit(false); reload(); }} onCancel={S ? () => setEdit(false) : null} onReconnect={connect} />
           )}
         </div>
       )}
-      {msg && <p className="ad-ok">{msg}</p>}
-      {!me.can_write && !S && <p className="ad-err">This login can only view Ads — ask your admin to finish the setup.</p>}
+      {msg && <p className="mta-ok">{msg}</p>}
+      {!me.can_write && !S && <p className="mta-err">This login can only view Ads — ask your admin to finish the setup.</p>}
       <style>{`
         .as-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
         .as-item { display: grid; grid-template-columns: 22px 1fr; column-gap: 8px; row-gap: 3px; padding: 16px; border-radius: 14px; border: 1px solid var(--br-border); background: #fcfcfe; }
@@ -119,7 +119,7 @@ function Pickers({ me, onSaved, onCancel, onReconnect }) {
   if (a.error)
     return (
       <>
-        <p className="ad-err">{a.error.message}</p>
+        <p className="mta-err">{a.error.message}</p>
         <button type="button" className="br-btn br-btn--primary" style={{ marginTop: 12 }} onClick={onReconnect}><Facebook size={14} /> Connect Facebook again</button>
       </>
     );
@@ -135,10 +135,10 @@ function Pickers({ me, onSaved, onCancel, onReconnect }) {
   };
   return (
     <>
-      {!accounts.length && <p className="ad-err">Facebook didn&apos;t share any ad account. Make sure this Facebook account is an admin / advertiser of your brand&apos;s ad account, then connect again and allow all ad accounts.</p>}
-      {!pages.length && <p className="ad-err">Facebook didn&apos;t share any Page. Connect again and allow your brand&apos;s Page.</p>}
-      <div className="ad-row" style={{ marginTop: 6 }}>
-        <label className="ad-field">
+      {!accounts.length && <p className="mta-err">Facebook didn&apos;t share any ad account. Make sure this Facebook account is an admin / advertiser of your brand&apos;s ad account, then connect again and allow all ad accounts.</p>}
+      {!pages.length && <p className="mta-err">Facebook didn&apos;t share any Page. Connect again and allow your brand&apos;s Page.</p>}
+      <div className="mta-row" style={{ marginTop: 6 }}>
+        <label className="mta-field">
           <span className="br-label">Ad account</span>
           <select className="br-input" value={sel.account_id} onChange={(e) => setSel({ ...sel, account_id: e.target.value, pixel_id: "" })}>
             <option value="">Choose…</option>
@@ -149,7 +149,7 @@ function Pickers({ me, onSaved, onCancel, onReconnect }) {
             ))}
           </select>
         </label>
-        <label className="ad-field">
+        <label className="mta-field">
           <span className="br-label">Facebook Page (your ads show from this Page)</span>
           <select className="br-input" value={sel.page_id} onChange={(e) => setSel({ ...sel, page_id: e.target.value })}>
             <option value="">Choose…</option>
@@ -159,8 +159,8 @@ function Pickers({ me, onSaved, onCancel, onReconnect }) {
           </select>
         </label>
       </div>
-      <div className="ad-row">
-        <label className="ad-field">
+      <div className="mta-row">
+        <label className="mta-field">
           <span className="br-label">Instagram account</span>
           {page && page.instagram ? (
             <select className="br-input" value={sel.use_ig ? "1" : ""} onChange={(e) => setSel({ ...sel, use_ig: !!e.target.value })}>
@@ -171,7 +171,7 @@ function Pickers({ me, onSaved, onCancel, onReconnect }) {
             <input className="br-input" disabled value={page ? "No Instagram linked to this Page" : "Pick a Page first"} />
           )}
         </label>
-        <label className="ad-field">
+        <label className="mta-field">
           <span className="br-label">Meta Pixel (optional — for Leads / Sales and website audiences)</span>
           <select className="br-input" value={sel.pixel_id} onChange={(e) => setSel({ ...sel, pixel_id: e.target.value })} disabled={!sel.account_id || pixels.loading}>
             <option value="">{pixels.loading ? "Loading…" : pixels.list.length ? "No Pixel" : "No Pixel in this ad account"}</option>
@@ -181,7 +181,7 @@ function Pickers({ me, onSaved, onCancel, onReconnect }) {
           </select>
         </label>
       </div>
-      {err && <p className="ad-err">{err}</p>}
+      {err && <p className="mta-err">{err}</p>}
       <div className="as-acts">
         <button type="button" className="br-btn br-btn--primary" disabled={busy || !sel.account_id || !sel.page_id} onClick={save}>{busy ? "Saving…" : "Save setup"}</button>
         {onCancel && <button type="button" className="br-btn br-btn--ghost" onClick={onCancel}>Cancel</button>}

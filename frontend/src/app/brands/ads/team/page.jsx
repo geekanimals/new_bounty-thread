@@ -13,7 +13,7 @@ export default function AdsTeam() {
 function Team({ me, reload }) {
   const [busy, setBusy] = useState("");
   const [toast, say] = useToast();
-  if (!me.manager) return <p className="ad-err">Only your brand&apos;s admin can change who has Ads access.</p>;
+  if (!me.manager) return <p className="mta-err">Only your brand&apos;s admin can change who has Ads access.</p>;
   const set = async (m, on) => {
     setBusy(m.member_id);
     const r = await adsTeamSet(m.member_id, on);
@@ -23,9 +23,9 @@ function Team({ me, reload }) {
     reload();
   };
   return (
-    <div className="br-card ad-sec">
+    <div className="br-card mta-sec">
       <h3>Who can use Ads</h3>
-      <p className="ad-hint">Admins always have access. Give or remove access for the rest of your team — every change is saved in Activity. View-only logins can see Ads but can&apos;t change anything.</p>
+      <p className="mta-hint">Admins always have access. Give or remove access for the rest of your team — every change is saved in Activity. View-only logins can see Ads but can&apos;t change anything.</p>
       <div className="br-table-wrap">
         <table className="br-table">
           <thead><tr><th>Login</th><th>Role</th><th>Ads access</th><th>Given by</th><th></th></tr></thead>
@@ -34,7 +34,7 @@ function Team({ me, reload }) {
               <tr key={m.member_id}>
                 <td><b>{m.name || "—"}</b><br /><small className="at-sub">{m.email}</small></td>
                 <td>{ROLE_LABEL[m.role] || m.role}</td>
-                <td><span className={`ad-pill ${m.access ? "is-on" : ""}`}>{m.always ? "Always (admin)" : m.access ? (m.role === "viewer" ? "Can view" : "Yes") : "No"}</span></td>
+                <td><span className={`mta-pill ${m.access ? "is-on" : ""}`}>{m.always ? "Always (admin)" : m.access ? (m.role === "viewer" ? "Can view" : "Yes") : "No"}</span></td>
                 <td>{m.always ? "—" : m.added_by ? `${m.added_by} · ${new Date(m.added_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : "—"}</td>
                 <td>
                   {!m.always && (

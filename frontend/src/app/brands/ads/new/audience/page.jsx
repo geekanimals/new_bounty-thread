@@ -44,29 +44,29 @@ function Audience({ me }) {
       <NewSteps at="audience" />
       <div className="nau">
         <div>
-          <div className="br-card ad-sec">
+          <div className="br-card mta-sec">
             <h3>Locations</h3>
-            <p className="ad-hint">Countries, states, cities (with a radius) or PIN codes.</p>
+            <p className="mta-hint">Countries, states, cities (with a radius) or PIN codes.</p>
             <SearchAdd kind="locations" value={a.locations} onChange={(v) => setA({ locations: v })} placeholder="Search a country, state, city or PIN code" locationRadius />
-            <p className="ad-hint nau-gap">Leave out (optional)</p>
+            <p className="mta-hint nau-gap">Leave out (optional)</p>
             <SearchAdd kind="locations" value={a.exclude} onChange={(v) => setA({ exclude: v })} placeholder="Places to exclude" exclude />
           </div>
-          <div className="br-card ad-sec">
+          <div className="br-card mta-sec">
             <h3>Age, gender &amp; language</h3>
-            <div className="ad-row">
-              <label className="ad-field">
+            <div className="mta-row">
+              <label className="mta-field">
                 <span className="br-label">Age from</span>
                 <select className="br-input" value={a.age_min} onChange={(e) => setA({ age_min: Number(e.target.value), age_max: Math.max(Number(e.target.value), a.age_max) })}>
                   {AGES.map((x) => <option key={x} value={x}>{x}</option>)}
                 </select>
               </label>
-              <label className="ad-field">
+              <label className="mta-field">
                 <span className="br-label">Age to</span>
                 <select className="br-input" value={a.age_max} onChange={(e) => setA({ age_max: Number(e.target.value) })}>
                   {AGES.filter((x) => x >= a.age_min).map((x) => <option key={x} value={x}>{x === 65 ? "65+" : x}</option>)}
                 </select>
               </label>
-              <div className="ad-field">
+              <div className="mta-field">
                 <span className="br-label">Gender</span>
                 <div className="br-seg">
                   {[["all", "All"], ["women", "Women"], ["men", "Men"]].map(([k, l]) => (
@@ -78,9 +78,9 @@ function Audience({ me }) {
             <span className="br-label">Languages (optional — leave empty for all)</span>
             <SearchAdd kind="languages" value={a.languages} onChange={(v) => setA({ languages: v })} placeholder="e.g. Hindi, English, Tamil" />
           </div>
-          <div className="br-card ad-sec">
+          <div className="br-card mta-sec">
             <h3>Detailed targeting</h3>
-            <p className="ad-hint">People who match <b>any</b> of these — interests, behaviours and demographics.</p>
+            <p className="mta-hint">People who match <b>any</b> of these — interests, behaviours and demographics.</p>
             <span className="br-label">Interests</span>
             <SearchAdd kind="interests" value={a.interests} onChange={(v) => setA({ interests: v })} placeholder="e.g. Fashion, Pets, Fitness, Cooking" />
             <div className="nau-gap" />
@@ -96,10 +96,10 @@ function Audience({ me }) {
             <span className="br-label">Exclude people interested in (optional)</span>
             <SearchAdd kind="interests" value={a.exclude_interests} onChange={(v) => setA({ exclude_interests: v })} placeholder="Interests to leave out" exclude />
           </div>
-          <div className="br-card ad-sec">
+          <div className="br-card mta-sec">
             <h3>Your audiences</h3>
-            <p className="ad-hint">Custom and lookalike audiences from your ad account. Make new ones in Meta Ads → Audiences.</p>
-            {aud.loading ? <BrLoading rows={1} /> : !audList.length ? <p className="ad-hint">No audiences yet.</p> : (
+            <p className="mta-hint">Custom and lookalike audiences from your ad account. Make new ones in Meta Ads → Audiences.</p>
+            {aud.loading ? <BrLoading rows={1} /> : !audList.length ? <p className="mta-hint">No audiences yet.</p> : (
               <div className="nau-aud">
                 {audList.map((x) => {
                   const inc = (a.audiences || []).some((y) => y.id === x.id), exc = (a.exclude_audiences || []).some((y) => y.id === x.id);
@@ -114,7 +114,7 @@ function Audience({ me }) {
               </div>
             )}
           </div>
-          <div className="br-card ad-sec">
+          <div className="br-card mta-sec">
             <label className="nau-adv">
               <input type="checkbox" checked={!!d.advantage} onChange={(e) => set({ advantage: e.target.checked })} />
               <span><b>Advantage+ audience</b> — let Meta also find people beyond your choices when it expects better results. Your locations, ages you exclude and exclusions are still respected.</span>
@@ -124,10 +124,10 @@ function Audience({ me }) {
         <aside className="br-card nau-est">
           <p className="br-label">Estimated audience size</p>
           <p className="nau-num">{est.loading ? "…" : est.lower ? `${adNum(est.lower)} – ${adNum(est.upper)}` : "—"}</p>
-          <p className="ad-hint">{est.error || "People on Facebook & Instagram who match. Estimates change as you add options."}</p>
+          <p className="mta-hint">{est.error || "People on Facebook & Instagram who match. Estimates change as you add options."}</p>
         </aside>
       </div>
-      <div className="ad-nav">
+      <div className="mta-nav">
         <Link href="/brands/ads/new" className="br-btn br-btn--ghost">← Back</Link>
         <Link href="/brands/ads/new/budget" className={`br-btn br-btn--primary ${!(a.locations || []).length ? "is-disabled" : ""}`} onClick={(e) => { if (!(a.locations || []).length) { e.preventDefault(); window.alert("Pick at least one location."); } }}>Next: Budget →</Link>
       </div>

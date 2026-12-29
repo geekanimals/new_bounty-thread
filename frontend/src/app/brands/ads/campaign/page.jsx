@@ -77,7 +77,7 @@ function Camp({ me, id }) {
         <div>
           <h2 className="ac-name">{c.name}</h2>
           <p className="ac-meta">
-            <span className={`ad-pill ${isOn(c) ? "is-on" : ""}`}>{isOn(c) ? "Active" : String(c.effective_status || c.status).toLowerCase().replace(/_/g, " ")}</span>
+            <span className={`mta-pill ${isOn(c) ? "is-on" : ""}`}>{isOn(c) ? "Active" : String(c.effective_status || c.status).toLowerCase().replace(/_/g, " ")}</span>
             {OBJ_LABEL[c.objective] || c.objective} · created {c.created ? new Date(c.created).toLocaleDateString("en-IN", { dateStyle: "medium" }) : ""}
           </p>
         </div>
@@ -103,14 +103,14 @@ function Camp({ me, id }) {
         ))}
       </div>
 
-      <div className="br-card ad-sec">
+      <div className="br-card mta-sec">
         <div className="ac-h">
           <h3>Insights</h3>
           <select className="br-input ac-sel" value={bd} onChange={(e) => setBd(e.target.value)}>
             {BREAK.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </div>
-        {I.loading ? <BrLoading rows={3} /> : I.error ? <p className="ad-err">{I.error.message}</p> : !rows.length ? <p className="ad-hint">No results for these dates yet.</p> : (
+        {I.loading ? <BrLoading rows={3} /> : I.error ? <p className="mta-err">{I.error.message}</p> : !rows.length ? <p className="mta-hint">No results for these dates yet.</p> : (
           <>
             {!bd && (
               <div className="ac-chart" aria-label="Spend by day">
@@ -142,15 +142,15 @@ function Camp({ me, id }) {
         )}
       </div>
 
-      <div className="br-card ad-sec">
+      <div className="br-card mta-sec">
         <h3>Ad sets</h3>
-        <p className="ad-hint">Budget, schedule and audience live here.</p>
+        <p className="mta-hint">Budget, schedule and audience live here.</p>
         {sets.map((s) => (
           <div key={s.id} className="ac-item">
             <div className="ac-item__main">
               <b>{s.name}</b>
               <small>
-                <span className={`ad-pill ${isOn(s) ? "is-on" : ""}`}>{isOn(s) ? "Active" : String(s.effective_status || s.status).toLowerCase().replace(/_/g, " ")}</span>{" "}
+                <span className={`mta-pill ${isOn(s) ? "is-on" : ""}`}>{isOn(s) ? "Active" : String(s.effective_status || s.status).toLowerCase().replace(/_/g, " ")}</span>{" "}
                 {s.daily_budget ? `${adMoney(s.daily_budget, cur)}/day` : s.lifetime_budget ? `${adMoney(s.lifetime_budget, cur)} total` : ""} · {s.end ? `ends ${new Date(s.end).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : "no end date"} · spent {adMoney(s.spend, cur)} · {adNum(s.reach)} reach
               </small>
               {bud && bud.id === s.id && (
@@ -172,7 +172,7 @@ function Camp({ me, id }) {
         ))}
       </div>
 
-      <div className="br-card ad-sec">
+      <div className="br-card mta-sec">
         <h3>Ads</h3>
         {ads.map((x) => (
           <div key={x.id} className="ac-item">
@@ -180,7 +180,7 @@ function Camp({ me, id }) {
             <div className="ac-item__main">
               <b>{x.name}</b>
               <small>
-                <span className={`ad-pill ${isOn(x) ? "is-on" : /DISAPPROVED|WITH_ISSUES/.test(x.effective_status) ? "is-bad" : /REVIEW|PENDING/.test(x.effective_status) ? "is-warn" : ""}`}>{isOn(x) ? "Active" : String(x.effective_status || x.status).toLowerCase().replace(/_/g, " ")}</span>{" "}
+                <span className={`mta-pill ${isOn(x) ? "is-on" : /DISAPPROVED|WITH_ISSUES/.test(x.effective_status) ? "is-bad" : /REVIEW|PENDING/.test(x.effective_status) ? "is-warn" : ""}`}>{isOn(x) ? "Active" : String(x.effective_status || x.status).toLowerCase().replace(/_/g, " ")}</span>{" "}
                 {x.title || ""} · spent {adMoney(x.spend, cur)} · {adNum(x.link_clicks)} clicks · CTR {adPct(x.ctr)}
               </small>
             </div>

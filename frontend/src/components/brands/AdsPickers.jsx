@@ -38,7 +38,7 @@ export function SearchAdd({ kind, value = [], onChange, placeholder, exclude = f
         <input className="sa-in" value={q} placeholder={placeholder} onChange={(e) => setQ(e.target.value)} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 200)} />
       </label>
       {open && (res.loading || res.list.length > 0 || res.error) && (
-        <div className="ad-sugg">
+        <div className="mta-sugg">
           {res.loading && <button type="button" disabled>Searching…</button>}
           {res.error && <button type="button" disabled>{res.error}</button>}
           {!res.loading &&
@@ -51,9 +51,9 @@ export function SearchAdd({ kind, value = [], onChange, placeholder, exclude = f
         </div>
       )}
       {value.length > 0 && (
-        <div className="ad-tags">
+        <div className="mta-tags">
           {value.map((v, i) => (
-            <span key={`${v.key || v.id}-${i}`} className={`ad-tag ${exclude ? "ad-tag--ex" : ""}`}>
+            <span key={`${v.key || v.id}-${i}`} className={`mta-tag ${exclude ? "mta-tag--ex" : ""}`}>
               {v.name}
               {locationRadius && v.type === "city" && (
                 <select className="sa-rad" value={v.radius || ""} onChange={(e) => onChange(value.map((y, j) => (j === i ? { ...y, radius: e.target.value } : y)))} title="Radius around the city">

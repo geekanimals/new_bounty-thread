@@ -51,7 +51,7 @@ function Review({ me }) {
   return (
     <>
       <NewSteps at="review" />
-      <div className="br-card ad-sec">
+      <div className="br-card mta-sec">
         <h3>Check everything</h3>
         <Row k="Campaign" v={d.name || "(auto name)"} href="/brands/ads/new" />
         <Row k="Goal" v={OBJ_LABEL[d.objective]} href="/brands/ads/new" />
@@ -69,21 +69,21 @@ function Review({ me }) {
         <Row k="Ad" v={`${c.format === "video" ? "Video" : c.format === "carousel" ? `Carousel (${(c.cards || []).filter((x) => x && x.image_hash).length} images)` : "Image"} · ${c.headline || "no headline"} · ${(CTA_LIST.find((x) => x[0] === c.cta) || [0, ""])[1]} → ${c.link}`} href="/brands/ads/new/creative" />
         <Row k="Runs from" v={[me.setup.page_name, me.setup.ig_username && `@${me.setup.ig_username}`].filter(Boolean).join(" · ")} />
       </div>
-      <div className="br-card ad-sec">
+      <div className="br-card mta-sec">
         <h3>When it&apos;s created</h3>
-        <div className="ad-pick">
-          <button type="button" className={`ad-opt ${d.status === "ACTIVE" ? "is-on" : ""}`} onClick={() => set({ status: "ACTIVE" })}>
+        <div className="mta-pick">
+          <button type="button" className={`mta-opt ${d.status === "ACTIVE" ? "is-on" : ""}`} onClick={() => set({ status: "ACTIVE" })}>
             <b>Publish now</b>
             <span>Goes to Meta&apos;s review and starts running once approved (spends your budget).</span>
           </button>
-          <button type="button" className={`ad-opt ${d.status !== "ACTIVE" ? "is-on" : ""}`} onClick={() => set({ status: "PAUSED" })}>
+          <button type="button" className={`mta-opt ${d.status !== "ACTIVE" ? "is-on" : ""}`} onClick={() => set({ status: "PAUSED" })}>
             <b>Save as paused</b>
             <span>Create everything but keep it off — turn it on later from Overview.</span>
           </button>
         </div>
-        {err && <p className="ad-err">{err}</p>}
+        {err && <p className="mta-err">{err}</p>}
       </div>
-      <div className="ad-nav">
+      <div className="mta-nav">
         <Link href="/brands/ads/new/creative" className="br-btn br-btn--ghost">← Back</Link>
         <button type="button" className="br-btn br-btn--primary" disabled={busy} onClick={publish}>
           {busy ? "Creating on Meta…" : d.status === "ACTIVE" ? "Publish ad" : "Create (paused)"}
