@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AdsFrame, { NewSteps } from "@/components/brands/AdsFrame";
-import { BrLoading } from "@/components/brands/BrandStates";
+import { BrLoading, useToast } from "@/components/brands/BrandStates";
 import { SearchAdd } from "@/components/brands/AdsPickers";
 import { useDraft, useAds, adsCall, targetingOf, adNum } from "@/services/brand/ads";
 
@@ -16,6 +16,7 @@ export default function NewAudience() {
 
 function Audience({ me }) {
   const [d, set] = useDraft();
+  const [toast, say] = useToast();
   const aud = useAds({ action: "audiences" });
   const [est, setEst] = useState({ lower: null, upper: null, loading: false, error: "" });
   const t = useRef(null);
@@ -42,6 +43,7 @@ function Audience({ me }) {
   return (
     <>
       <NewSteps at="audience" />
+      {toast}
       <div className="nau">
         <div>
           <div className="br-card mta-sec">
@@ -129,7 +131,7 @@ function Audience({ me }) {
       </div>
       <div className="mta-nav">
         <Link href="/brands/ads/new" className="br-btn br-btn--ghost">← Back</Link>
-        <Link href="/brands/ads/new/budget" className={`br-btn br-btn--primary ${!(a.locations || []).length ? "is-disabled" : ""}`} onClick={(e) => { if (!(a.locations || []).length) { e.preventDefault(); window.alert("Pick at least one location."); } }}>Next: Budget →</Link>
+        <Link href="/brands/ads/new/budget" className={`br-btn br-btn--primary ${!(a.locations || []).length ? "is-disabled" : ""}`} onClick={(e) => { if (!(a.locations || []).length) { e.preventDefault(); say("Pick at least one location."); } }}>Next: Budget →</Link>
       </div>
       <style>{`
         .nau { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }

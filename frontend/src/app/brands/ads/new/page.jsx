@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import AdsFrame, { NewSteps } from "@/components/brands/AdsFrame";
 import { BrLoading } from "@/components/brands/BrandStates";
@@ -12,6 +13,7 @@ export default function NewGoal() {
 
 function Goal({ me }) {
   const [d, set] = useDraft();
+  const [sure, setSure] = useState(false);
   if (!d) return <BrLoading rows={2} />;
   if (!me.can_write) return <p className="mta-err">This login can only view Ads.</p>;
   const pixel = !!(me.setup && me.setup.pixel_id);
@@ -36,7 +38,7 @@ function Goal({ me }) {
         <input className="br-input" value={d.name} maxLength={200} placeholder="Campaign name" onChange={(e) => set({ name: e.target.value })} />
       </div>
       <div className="mta-nav">
-        <button type="button" className="br-btn br-btn--ghost" onClick={() => { if (window.confirm("Start over? Everything you filled in this ad will be cleared.")) { clearDraft(); window.location.reload(); } }}>Start over</button>
+        <button type="button" className="br-btn br-btn--ghost" onClick={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 4000); return; } clearDraft(); window.location.reload(); }}>{sure ? "Tap again — clears this ad" : "Start over"}</button>
         <Link href="/brands/ads/new/audience" className="br-btn br-btn--primary">Next: Audience →</Link>
       </div>
     </>

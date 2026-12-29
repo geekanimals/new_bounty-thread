@@ -38,6 +38,8 @@ function Camp({ me, id }) {
   const [busy, setBusy] = useState("");
   const [bud, setBud] = useState(null);
   const [toast, say] = useToast();
+  const [nm, setNm] = useState(null);
+  const [sure, setSure] = useState(false);
   const router = useRouter();
   const cur = (me.setup && me.setup.currency) || "INR";
   if (T.loading) return <BrLoading rows={5} />;
@@ -53,15 +55,22 @@ function Camp({ me, id }) {
     return r;
   };
   const rename = async () => {
-    const n = window.prompt("New campaign name", c.name);
-    if (n && n.trim() && n.trim() !== c.name) act({ action: "rename", id: c.id, name: n.trim(), level: "campaign" }, "Renamed");
+    if (nm === null) return setNm(c.name);
+    const n = nm.trim();
+    setNm(null);
+    if (n && n !== c.name) act({ action: "rename", id: c.id, name: n, level: "campaign" }, "Renamed");
   };
   const dup = async () => {
     const r = await act({ action: "duplicate", id: c.id, level: "campaign" }, "Copy created (paused)");
     if (r && r.data && r.data.id) router.push(`/brands/ads/campaign?id=${r.data.id}`);
   };
   const del = async () => {
-    if (!window.confirm(`Delete "${c.name}"? It stops running and can't be turned back on.`)) return;
+    if (!sure) {
+      setSure(true);
+      setTimeout(() => setSure(false), 4000);
+      return say(`Tap Delete again to delete "${c.name}" — it stops running and can't be turned back on.`);
+    }
+    setSure(false);
     const r = await adsCall({ action: "delete", id: c.id, level: "campaign" });
     if (r.error) return say(r.error.message);
     router.push("/brands/ads");
@@ -86,9 +95,17 @@ function Camp({ me, id }) {
             <button type="button" className={`br-btn ${isOn(c) ? "br-btn--ghost" : "br-btn--primary"}`} disabled={!!busy} onClick={() => act({ action: "set_status", id: c.id, status: isOn(c) ? "PAUSED" : "ACTIVE", level: "campaign" }, isOn(c) ? "Paused" : "Turned on")}>
               {isOn(c) ? <><Pause size={13} /> Pause</> : <><Play size={13} /> Turn on</>}
             </button>
-            <button type="button" className="br-btn br-btn--ghost" onClick={rename}><Edit size={13} /> Rename</button>
+            {nm === null ? (
+              <button type="button" className="br-btn br-btn--ghost" onClick={rename}><Edit size={13} /> Rename</button>
+            ) : (
+              <>
+                <input className="br-input" style={{ width: 220 }} value={nm} autoFocus onChange={(e) => setNm(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") rename(); if (e.key === "Escape") setNm(null); }} aria-label="New campaign name" />
+                <button type="button" className="br-btn br-btn--primary" onClick={rename}>Save name</button>
+                <button type="button" className="br-btn br-btn--ghost" onClick={() => setNm(null)}>Cancel</button>
+              </>
+            )}
             <button type="button" className="br-btn br-btn--ghost" disabled={!!busy} onClick={dup}><Copy size={13} /> Duplicate</button>
-            <button type="button" className="br-btn br-btn--ghost" onClick={del}><Trash size={13} /> Delete</button>
+            <button type="button" className="br-btn br-btn--ghost" onClick={del}><Trash size={13} /> {sure ? "Tap again to delete" : "Delete"}</button>
           </div>
         )}
       </div>

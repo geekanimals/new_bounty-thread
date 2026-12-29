@@ -40,10 +40,16 @@ function BrandAds() {
   const A = useRpc("admin", "api.admin_brand_ads", { p_brand: b.brand_id }, { skip: !b.brand_id });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [sure, setSure] = useState(false);
   const d = A.data;
   const flip = async () => {
     const to = !d.enabled;
-    if (!window.confirm(to ? `Switch Ads ON for ${b.name}? Their admins can then connect Facebook and run their own ads.` : `Switch Ads OFF for ${b.name}? They won't be able to open Ads in their panel (ads already running on Facebook keep running).`)) return;
+    if (!sure) {
+      setSure(true);
+      setTimeout(() => setSure(false), 4000);
+      return setMsg(to ? `Tap again to switch Ads ON for ${b.name} — their admins can then connect Facebook and run their own ads.` : `Tap again to switch Ads OFF for ${b.name} — they won't be able to open Ads in their panel (ads already running on Facebook keep running).`);
+    }
+    setSure(false);
     setBusy(true);
     setMsg("");
     const r = await rpc("admin", "api.admin_brand_ads_set", { p_brand: b.brand_id, p_on: to });
@@ -64,7 +70,7 @@ function BrandAds() {
             <p className="bads-muted">When on, this brand&apos;s admins see <b>Meta Ads</b> in their panel: connect Facebook, create ads with full targeting, manage budgets and see insights. Meta bills the brand directly.</p>
           </div>
           <button type="button" className={`ga-btn ${d.enabled ? "ga-btn--ghost" : ""}`} disabled={busy} onClick={flip}>
-            {d.enabled ? "Switch Meta Ads off" : "Switch Meta Ads on"}
+            {sure ? "Tap again to confirm" : d.enabled ? "Switch Meta Ads off" : "Switch Meta Ads on"}
           </button>
         </div>
         <p className={`bads-state ${d.enabled ? "is-on" : ""}`}>{d.enabled ? "● Meta Ads are ON for this brand" : "○ Meta Ads are OFF for this brand"}</p>

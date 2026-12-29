@@ -23,6 +23,7 @@ function Audiences({ me }) {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [toast, say] = useToast();
+  const [armed, setArmed] = useState("");
   const list = (L.data && L.data.audiences) || [];
   const S = me.setup || {};
   const blocked = (f.kind === "instagram" && !S.ig_id) || (f.kind === "website" && !S.pixel_id) || (f.kind === "lookalike" && !list.length);
@@ -37,7 +38,12 @@ function Audiences({ me }) {
     L.reload(true);
   };
   const del = async (a) => {
-    if (!window.confirm(`Delete the audience "${a.name}"? Ads using it may stop delivering to it.`)) return;
+    if (armed !== a.id) {
+      setArmed(a.id);
+      setTimeout(() => setArmed(""), 4000);
+      return say(`Tap Delete again to delete "${a.name}" — ads using it may stop delivering to it.`);
+    }
+    setArmed("");
     setBusy(a.id);
     const r = await adsCall({ action: "delete_audience", audience_id: a.id });
     setBusy("");
@@ -120,7 +126,7 @@ function Audiences({ me }) {
                     <td>{a.lower ? `${adNum(a.lower)} – ${adNum(a.upper)}` : "Filling in…"}</td>
                     <td>{a.delivery || a.status || "—"}</td>
                     <td>{a.created ? new Date(a.created).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "—"}</td>
-                    <td>{me.can_write && <button type="button" className="br-btn br-btn--ghost br-btn--sm" disabled={busy === a.id} onClick={() => del(a)}>Delete</button>}</td>
+                    <td>{me.can_write && <button type="button" className="br-btn br-btn--ghost br-btn--sm" disabled={busy === a.id} onClick={() => del(a)}>{armed === a.id ? "Tap again to delete" : "Delete"}</button>}</td>
                   </tr>
                 ))}
               </tbody>

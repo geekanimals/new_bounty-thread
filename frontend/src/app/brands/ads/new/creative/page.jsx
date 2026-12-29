@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import AdsFrame, { NewSteps } from "@/components/brands/AdsFrame";
-import { BrLoading } from "@/components/brands/BrandStates";
+import { BrLoading, useToast } from "@/components/brands/BrandStates";
 import { useDraft, adsUpload, adsCall, driveDirect, CTA_LIST } from "@/services/brand/ads";
 import { useBrandCampaigns, loadBrandCampaign } from "@/services/brand";
 import { Upload, ImageIcon, Film, Layers, Facebook } from "@/components/ui/Icons";
@@ -15,6 +15,7 @@ export default function NewCreative() {
 
 function Creative({ me }) {
   const [d, set] = useDraft();
+  const [toast, say] = useToast();
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [vlink, setVlink] = useState("");
@@ -77,6 +78,7 @@ function Creative({ me }) {
   return (
     <>
       <NewSteps at="creative" />
+      {toast}
       <div className="ncr">
         <div>
           <div className="br-card mta-sec">
@@ -194,7 +196,7 @@ function Creative({ me }) {
       </div>
       <div className="mta-nav">
         <Link href="/brands/ads/new/placements" className="br-btn br-btn--ghost">← Back</Link>
-        <Link href="/brands/ads/new/review" className={`br-btn br-btn--primary ${ok ? "" : "is-disabled"}`} onClick={(e) => { if (!ok) { e.preventDefault(); window.alert(okMedia ? "Add your website link (https://…)." : "Add your image / video first."); } }}>Next: Review →</Link>
+        <Link href="/brands/ads/new/review" className={`br-btn br-btn--primary ${ok ? "" : "is-disabled"}`} onClick={(e) => { if (!ok) { e.preventDefault(); say(okMedia ? "Add your website link (https://…)." : "Add your image / video first."); } }}>Next: Review →</Link>
       </div>
       <style>{`
         .ncr { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }

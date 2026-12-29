@@ -30,8 +30,15 @@ function Setup({ me, reload }) {
       setErr(r.error.message);
     }
   };
+  const [sure, setSure] = useState(false);
   const disconnect = async () => {
-    if (!window.confirm("Disconnect Facebook from Ads? Your ads keep running on Facebook — you just won't manage them here until you connect again.")) return;
+    if (!sure) {
+      setSure(true);
+      setTimeout(() => setSure(false), 4000);
+      return setErr("Tap Disconnect again to confirm. Your ads keep running on Facebook — you just won't manage them here until you connect again.");
+    }
+    setSure(false);
+    setErr("");
     setBusy("off");
     const r = await adsCall({ action: "disconnect" });
     setBusy("");
@@ -59,7 +66,7 @@ function Setup({ me, reload }) {
             <div className="as-acts">
               <button type="button" className="br-btn br-btn--soft" onClick={() => setEdit(true)}>Change</button>
               {canDisconnect && (
-                <button type="button" className="br-btn br-btn--ghost" disabled={busy === "off"} onClick={disconnect}>Disconnect</button>
+                <button type="button" className="br-btn br-btn--ghost" disabled={busy === "off"} onClick={disconnect}>{sure ? "Tap again to disconnect" : "Disconnect"}</button>
               )}
             </div>
           )}

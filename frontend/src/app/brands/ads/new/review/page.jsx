@@ -23,6 +23,14 @@ function Review({ me }) {
   if (!d) return <BrLoading rows={3} />;
   const cur = (me.setup && me.setup.currency) || "INR";
   const a = d.aud, p = d.placements, c = d.creative;
+  const goodCards = (c.cards || []).filter((x) => x && x.image_hash).length;
+  const okMedia = c.format === "video" ? !!c.video_id : c.format === "carousel" ? goodCards >= 2 : !!c.image_hash;
+  const missing = [
+    !(a.locations || []).length && "a location",
+    !(Number(d.budget) > 0) && "a budget",
+    !okMedia && (c.format === "carousel" ? "at least 2 carousel images" : "your image / video"),
+    !/^https?:\/\/\S+\.\S+/.test(c.link || "") && "your website link",
+  ].filter(Boolean);
   const publish = async () => {
     setBusy(true);
     setErr("");
@@ -82,10 +90,11 @@ function Review({ me }) {
           </button>
         </div>
         {err && <p className="mta-err">{err}</p>}
+        {missing.length > 0 && <p className="mta-err">Add {missing.join(", ")} before creating — use Edit on that row.</p>}
       </div>
       <div className="mta-nav">
         <Link href="/brands/ads/new/creative" className="br-btn br-btn--ghost">← Back</Link>
-        <button type="button" className="br-btn br-btn--primary" disabled={busy} onClick={publish}>
+        <button type="button" className="br-btn br-btn--primary" disabled={busy || missing.length > 0} onClick={publish}>
           {busy ? "Creating on Meta…" : d.status === "ACTIVE" ? "Publish ad" : "Create (paused)"}
         </button>
       </div>

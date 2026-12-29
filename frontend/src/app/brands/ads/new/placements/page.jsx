@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import AdsFrame, { NewSteps } from "@/components/brands/AdsFrame";
-import { BrLoading } from "@/components/brands/BrandStates";
+import { BrLoading, useToast } from "@/components/brands/BrandStates";
 import { useDraft, FB_POSITIONS, IG_POSITIONS } from "@/services/brand/ads";
 
 /** /brands/ads/new/placements — Step 4: kahan dikhe (auto ya khud chuno) */
@@ -12,6 +12,7 @@ export default function NewPlacements() {
 
 function Placements() {
   const [d, set] = useDraft();
+  const [toast, say] = useToast();
   if (!d) return <BrLoading rows={3} />;
   const p = d.placements;
   const setP = (patch) => set((cur) => ({ ...cur, placements: { ...cur.placements, ...patch } }));
@@ -21,6 +22,7 @@ function Placements() {
   return (
     <>
       <NewSteps at="placements" />
+      {toast}
       <div className="br-card mta-sec">
         <h3>Where your ad shows</h3>
         <div className="mta-pick">
@@ -91,7 +93,7 @@ function Placements() {
       )}
       <div className="mta-nav">
         <Link href="/brands/ads/new/budget" className="br-btn br-btn--ghost">← Back</Link>
-        <Link href="/brands/ads/new/creative" className={`br-btn br-btn--primary ${ok ? "" : "is-disabled"}`} onClick={(e) => { if (!ok) { e.preventDefault(); window.alert("Pick at least one platform."); } }}>Next: Your ad →</Link>
+        <Link href="/brands/ads/new/creative" className={`br-btn br-btn--primary ${ok ? "" : "is-disabled"}`} onClick={(e) => { if (!ok) { e.preventDefault(); say("Pick at least one platform."); } }}>Next: Your ad →</Link>
       </div>
       <style>{`
         .np-chk { display: flex; flex-wrap: wrap; gap: 8px; }

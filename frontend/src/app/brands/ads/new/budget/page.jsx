@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import AdsFrame, { NewSteps } from "@/components/brands/AdsFrame";
-import { BrLoading } from "@/components/brands/BrandStates";
+import { BrLoading, useToast } from "@/components/brands/BrandStates";
 import { useDraft, adMoney } from "@/services/brand/ads";
 
 const local = (d) => {
@@ -17,6 +17,7 @@ export default function NewBudget() {
 
 function Budget({ me }) {
   const [d, set] = useDraft();
+  const [toast, say] = useToast();
   if (!d) return <BrLoading rows={3} />;
   const cur = (me.setup && me.setup.currency) || "INR";
   const life = d.budget_type === "lifetime";
@@ -25,6 +26,7 @@ function Budget({ me }) {
   return (
     <>
       <NewSteps at="budget" />
+      {toast}
       <div className="br-card mta-sec">
         <h3>Budget</h3>
         <p className="mta-hint">You only pay Meta for what is spent — from your ad account&apos;s own payment method.</p>
@@ -76,7 +78,7 @@ function Budget({ me }) {
       </div>
       <div className="mta-nav">
         <Link href="/brands/ads/new/audience" className="br-btn br-btn--ghost">← Back</Link>
-        <Link href="/brands/ads/new/placements" className={`br-btn br-btn--primary ${okBudget ? "" : "is-disabled"}`} onClick={(e) => { if (!okBudget) { e.preventDefault(); window.alert(life && !d.end ? "A total budget needs an end date." : "Add a budget (and check the dates)."); } }}>Next: Placements →</Link>
+        <Link href="/brands/ads/new/placements" className={`br-btn br-btn--primary ${okBudget ? "" : "is-disabled"}`} onClick={(e) => { if (!okBudget) { e.preventDefault(); say(life && !d.end ? "A total budget needs an end date." : "Add a budget (and check the dates)."); } }}>Next: Placements →</Link>
       </div>
       <style>{`.is-disabled { opacity: .55; }`}</style>
     </>
