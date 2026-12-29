@@ -213,6 +213,21 @@ export default function CampaignOverview() {
 
         {!declined && !boOn && <PayBox t={t} />}
 
+        {/* 📊 posted → insights screenshots for the report (same page the WhatsApp reminder opens) */}
+        {!declined && !boOn && ["published", "completed"].includes(m.stage) && (
+          <Link
+            href={`/creator/my-campaigns/${P}/insights`}
+            style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", margin: "12px 0", borderRadius: 14, border: "1px solid #e4defd", background: "#f7f5ff", textDecoration: "none", color: "inherit" }}
+          >
+            <span style={{ fontSize: 22 }}>📊</span>
+            <span style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
+              <b style={{ fontSize: 15 }}>Share your insights</b>
+              <span style={{ fontSize: 13, color: "#6b6b7b" }}>Upload the insights screenshots of your reel / story for the campaign report.</span>
+            </span>
+            <span style={{ color: "#6b4ef6", fontWeight: 600 }}>→</span>
+          </Link>
+        )}
+
         {/* 📅 Monthly programme — har mahine ke videos: draft bhejo, changes, post link, mahine ka hisaab */}
         {!declined && !boOn && m._flow && m._flow.kind === "monthly" && <MonthlyTracker pid={P} door="creator" onChange={() => t.reload()} />}
 
