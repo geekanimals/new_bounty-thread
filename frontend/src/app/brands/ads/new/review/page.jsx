@@ -90,6 +90,13 @@ function Review({ me }) {
           </button>
         </div>
         {err && <p className="mta-err">{err}</p>}
+        {err && /payment method|billing/i.test(err) && (
+          <p className="mta-hint">
+            Meta needs a payment method on your ad account before it creates any ad (even a paused one). Add a card or UPI / prepaid funds in{" "}
+            <a href={`https://business.facebook.com/billing_hub/payment_settings?asset_id=${String((me.setup && me.setup.account_id) || "").replace(/^act_/, "")}`} target="_blank" rel="noreferrer">Meta Billing &amp; payments ↗</a>
+            , then tap Create again. Meta charges your ad account directly — any card OTP comes from your bank on Meta&apos;s page.
+          </p>
+        )}
         {missing.length > 0 && <p className="mta-err">Add {missing.join(", ")} before creating — use Edit on that row.</p>}
       </div>
       <div className="mta-nav">
