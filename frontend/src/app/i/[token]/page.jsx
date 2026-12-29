@@ -10,14 +10,16 @@ import { compressImage } from "@/lib/media";
  * The invite token is the key: images → Cloudflare R2 (media-upload "insights" + x-invite-token), each saved with
  * api.invite_insights_add; the AI reads the numbers into the campaign report and the WhatsApp reminders stop.
  */
-const call = async (fn, args) => {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+// everything goes through media-upload, which checks the invite token (no direct database access without sign-in)
+const fnUrl = `${SUPABASE_URL}/functions/v1/media-upload`;
+const call = async (token, body) => {
+  const res = await fetch(fnUrl, {
     method: "POST",
-    headers: { apikey: SUPABASE_KEY, "content-type": "application/json", "Content-Profile": "api", "Accept-Profile": "api" },
-    body: JSON.stringify(args),
+    headers: { apikey: SUPABASE_KEY, "content-type": "application/json", "x-invite-token": String(token) },
+    body: JSON.stringify(body),
   });
   const d = await res.json().catch(() => null);
-  if (!res.ok) throw new Error((d && (d.message || d.error)) || "Something went wrong — try again");
+  if (!res.ok) throw new Error((d && (d.error || d.message)) || "Something went wrong — try again");
   return d;
 };
 
@@ -30,7 +32,7 @@ export default function InviteInsights() {
 
   const load = useCallback(async () => {
     try {
-      setD(await call("invite_insights", { p_token: token }));
+      setD(await call(token, { action: "insights_info" }));
       setErr("");
     } catch (e) {
       setErr(e.message);
@@ -48,14 +50,14 @@ export default function InviteInsights() {
     try {
       for (const f0 of list.slice(0, 6)) {
         const f = await compressImage(f0, { maxSide: 1600, jpeg: true });
-        const res = await fetch(`${SUPABASE_URL}/functions/v1/media-upload?area=insights&name=insights.jpg`, {
+        const res = await fetch(`${fnUrl}?area=insights&name=insights.jpg`, {
           method: "POST",
           headers: { apikey: SUPABASE_KEY, "x-invite-token": String(token), "content-type": f.type || "image/jpeg" },
           body: f,
         });
         const up = await res.json().catch(() => ({}));
         if (!res.ok || !up.url) throw new Error(up.error || "The screenshot did not upload — try again");
-        await call("invite_insights_add", { p_token: token, p_kind: kind, p_link: link || null, p_url: up.url });
+        await call(token, { action: "insights_add", kind, link: link || null, url: up.url });
       }
       setMsg("Thank you! Your insights are saved.");
       await load();
