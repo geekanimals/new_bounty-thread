@@ -5,6 +5,7 @@ import Link from "next/link";
 import BountyShell from "@/components/creator/BountyShell";
 import TrackerFrame, { useTracker, TrackerWait, StepMismatch } from "@/components/creator/TrackerSteps";
 import PostStats from "@/components/creator/PostStats";
+import InsightsUpload from "@/components/creator/InsightsUpload";
 import { postProgress, recordPost, recordStoryShot } from "@/services/creator";
 import { Instagram } from "@/components/ui/Icons";
 
@@ -147,6 +148,8 @@ export default function PostStep() {
       <title>{`Post link — ${c.title} — Bounty`}</title>
       <TrackerFrame t={t} step={onStep ? "post" : undefined}>
         {body()}
+        {/* 📊 after a reel / story link is added: its insights screenshot right here */}
+        {(m.posts || []).length > 0 && <InsightsUpload participationId={m.participation_id} reload={(m.posts || []).length} />}
       </TrackerFrame>
       <style>{`
         .po-pp { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
