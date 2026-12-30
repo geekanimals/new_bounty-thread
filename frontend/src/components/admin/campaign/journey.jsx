@@ -27,8 +27,8 @@ function partStep(x) {
   );
 }
 /* invite (bulk sheet) status → Figma step */
-const INV_STEP = { registered: 3, screened: 3, sent_to_brand: 3, approved: 4, contract_sent: 4, contract_signed: 5, address_confirmed: 6, courier_sent: 7, courier_delivered: 9, video_brief_sent: 10, video_submitted: 11, client_approved: 11, posted: 12 };
-const invLabel = (st) => (INVITE_STEPS.find((x) => x[0] === st) || INVITE_STEPS[0])[1];
+const INV_STEP = { registered: 3, screened: 3, sent_to_brand: 3, approved: 4, contract_sent: 4, contract_signed: 5, address_confirmed: 6, courier_sent: 7, courier_delivered: 9, video_brief_sent: 10, video_submitted: 11, changes_needed: 11, client_approved: 11, posted: 12 };
+const invLabel = (st) => (st === "rejected" ? "Rejected" : (INVITE_STEPS.find((x) => x[0] === st) || INVITE_STEPS[0])[1]);
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -220,9 +220,11 @@ export function buildRows({ tracker, people, progress, kind }) {
     const waitIg = miss.some((m) => /instagram/i.test(m));
     const step = !reg ? 0 : miss.length ? (waitIg ? 1 : 2) : INV_STEP[st] ?? 3;
     const posted = st === "posted";
-    const nx = posted ? { turn: "done", title: "Done ✓" } : !reg ? { turn: "creator", title: "Not registered" } : miss.length ? { turn: "creator", title: waitIg ? "Instagram not connected" : "Profile not complete" } : { turn: "creator", title: "Joining the campaign…" };
+    // brand ne mana kiya (sheet: Rejected) — upar "Rejected" box mein, baaki ginti se bahar
+    const rej = st === "rejected";
+    const nx = rej ? { turn: "done", title: "Rejected" } : posted ? { turn: "done", title: "Done ✓" } : !reg ? { turn: "creator", title: "Not registered" } : miss.length ? { turn: "creator", title: waitIg ? "Instagram not connected" : "Profile not complete" } : { turn: "creator", title: "Joining the campaign…" };
     const days = ageDays(i.created_at);
-    const act = !reg ? { key: "resend", label: "↻ Resend invite" } : waitIg && i.phone ? { key: "connectig", label: "📸 Connect Instagram" } : posted ? null : { key: "resend", label: "↻ Resend invite" };
+    const act = rej ? null : !reg ? { key: "resend", label: "↻ Resend invite" } : waitIg && i.phone ? { key: "connectig", label: "📸 Connect Instagram" } : posted ? null : { key: "resend", label: "↻ Resend invite" };
     return {
       id: "i-" + i.invite_id,
       kind: "i",
@@ -239,8 +241,8 @@ export function buildRows({ tracker, people, progress, kind }) {
       city: i.city || "—",
       step,
       sheet: INV_STEP[st] ?? 3, // sheet ka status — upar ke boxes isi se ginte hain (purane app jaisa)
-      no: !reg || miss.length ? 0 : FLOW_NO_OF_INVITE[st] || 1,
-      stepNote: !reg ? `Invited — not registered yet · sheet: ${invLabel(st)}` : miss.length ? `${waitIg ? "Registered — Instagram not connected" : "Registered — profile not complete"} · sheet: ${invLabel(st)}` : invLabel(st),
+      no: rej || !reg || miss.length ? 0 : FLOW_NO_OF_INVITE[st] || 1,
+      stepNote: rej ? "Rejected" : !reg ? `Invited — not registered yet · sheet: ${invLabel(st)}` : miss.length ? `${waitIg ? "Registered — Instagram not connected" : "Registered — profile not complete"} · sheet: ${invLabel(st)}` : invLabel(st),
       turnWho: nx.turn,
       turn: `${TURN_TXT[nx.turn]} · ${nx.title}${days != null && !posted ? ` · ${days} day${days === 1 ? "" : "s"}` : ""}${waTxt(i.last_wa)}${i.last_wa ? " · automatic" : ""}`,
       action: act ? act.label : "",
@@ -249,9 +251,9 @@ export function buildRows({ tracker, people, progress, kind }) {
       ig: !!i.ig_connected,
       registered: reg,
       posted,
-      approved: inviteStepRank(st) >= 3,
-      applied: inviteStepRank(st) < 3,
-      failed: false,
+      approved: !rej && inviteStepRank(st) >= 3,
+      applied: !rej && inviteStepRank(st) < 3,
+      failed: rej,
       sortStep: INV_STEP[st] ?? 0,
       dates: { invited: i.created_at || null, reinvited: i.invites_sent > 1 ? i.last_invited_at || null : null, joined: null, moved: null },
     };

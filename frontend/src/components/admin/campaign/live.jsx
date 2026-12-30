@@ -164,7 +164,7 @@ export function flowNoOfStage(stage, shipStatus) {
 /** bulk-sheet invite status → step number 1–13 */
 export const FLOW_NO_OF_INVITE = {
   registered: 1, screened: 2, sent_to_brand: 3, approved: 4, contract_sent: 5, contract_signed: 6, address_confirmed: 7,
-  courier_sent: 8, courier_delivered: 9, video_brief_sent: 10, video_submitted: 11, client_approved: 12, posted: 13,
+  courier_sent: 8, courier_delivered: 9, video_brief_sent: 10, video_submitted: 11, changes_needed: 11, client_approved: 12, posted: 13,
 };
 export const flowName = (no) => (no >= 1 ? FLOW_STEPS[no - 1] : "Invited");
 export const BP_ALIAS = { invited: "applied", shortlisted: "applied", accepted: "brand_confirmed" };
@@ -198,6 +198,7 @@ export const INVITE_STEPS = [
   ["courier_delivered", "Courier delivered"],
   ["video_brief_sent", "Video brief sent"],
   ["video_submitted", "Video submitted"],
+  ["changes_needed", "Changes needed"],
   ["client_approved", "Client approved"],
   ["posted", "Posted / Done"],
 ];
