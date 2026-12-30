@@ -4,8 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import AdsFrame from "@/components/brands/AdsFrame";
 import { BrLoading, BrError, BrEmpty, useToast } from "@/components/brands/BrandStates";
-import { useAds, adsCall, adMoney, adNum, adPct, resultOf, OBJ_LABEL } from "@/services/brand/ads";
-import { Plus, Pause, Play } from "@/components/ui/Icons";
+import { useAds, useAdsActivity, adsCall, adMoney, adNum, adPct } from "@/services/brand/ads";
+import AdsCampaignTable, { ugcMapOf } from "@/components/brands/AdsCampaignTable";
+import { Plus } from "@/components/ui/Icons";
 
 const RANGES = [
   [1, "Today"],
@@ -13,14 +14,6 @@ const RANGES = [
   [30, "30 days"],
   [90, "90 days"],
 ];
-const stPill = (c) => {
-  const s = c.effective_status || c.status;
-  if (s === "ACTIVE") return ["Active", "is-on"];
-  if (s === "PAUSED" || s === "CAMPAIGN_PAUSED" || s === "ADSET_PAUSED") return ["Paused", ""];
-  if (/REVIEW|PENDING|PREAPPROVED/.test(s)) return ["In review", "is-warn"];
-  if (/DISAPPROVED|WITH_ISSUES/.test(s)) return ["Needs attention", "is-bad"];
-  return [String(s || "").toLowerCase().replace(/_/g, " "), ""];
-};
 
 /** /brands/ads — Ads overview: account totals + every campaign (results, spend), on / off */
 export default function AdsOverview() {
@@ -30,6 +23,8 @@ export default function AdsOverview() {
 function Overview({ me }) {
   const [days, setDays] = useState(30);
   const L = useAds({ action: "list", days });
+  const act = useAdsActivity();
+  const ugc = ugcMapOf(act.list);
   const [busy, setBusy] = useState("");
   const [toast, say] = useToast();
   const cur = (me.setup && me.setup.currency) || "INR";
@@ -55,7 +50,7 @@ function Overview({ me }) {
           ))}
         </div>
         {me.can_write && (
-          <Link href="/brands/ads/new" className="br-btn br-btn--primary">
+          <Link href="/brands/ads/new?type=normal" className="br-btn br-btn--primary">
             <Plus size={14} /> Create ad
           </Link>
         )}
@@ -91,64 +86,13 @@ function Overview({ me }) {
             {!list.length ? (
               <BrEmpty title="No campaigns yet" text="Create your first ad — pick a goal, your audience and a budget.">
                 {me.can_write && (
-                  <Link href="/brands/ads/new" className="br-btn br-btn--primary">
+                  <Link href="/brands/ads/new?type=normal" className="br-btn br-btn--primary">
                     <Plus size={14} /> Create ad
                   </Link>
                 )}
               </BrEmpty>
             ) : (
-              <div className="br-table-wrap">
-                <table className="br-table">
-                  <thead>
-                    <tr>
-                      <th>Campaign</th>
-                      <th>Goal</th>
-                      <th>Budget</th>
-                      <th>Results</th>
-                      <th>Spent</th>
-                      <th>Reach</th>
-                      <th>CTR</th>
-                      <th>CPC</th>
-                      <th>On / off</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.map((c) => {
-                      const [sl, sc] = stPill(c);
-                      const [rv, rl] = resultOf(c, c.objective);
-                      const active = (c.effective_status || c.status) === "ACTIVE" || c.status === "ACTIVE";
-                      return (
-                        <tr key={c.id}>
-                          <td>
-                            <Link href={`/brands/ads/campaign?id=${c.id}`} className="ao-name">
-                              {c.name}
-                            </Link>
-                            <span className={`mta-pill ${sc}`}>{sl}</span>
-                          </td>
-                          <td>{OBJ_LABEL[c.objective] || String(c.objective || "").replace(/OUTCOME_|_/g, " ").toLowerCase()}</td>
-                          <td>{c.daily_budget ? `${adMoney(c.daily_budget, cur)}/day` : c.lifetime_budget ? `${adMoney(c.lifetime_budget, cur)} total` : "—"}</td>
-                          <td>
-                            <b>{adNum(rv)}</b> <small className="ao-sub">{rl}</small>
-                          </td>
-                          <td>{adMoney(c.spend, cur)}</td>
-                          <td>{adNum(c.reach)}</td>
-                          <td>{adPct(c.ctr)}</td>
-                          <td>{adMoney(c.cpc, cur)}</td>
-                          <td>
-                            {me.can_write ? (
-                              <button type="button" className={`br-btn br-btn--sm ${active ? "br-btn--ghost" : "br-btn--soft"}`} disabled={busy === c.id || c.status === "DELETED"} onClick={() => flip(c)}>
-                                {active ? <><Pause size={12} /> Pause</> : <><Play size={12} /> Turn on</>}
-                              </button>
-                            ) : (
-                              <span className="ao-sub">View only</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <AdsCampaignTable list={list} me={me} cur={cur} busy={busy} onFlip={flip} ugc={ugc} />
             )}
           </div>
         </>

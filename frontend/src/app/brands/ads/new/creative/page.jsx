@@ -92,7 +92,7 @@ function Creative({ me }) {
             <h3>UGC ad — a creator&apos;s video</h3>
             <p className="mta-hint">
               Pick a video one of your creators made for your campaign. It runs from {(me.setup && me.setup.page_name) || "your Page"} as your own ad.{" "}
-              <Link href="/brands/ads/new">Change ad type</Link>
+              <Link href="/brands/ads/ugc">Pick from all creator videos</Link>
             </p>
             {d.ugc && d.ugc.name && c.video_id && (
               <p className="ncr-ugc">🎬 {d.ugc.name}{d.ugc.handle ? ` · @${String(d.ugc.handle).replace(/^@/, "")}` : ""}{d.ugc.campaign ? ` · ${d.ugc.campaign}` : ""}</p>

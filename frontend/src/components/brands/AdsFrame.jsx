@@ -4,17 +4,52 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BrandShell from "@/components/brands/BrandShell";
 import { BrLoading, BrError } from "@/components/brands/BrandStates";
-import { useAdsMe } from "@/services/brand/ads";
+import { useEffect, useState } from "react";
+import { useAdsMe, readDraft } from "@/services/brand/ads";
 import { Target, Lock, Facebook, Instagram } from "@/components/ui/Icons";
 
-const TABS = [
-  { label: "Overview", href: "/brands/ads", also: ["/brands/ads/campaign"] },
-  { label: "Create ad", href: "/brands/ads/new", prefix: true },
-  { label: "Audiences", href: "/brands/ads/audiences" },
-  { label: "Activity", href: "/brands/ads/activity" },
-  { label: "Team access", href: "/brands/ads/team", manager: true },
-  { label: "Setup", href: "/brands/ads/setup" },
+// One "Ads" menu, two sections. Setup + Team access are shared (both run on the same Meta ad account).
+const SECTIONS = [
+  { k: "meta", label: "Meta Ads", text: "Your own ads — image, video or carousel", href: "/brands/ads" },
+  { k: "ugc", label: "UGC Ads", text: "Ads made from your creators' videos", href: "/brands/ads/ugc" },
 ];
+const TABS = {
+  meta: [
+    { label: "Overview", href: "/brands/ads", also: ["/brands/ads/campaign"] },
+    { label: "Create ad", href: "/brands/ads/new?type=normal", match: "/brands/ads/new", prefix: true },
+    { label: "Audiences", href: "/brands/ads/audiences" },
+    { label: "Activity", href: "/brands/ads/activity" },
+  ],
+  ugc: [
+    { label: "Creator videos", href: "/brands/ads/ugc" },
+    { label: "My UGC ads", href: "/brands/ads/ugc/ads" },
+    { label: "Partnership ads", href: "/brands/ads/ugc/partnership", soon: true },
+  ],
+  common: [
+    { label: "Team access", href: "/brands/ads/team", manager: true },
+    { label: "Setup", href: "/brands/ads/setup" },
+  ],
+};
+const SK = "geek_ads_section";
+/** Which section a page belongs to: UGC pages, a UGC draft in the create flow, else the last one opened (Setup / Team). */
+function useSection(pathname) {
+  const [sec, setSec] = useState(pathname.startsWith("/brands/ads/ugc") ? "ugc" : "meta");
+  useEffect(() => {
+    let k = "meta";
+    try {
+      if (pathname.startsWith("/brands/ads/ugc")) k = "ugc";
+      else if (pathname.startsWith("/brands/ads/new")) {
+        const t = new URLSearchParams(window.location.search).get("type");
+        k = t === "normal" ? "meta" : t === "ugc" ? "ugc" : readDraft().ad_type === "ugc" ? "ugc" : "meta";
+      } else if (pathname.startsWith("/brands/ads/setup") || pathname.startsWith("/brands/ads/team")) k = window.sessionStorage.getItem(SK) || "meta";
+      window.sessionStorage.setItem(SK, k);
+    } catch {
+      /* ok */
+    }
+    setSec(k);
+  }, [pathname]);
+  return sec;
+}
 
 /**
  * Ads ke saare pages ka common frame: heading + tabs + gates (Geek ne on kiya? is login ko access? setup hua?).
@@ -24,7 +59,8 @@ export default function AdsFrame({ title, children, needSetup = true, wide = fal
   const me = useAdsMe();
   const pathname = usePathname() || "";
   const d = me.data;
-  const on = (t) => pathname === t.href || (t.prefix && pathname.startsWith(t.href)) || (t.also || []).some((p) => pathname.startsWith(p));
+  const sec = useSection(pathname);
+  const on = (t) => { const h = t.match || t.href; return pathname === h || (t.prefix && pathname.startsWith(h)) || (t.also || []).some((p) => pathname.startsWith(p)); };
   const body = () => {
     if (me.loading) return <BrLoading rows={4} />;
     if (me.error) return <BrError error={{ message: (me.error && (me.error.message || me.error.msg)) || String(me.error) }} onRetry={me.reload} />;
@@ -57,13 +93,13 @@ export default function AdsFrame({ title, children, needSetup = true, wide = fal
   };
   return (
     <BrandShell>
-      <title>{`${title || "Meta Ads"} — Meta Ads — Geek OS Brand`}</title>
+      <title>{`${title || "Ads"} — ${sec === "ugc" ? "UGC Ads" : "Meta Ads"} — Geek OS Brand`}</title>
       <div className={`mta-frame ${wide ? "is-wide" : ""}`}>
         <p className="br-eyebrow">Social</p>
         <div className="mta-head">
           <div>
-            <h1 className="br-h1">Meta Ads</h1>
-            <p className="br-sub">Create and manage your Facebook &amp; Instagram ads, audiences and results — all in one place.</p>
+            <h1 className="br-h1">Ads</h1>
+            <p className="br-sub">Meta Ads for your own ads · UGC Ads for ads made from your creators&apos; videos — both run from your Meta ad account.</p>
           </div>
           {d && d.setup && d.setup.account_id && (
             <div className="mta-acc">
@@ -74,13 +110,24 @@ export default function AdsFrame({ title, children, needSetup = true, wide = fal
           )}
         </div>
         {d && d.enabled && d.can_use && (
-          <nav className="br-tabs mta-tabs" aria-label="Meta Ads sections">
-            {TABS.filter((t) => !t.manager || d.manager).map((t) => (
-              <Link key={t.href} href={t.href} className={on(t) ? "is-active" : ""}>
-                {t.label}
-              </Link>
-            ))}
-          </nav>
+          <>
+            <div className="mta-secs" role="tablist" aria-label="Ads sections">
+              {SECTIONS.map((x) => (
+                <Link key={x.k} href={x.href} role="tab" aria-selected={sec === x.k} className={`mta-secs__it ${sec === x.k ? "is-on" : ""}`} onClick={() => { try { window.sessionStorage.setItem(SK, x.k); } catch { /* ok */ } }}>
+                  <b>{x.label}</b>
+                  <span>{x.text}</span>
+                </Link>
+              ))}
+            </div>
+            <nav className="br-tabs mta-tabs" aria-label={sec === "ugc" ? "UGC Ads pages" : "Meta Ads pages"}>
+              {[...TABS[sec], ...TABS.common].filter((t) => !t.manager || d.manager).map((t) => (
+                <Link key={t.href} href={t.href} className={on(t) ? "is-active" : ""}>
+                  {t.label}
+                  {t.soon && <em className="mta-soon">Soon</em>}
+                </Link>
+              ))}
+            </nav>
+          </>
         )}
         <div className="mta-body">{body()}</div>
       </div>
@@ -88,7 +135,15 @@ export default function AdsFrame({ title, children, needSetup = true, wide = fal
         .mta-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
         .mta-acc { display: flex; gap: 8px; flex-wrap: wrap; }
         .mta-acc span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--br-blue-bg); color: var(--br-fb); font-size: 12px; font-weight: 700; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .mta-tabs { margin-top: 22px; }
+        .mta-secs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 22px; max-width: 640px; }
+        .mta-secs__it { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; border-radius: 14px; border: 1.5px solid var(--br-border-2); background: #fff; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+        .mta-secs__it b { font-size: 15px; font-weight: 800; color: var(--br-ink); }
+        .mta-secs__it span { font-size: 12.5px; color: var(--br-muted); line-height: 1.4; }
+        .mta-secs__it:hover { border-color: var(--br-primary); }
+        .mta-secs__it.is-on { border-color: var(--br-primary); background: #f6f4ff; box-shadow: 0 0 0 3px rgba(103,87,245,.12); }
+        .mta-tabs { margin-top: 18px; }
+        .mta-soon { margin-left: 6px; font-style: normal; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #fff4e5; color: #b45309; vertical-align: middle; }
+        @media (max-width: 560px) { .mta-secs { grid-template-columns: 1fr; } }
         .mta-body { margin-top: 24px; }
         .mta-gate { max-width: 620px; margin: 10px auto; padding: 40px 32px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
         .mta-gate h2 { margin: 6px 0 0; font-size: 19px; font-weight: 800; color: var(--br-ink); }

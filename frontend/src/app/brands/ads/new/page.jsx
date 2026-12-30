@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import AdsFrame, { NewSteps } from "@/components/brands/AdsFrame";
 import { BrLoading } from "@/components/brands/BrandStates";
-import { useDraft, useAds, OBJECTIVES, AD_TYPES, clearDraft } from "@/services/brand/ads";
+import { useDraft, OBJECTIVES, clearDraft } from "@/services/brand/ads";
 
 /** /brands/ads/new — Step 1: ad type + goal + campaign name */
 export default function NewGoal() {
@@ -14,38 +14,28 @@ export default function NewGoal() {
 function Goal({ me }) {
   const [d, set] = useDraft();
   const [sure, setSure] = useState(false);
-  const caps = useAds({ action: "caps" });
+  // Meta Ads → Create ad opens ?type=normal; UGC Ads → Creator videos opens ?type=ugc (draft already filled)
+  useEffect(() => {
+    if (!d) return;
+    const t = new URLSearchParams(window.location.search).get("type");
+    if (t === "normal" && d.ad_type !== "normal") set({ ad_type: "normal", ugc: null });
+  }, [!!d]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <BrLoading rows={2} />;
   if (!me.can_write) return <p className="mta-err">This login can only view Ads.</p>;
   const pixel = !!(me.setup && me.setup.pixel_id);
-  const partnerReady = !!(caps.data && caps.data.partnership_ready);
-  const pickType = (k) => {
-    if (k === d.ad_type) return;
-    // UGC ads are always a video; going back to Normal keeps whatever media is already there
-    if (k === "ugc") set((cur) => ({ ...cur, ad_type: "ugc", creative: { ...cur.creative, format: "video" } }));
-    else set({ ad_type: k, ugc: k === "normal" ? null : d.ugc });
-  };
+  const ugc = d.ad_type === "ugc";
   return (
     <>
       <NewSteps at="goal" />
-      <div className="br-card mta-sec">
-        <h3>What kind of ad?</h3>
-        <p className="mta-hint">UGC ads use a video your creators made for your campaign — real people, real reviews.</p>
-        <div className="mta-pick nty-pick">
-          {AD_TYPES.map((t) => {
-            const soon = t.soon && !partnerReady;
-            return (
-              <button key={t.k} type="button" className={`mta-opt ${d.ad_type === t.k ? "is-on" : ""} ${soon ? "is-soon" : ""}`} disabled={soon} onClick={() => pickType(t.k)}>
-                <b>
-                  {t.label}
-                  {soon && <em className="nty-soon">Coming soon</em>}
-                </b>
-                <span>{t.text}</span>
-              </button>
-            );
-          })}
+      {ugc && (
+        <div className="br-card mta-sec nty-ugc">
+          <div>
+            <h3>UGC ad{d.ugc && d.ugc.name ? ` — ${d.ugc.name}'s video` : ""}</h3>
+            <p className="mta-hint">This ad uses a creator&apos;s video from your campaign and runs from your Page. Results show in UGC Ads → My UGC ads.</p>
+          </div>
+          <Link href="/brands/ads/ugc" className="br-btn br-btn--ghost br-btn--sm">Pick another video</Link>
         </div>
-      </div>
+      )}
       <div className="br-card mta-sec">
         <h3>What do you want from this ad?</h3>
         <p className="mta-hint">Meta shows your ad to the people most likely to do this.</p>
@@ -68,9 +58,8 @@ function Goal({ me }) {
         <Link href="/brands/ads/new/audience" className="br-btn br-btn--primary">Next: Audience →</Link>
       </div>
       <style>{`
-        .nty-pick .mta-opt b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .nty-soon { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; padding: 3px 8px; border-radius: 999px; background: #fff4e5; color: #b45309; }
-        .mta-opt.is-soon { cursor: not-allowed; opacity: .7; }
+        .nty-ugc { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: #f6f4ff; border-color: #ddd6fe; }
+        .nty-ugc .mta-hint { margin: 0; }
       `}</style>
     </>
   );

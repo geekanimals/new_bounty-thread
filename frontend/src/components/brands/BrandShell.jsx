@@ -70,7 +70,7 @@ const NAV = [
       { label: "Discovery", href: "/brands/discovery", icon: Compass },
       { label: "Instagram", href: "/brands/instagram", icon: Instagram },
       { label: "Facebook", href: "/brands/facebook", icon: Facebook },
-      { label: "Meta Ads", href: "/brands/ads", icon: Target },
+      { label: "Ads", href: "/brands/ads", icon: Target },
     ],
   },
   {

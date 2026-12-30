@@ -49,7 +49,7 @@ function Review({ me }) {
     setBusy(false);
     if (r.error) return setErr(r.error.message);
     clearDraft();
-    router.push(`/brands/ads/campaign?id=${r.data.campaign_id}&new=1`);
+    router.push(d.ad_type === "ugc" ? `/brands/ads/ugc/ads?new=${r.data.campaign_id}` : `/brands/ads/campaign?id=${r.data.campaign_id}&new=1`);
   };
   const Row = ({ k, v, href }) => (
     <div className="nrv-row">
