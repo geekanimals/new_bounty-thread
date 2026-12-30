@@ -18,7 +18,7 @@ export function cleanCampaignPath(pathname) {
   } catch {
     /* adhoora %-code — jaisa hai waisa */
   }
-  const m = path.match(/^(.*?\/(?:discover|explore|my-campaigns)\/)([^/]*)(.*)$/);
+  const m = path.match(/^(.*?\/(?:discover|explore|my-campaigns|insights)\/)([^/]*)(.*)$/);
   if (!m) return null;
   const id = m[2].match(UUID);
   if (!id) return null;

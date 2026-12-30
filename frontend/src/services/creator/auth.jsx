@@ -409,7 +409,8 @@ export function needsIgStep(c = state) {
 /** Kaam wala page (WhatsApp template ka link): campaign ke steps (agreement, address, draft, post…),
  *  profile finish, Instagram connect. Yahan login ke baad seedha pahunchao — onboarding / Instagram step
  *  ke screens beech mein nahi. Wo baad mein (drip messages 02 / 04 se). */
-const ACTION_RE = /^\/creator\/(my-campaigns\/[^/?#]+|profile|onboarding\/meta)(\/|\?|#|$)/;
+// insights/<campaign> = WhatsApp insights link → upload page straight after login (onboarding / Instagram later)
+const ACTION_RE = /^\/creator\/(my-campaigns\/[^/?#]+|insights\/[^/?#]+|profile|onboarding\/meta)(\/|\?|#|$)/;
 export const isActionPath = (p) => ACTION_RE.test(String(p || "")) && !String(p).includes("//");
 
 export function gateRoute(c, mode, pathname = "") {

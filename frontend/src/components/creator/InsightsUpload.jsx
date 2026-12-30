@@ -14,7 +14,7 @@ import { DOOR } from "@/services/creator/core";
 const errText = (e) => (e && (e.message || e.msg)) || String(e || "Something went wrong");
 const short = (u) => String(u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\?.*$/, "").slice(0, 60);
 
-export default function InsightsUpload({ participationId, reload = 0, title = "Share your insights" }) {
+export default function InsightsUpload({ participationId, reload = 0, title = "Share your insights", always = false }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
@@ -54,7 +54,7 @@ export default function InsightsUpload({ participationId, reload = 0, title = "S
   if (err) return <p className="isu-err">{err}</p>;
   if (!d) return null;
   const posts = d.posts || [];
-  if (!posts.length) return null; // insights come after a post link is added
+  if (!posts.length && !always) return null; // insights come after a post link is added (always = upload page: show reel + story boxes anyway)
   const reels = posts.filter((p) => p.media_type !== "story");
   const stories = posts.filter((p) => p.media_type === "story");
 
@@ -103,6 +103,14 @@ export default function InsightsUpload({ participationId, reload = 0, title = "S
         <>
           <p className="isu-h">Story insights</p>
           {stories.map((p, i) => box("story", p, stories.length > 1 ? `Story ${i + 1}` : "Your story"))}
+        </>
+      )}
+      {!posts.length && always && (
+        <>
+          <p className="isu-h">Reel insights</p>
+          {box("reel", null, "Your reel")}
+          <p className="isu-h">Story insights</p>
+          {box("story", null, "Your story")}
         </>
       )}
       {msg && <p className={/Thank you/.test(msg) ? "isu-done" : "isu-err"}>{msg}</p>}
