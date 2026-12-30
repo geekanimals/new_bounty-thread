@@ -69,7 +69,9 @@ export default function ConnectingLoader() {
         // Figma: connect hote hi media kit ban kar dikhe (onboarding ho ya andar app) — wahan "Continue setup" agle step par le jaata hai.
         // Apply ke beech connect kiya → wapas Discover (apply poora karne).
         const ac = /^c:([0-9a-f-]{36})$/i.exec(String(r.after || ""));
-        setDest(ac ? `/creator/discover/${ac[1]}` : r.after === "discover" ? "/creator/discover" : "/creator/media-kit");
+        // insights / campaign tasks page se connect kiya → wapas usi page par (ab insights apne aap aayenge)
+        const ins = /^ins:([0-9a-f-]{36})$/i.exec(String(r.after || ""));
+        setDest(ins ? `/creator/insights/${ins[1]}` : ac ? `/creator/discover/${ac[1]}` : r.after === "discover" ? "/creator/discover" : "/creator/media-kit");
         setOk(true);
       })
       .catch((e) => {

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import BountyShell from "@/components/creator/BountyShell";
 import TrackerFrame, { useTracker, TrackerWait, StepMismatch } from "@/components/creator/TrackerSteps";
 import PostStats from "@/components/creator/PostStats";
@@ -16,6 +17,7 @@ import { Instagram } from "@/components/ui/Icons";
  */
 export default function PostStep() {
   const t = useTracker();
+  const router = useRouter();
   const [link, setLink] = useState("");
   const [caption, setCaption] = useState("");
   const [kind, setKind] = useState("");
@@ -51,7 +53,8 @@ export default function PostStep() {
       setShot(null);
       setCaption("");
       setKind("");
-      t.reload();
+      // link / story aa gaya → sab baaki kaam (insights, reviews) ek page par
+      router.push(`/creator/insights/${m.campaign_id || c.id}`);
       return;
     }
     const permalink = link.trim();
@@ -66,7 +69,9 @@ export default function PostStep() {
     setLink("");
     setCaption("");
     setKind("");
-    t.reload();
+    // caption mein kuch kami ho to pehle wo dikhe (yahin), warna sab baaki kaam (insights, reviews) ek page par
+    if (r.data && r.data.caption_check === "issues") return t.reload();
+    router.push(`/creator/insights/${m.campaign_id || c.id}`);
   };
 
   const body = () => {

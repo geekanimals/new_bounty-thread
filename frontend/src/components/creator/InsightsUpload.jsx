@@ -59,7 +59,7 @@ export default function InsightsUpload({ participationId, reload = 0, title = "S
   const stories = posts.filter((p) => p.media_type === "story");
 
   const box = (kind, post, label) => {
-    const shots = (post && post.shots) || [];
+    const shots = [...new Set((post && post.shots) || [])]; // AI read wahi screenshot_url apni row mein bhi rakhta hai — ek hi baar dikhao
     const key = (post && post.post_id) || kind;
     return (
       <div className="isu-box" key={key}>

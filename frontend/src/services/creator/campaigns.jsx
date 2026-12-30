@@ -282,6 +282,16 @@ export async function checkVideoLink(url) {
 /** { need: {google_review, district_review}, missing: [...], proofs: [...] } */
 export const getMyReviewProofs = (campaignId) => api("my_review_proofs", { p_campaign: campaignId });
 
+/** Google / District review ka link (api.submit_review_link) — link ya screenshot, dono mein se ek kaafi */
+export const submitReviewLink = (campaignId, kind, link) => api("submit_review_link", { p_campaign: campaignId, p_kind: kind, p_link: link });
+
+/**
+ * Ek campaign mein creator ke saare kaam ek jagah (api.creator_campaign_tasks) — /creator/insights/<campaign>:
+ * { campaign_id, campaign, brand, participation_id, stage, ig_connected, deliverables[], posts[{auto, shots}], review_need, reviews[] }
+ * null = is account par ye campaign nahi
+ */
+export const getCampaignTasks = (campaignId) => api("creator_campaign_tasks", { p_campaign: campaignId });
+
 /** Screenshot storage (review-proofs/c/<uid>/<campaign>/...) mein, phir record */
 export async function uploadReviewProof(campaignId, kind, file) {
   const uid = await myUserId();

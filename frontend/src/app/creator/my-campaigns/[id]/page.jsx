@@ -213,16 +213,16 @@ export default function CampaignOverview() {
 
         {!declined && !boOn && <PayBox t={t} />}
 
-        {/* 📊 posted → insights screenshots for the report (same page the WhatsApp reminder opens) */}
+        {/* 📊 posted → insights + reviews, sab ek page par (/creator/insights/<campaign> — WhatsApp reminder bhi yahi kholta hai) */}
         {!declined && !boOn && ["published", "completed"].includes(m.stage) && (
           <Link
-            href={`/creator/my-campaigns/${P}/insights`}
+            href={`/creator/insights/${m.campaign_id}`}
             style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", margin: "12px 0", borderRadius: 14, border: "1px solid #e4defd", background: "#f7f5ff", textDecoration: "none", color: "inherit" }}
           >
             <span style={{ fontSize: 22 }}>📊</span>
             <span style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-              <b style={{ fontSize: 15 }}>Share your insights</b>
-              <span style={{ fontSize: 13, color: "#6b6b7b" }}>Upload the insights screenshots of your reel / story for the campaign report.</span>
+              <b style={{ fontSize: 15 }}>Finish your campaign</b>
+              <span style={{ fontSize: 13, color: "#6b6b7b" }}>Your posts, their insights and your reviews — all in one place.</span>
             </span>
             <span style={{ color: "#6b4ef6", fontWeight: 600 }}>→</span>
           </Link>
