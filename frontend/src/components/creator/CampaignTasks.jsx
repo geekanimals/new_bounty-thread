@@ -14,8 +14,10 @@ import { DOOR, api, recordPost, submitReviewLink, uploadReviewProof, startInstag
  */
 const errText = (e) => (e && (e.message || e.msg)) || String(e || "Something went wrong");
 const short = (u) => String(u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\?.*$/, "").replace(/\/$/, "").slice(0, 64);
-const POST_KINDS = { reel: "Reel", story: "Story", post: "Feed post" };
-const REVIEWS = { google_review: { icon: "⭐", label: "Google review", hint: "https://g.co/kgs/… or https://maps.app.goo.gl/…" }, district_review: { icon: "🎟️", label: "District review", hint: "https://www.district.in/…" } };
+// ci_deliverables_progress ke kinds: reel / story / feed (static post + carousel) — campaign jo maange wahi dikhe
+const POST_KINDS = { reel: "Reel", story: "Story", feed: "Feed post" };
+const kindOf = (mt) => (mt === "reel" ? "reel" : mt === "story" ? "story" : "feed");
+const REVIEWS = { google_review: { icon: "⭐", label: "Google review", hint: "https://g.co/kgs/…" }, district_review: { icon: "🎟️", label: "District review", hint: "https://www.district.in/…" } };
 
 /** har deliverable ke slots: need jitne (kam se kam), aur jitne post pehle se hain */
 export function buildTasks(d) {
@@ -23,7 +25,7 @@ export function buildTasks(d) {
   const items = (d.deliverables || []).filter((x) => POST_KINDS[x.kind]);
   const posts = [];
   items.forEach((it) => {
-    const mine = (d.posts || []).filter((p) => (p.media_type === "story" ? "story" : p.media_type === "post" ? "post" : "reel") === it.kind);
+    const mine = (d.posts || []).filter((p) => kindOf(p.media_type) === it.kind);
     const n = Math.max(Number(it.need) || 0, mine.length);
     for (let i = 0; i < n; i++) {
       const p0 = mine[i] || null;
@@ -101,7 +103,7 @@ export default function CampaignTasks({ d, reload }) {
         const permalink = String(links[key] || "").trim();
         if (!/^https?:\/\/(www\.|m\.)?instagram\.com\/(reel|reels|p|tv|stories)\//i.test(permalink))
           throw new Error("Paste the Instagram link of your post (instagram.com/reel/… or /p/…).");
-        const r = await recordPost(pid, { media_type: kind, permalink, caption: "" });
+        const r = await recordPost(pid, { media_type: kind === "feed" ? "post" : kind, permalink, caption: "" });
         if (r.error) throw new Error(errText(r.error));
         setLinks((s) => ({ ...s, [key]: "" }));
       },
@@ -226,8 +228,8 @@ export default function CampaignTasks({ d, reload }) {
                   ))}
                 </div>
               )}
-              {x.state === "todo" && upBtn(x.key, x.kind, x.post.post_id, `📸 Upload ${x.kind === "post" ? "post" : x.kind} insights screenshot`)}
-              {x.state === "shot" && upBtn(x.key, x.kind, x.post.post_id, "+ Add another screenshot")}
+              {x.state === "todo" && upBtn(x.key, x.kind === "feed" ? "reel" : x.kind, x.post.post_id, `📸 Upload ${x.kind === "feed" ? "post" : x.kind} insights screenshot`)}
+              {x.state === "shot" && upBtn(x.key, x.kind === "feed" ? "reel" : x.kind, x.post.post_id, "+ Add another screenshot")}
               {x.state === "missing" &&
                 (x.kind === "story" ? (
                   x.first ? (
@@ -243,7 +245,7 @@ export default function CampaignTasks({ d, reload }) {
                       className="bx-input"
                       value={links[x.key] || ""}
                       onChange={(e) => setLinks((s) => ({ ...s, [x.key]: e.target.value }))}
-                      placeholder={`Paste your ${x.kind === "post" ? "post" : "reel"} link — https://www.instagram.com/…`}
+                      placeholder={`Your ${x.kind === "feed" ? "post" : "reel"} link — https://www.instagram.com/…`}
                     />
                     <button type="button" className="bx-btn bx-btn--dark" disabled={!!busy} onClick={() => addPostLink(x.key, x.kind)}>
                       {busy === x.key ? "Adding…" : "Add link"}
@@ -289,7 +291,7 @@ export default function CampaignTasks({ d, reload }) {
                 {!r.done && (
                   <>
                     <div className="ct-row">
-                      <input className="bx-input" value={links[r.kind] || ""} onChange={(e) => setLinks((s) => ({ ...s, [r.kind]: e.target.value }))} placeholder={`Paste your review link — ${R.hint}`} />
+                      <input className="bx-input" value={links[r.kind] || ""} onChange={(e) => setLinks((s) => ({ ...s, [r.kind]: e.target.value }))} placeholder={`Review link — ${R.hint}`} />
                       <button type="button" className="bx-btn bx-btn--dark" disabled={!!busy} onClick={() => addReviewLink(r.kind)}>
                         {busy === r.kind ? "Saving…" : "Add link"}
                       </button>
@@ -342,11 +344,12 @@ export default function CampaignTasks({ d, reload }) {
         .ct-up.is-busy { opacity: .6; cursor: wait; }
         .ct-up--soft { min-height: 40px; border-color: var(--bx-line, #ece4d0); color: #5b5b6b; font-weight: 500; font-size: 13px; margin-top: 10px; }
         .ct-row { display: flex; gap: 8px; margin-top: 14px; }
-        .ct-row .bx-input { flex: 1; min-width: 0; margin: 0; }
-        .ct-row .bx-btn { flex: none; }
+        .ct-row .bx-input { flex: 1; min-width: 0; margin: 0; min-height: 48px; padding: 0 14px; box-sizing: border-box; font-size: 14px; }
+        .ct-row .bx-btn { min-height: 48px; }
+        .ct-row .bx-btn { flex: none; padding: 0 18px; }
         .ct-err { color: #c0392b; font-size: 13px; margin: 10px 0 0; }
         .ct-ok-msg { color: #1f8a4c; font-size: 13px; margin: 10px 0 0; font-weight: 600; }
-        @media (max-width: 520px) { .ct-row { flex-direction: column; } .ct-ig__btns .bx-btn { flex: 1; } }
+        @media (max-width: 520px) { .ct-row { flex-direction: column; } .ct-row .bx-input { flex: none; width: 100%; } .ct-row .bx-btn { width: 100%; } .ct-ig__btns .bx-btn { flex: 1; } .ct-card { padding: 14px; } }
       `}</style>
     </div>
   );
