@@ -84,6 +84,8 @@ export function driveDirect(link) {
 /* ---------- Draft: naya ad (har step ka data) ---------- */
 const DK = "geek_ads_draft";
 export const EMPTY_DRAFT = {
+  ad_type: "normal", // normal · ugc (creator's video, brand's Page) · partnership (creator's handle — coming soon)
+  ugc: null, // { name, handle, campaign } — the creator whose video a UGC ad uses
   name: "",
   objective: "OUTCOME_TRAFFIC",
   budget_type: "daily",
@@ -172,6 +174,14 @@ export function targetingOf(a) {
   if ((a.exclude_audiences || []).length) t.excluded_custom_audiences = a.exclude_audiences.map((x) => ({ id: x.id }));
   return t;
 }
+
+/** Ad types on Step 1. partnership stays "Coming soon" till brand-ads caps says partnership_ready. */
+export const AD_TYPES = [
+  { k: "normal", label: "Normal ad", text: "Your own image, video or carousel, run from your Page." },
+  { k: "ugc", label: "UGC ad", text: "Use a creator's video from your campaigns as your ad, run from your Page." },
+  { k: "partnership", label: "Partnership ad", text: "Runs with the creator's handle as “Paid partnership”, using their live post.", soon: true },
+];
+export const AD_TYPE_LABEL = Object.fromEntries(AD_TYPES.map((t) => [t.k, t.label]));
 
 export const OBJECTIVES = [
   { k: "OUTCOME_TRAFFIC", label: "Traffic", text: "Send people to your website, shop or a page." },

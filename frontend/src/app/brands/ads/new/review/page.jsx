@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AdsFrame, { NewSteps } from "@/components/brands/AdsFrame";
 import { BrLoading } from "@/components/brands/BrandStates";
-import { useDraft, adsCall, targetingOf, clearDraft, OBJ_LABEL, adMoney, CTA_LIST, FB_POSITIONS, IG_POSITIONS } from "@/services/brand/ads";
+import { useDraft, adsCall, targetingOf, clearDraft, OBJ_LABEL, AD_TYPE_LABEL, adMoney, CTA_LIST, FB_POSITIONS, IG_POSITIONS } from "@/services/brand/ads";
 
 const names = (L) => (L || []).map((x) => x.name).join(", ");
 const pos = (L, ref) => (L || []).map((k) => (ref.find((x) => x[0] === k) || [k, k])[1]).join(", ");
@@ -28,13 +28,15 @@ function Review({ me }) {
   const missing = [
     !(a.locations || []).length && "a location",
     !(Number(d.budget) > 0) && "a budget",
-    !okMedia && (c.format === "carousel" ? "at least 2 carousel images" : "your image / video"),
+    !okMedia && (d.ad_type === "ugc" ? "a creator's video" : c.format === "carousel" ? "at least 2 carousel images" : "your image / video"),
+    d.ad_type === "partnership" && "a Normal or UGC ad type (Partnership ads are coming soon)",
     !/^https?:\/\/\S+\.\S+/.test(c.link || "") && "your website link",
   ].filter(Boolean);
   const publish = async () => {
     setBusy(true);
     setErr("");
     const draft = {
+      ad_type: d.ad_type || "normal", ugc: d.ad_type === "ugc" ? d.ugc : null,
       name: d.name, objective: d.objective, budget_type: d.budget_type, budget: Number(d.budget), start: d.start || null, end: d.end || null,
       bid_strategy: d.bid_strategy, bid_amount: d.bid_amount, advantage: !!d.advantage, targeting: targetingOf(a),
       placements: p.mode === "manual" ? p : { mode: "auto" },
@@ -61,6 +63,7 @@ function Review({ me }) {
       <NewSteps at="review" />
       <div className="br-card mta-sec">
         <h3>Check everything</h3>
+        <Row k="Ad type" v={(AD_TYPE_LABEL[d.ad_type] || "Normal ad") + (d.ad_type === "ugc" && d.ugc && d.ugc.name ? ` · ${d.ugc.name}${d.ugc.handle ? ` (@${String(d.ugc.handle).replace(/^@/, "")})` : ""}` : "")} href="/brands/ads/new" />
         <Row k="Campaign" v={d.name || "(auto name)"} href="/brands/ads/new" />
         <Row k="Goal" v={OBJ_LABEL[d.objective]} href="/brands/ads/new" />
         <Row k="Locations" v={a.locations.map((l) => l.name + (l.radius ? ` +${l.radius} km` : "")).join(", ") + (a.exclude.length ? ` · excluding ${names(a.exclude)}` : "")} href="/brands/ads/new/audience" />

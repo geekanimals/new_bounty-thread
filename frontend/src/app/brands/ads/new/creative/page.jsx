@@ -36,6 +36,10 @@ function Creative({ me }) {
     tick();
     return () => (stop = true);
   }, [c && c.video_id, c && c.video_ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a UGC ad is always a video (older drafts may still say image)
+  useEffect(() => {
+    if (d && d.ad_type === "ugc" && d.creative && d.creative.format !== "video") set((cur) => ({ ...cur, creative: { ...cur.creative, format: "video" } }));
+  }, [d && d.ad_type, d && d.creative && d.creative.format]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <BrLoading rows={3} />;
   const upImage = async (file, card) => {
     if (!file) return;
@@ -60,17 +64,19 @@ function Creative({ me }) {
     if (r.error) return setErr(r.error.message);
     setC({ video_id: r.data.video_id, video_preview: r.data.preview, video_ready: false, thumbnail: "" });
   };
-  const linkVideo = async (url) => {
+  const linkVideo = async (url, who) => {
     const u = driveDirect(String(url || "").trim());
     if (!/^https:\/\//i.test(u)) return setErr("Paste a full https:// link to the video.");
     setErr("");
     setBusy("vid");
-    const r = await adsCall({ action: "upload", kind: "video", url: u, name: "Creator video" });
+    const r = await adsCall({ action: "upload", kind: "video", url: u, name: who && who.name ? `UGC — ${who.name}`.slice(0, 100) : "Creator video" });
     setBusy("");
     if (r.error) return setErr(r.error.message);
     setC({ video_id: r.data.video_id, video_preview: "", video_ready: false, thumbnail: "" });
+    if (who) set({ ugc: { name: who.name || "", handle: who.handle || "", campaign: who.campaign || "" } });
     setPick(false);
   };
+  const isUgc = d.ad_type === "ugc";
   const cards = c.cards && c.cards.length ? c.cards : [{}, {}];
   const okMedia = c.format === "video" ? !!c.video_id : c.format === "carousel" ? cards.filter((x) => x && x.image_hash).length >= 2 : !!c.image_hash;
   const ok = okMedia && /^https?:\/\/\S+\.\S+/.test(c.link || "");
@@ -81,6 +87,18 @@ function Creative({ me }) {
       {toast}
       <div className="ncr">
         <div>
+          {isUgc ? (
+          <div className="br-card mta-sec">
+            <h3>UGC ad — a creator&apos;s video</h3>
+            <p className="mta-hint">
+              Pick a video one of your creators made for your campaign. It runs from {(me.setup && me.setup.page_name) || "your Page"} as your own ad.{" "}
+              <Link href="/brands/ads/new">Change ad type</Link>
+            </p>
+            {d.ugc && d.ugc.name && c.video_id && (
+              <p className="ncr-ugc">🎬 {d.ugc.name}{d.ugc.handle ? ` · @${String(d.ugc.handle).replace(/^@/, "")}` : ""}{d.ugc.campaign ? ` · ${d.ugc.campaign}` : ""}</p>
+            )}
+          </div>
+          ) : (
           <div className="br-card mta-sec">
             <h3>Format</h3>
             <div className="mta-pick">
@@ -91,8 +109,9 @@ function Creative({ me }) {
               ))}
             </div>
           </div>
+          )}
           <div className="br-card mta-sec">
-            <h3>Media</h3>
+            <h3>{isUgc ? "Creator video" : "Media"}</h3>
             {c.format === "image" && (
               <label className="ncr-drop">
                 {c.image_preview ? <img src={c.image_preview} alt="" /> : <span><Upload size={18} /> {busy === "img" ? "Uploading…" : "Upload an image (JPG / PNG, square or 4:5 works best)"}</span>}
@@ -106,9 +125,22 @@ function Creative({ me }) {
                     {c.thumbnail ? <img src={c.thumbnail} alt="" /> : <span className="ncr-proc">Processing on Meta…</span>}
                     <div>
                       <b>{c.video_ready ? "Video ready" : "Meta is processing the video"}</b>
-                      <button type="button" className="br-btn br-btn--ghost br-btn--sm" onClick={() => setC({ video_id: "", video_ready: false, thumbnail: "", video_preview: "" })}>Change video</button>
+                      <button type="button" className="br-btn br-btn--ghost br-btn--sm" onClick={() => { setC({ video_id: "", video_ready: false, thumbnail: "", video_preview: "" }); if (isUgc) set({ ugc: null }); }}>{isUgc ? "Pick another video" : "Change video"}</button>
                     </div>
                   </div>
+                ) : isUgc ? (
+                  <>
+                    <CreatorVideos onPick={linkVideo} busy={busy === "vid"} />
+                    <div className="ncr-or">or use the creator&apos;s file directly</div>
+                    <label className="ncr-drop ncr-drop--sm">
+                      <span><Upload size={18} /> {busy === "vid" ? "Uploading…" : "Upload the creator's video (up to 20 MB)"}</span>
+                      <input type="file" accept="video/*" hidden onChange={(e) => upVideo(e.target.files && e.target.files[0])} />
+                    </label>
+                    <div className="ncr-link" style={{ marginTop: 10 }}>
+                      <input className="br-input" value={vlink} onChange={(e) => setVlink(e.target.value)} placeholder="Or paste the creator's public video link (Drive 'Anyone with the link', Dropbox…)" />
+                      <button type="button" className="br-btn br-btn--soft" disabled={busy === "vid" || !vlink.trim()} onClick={() => linkVideo(vlink)}>Use link</button>
+                    </div>
+                  </>
                 ) : (
                   <>
                     <label className="ncr-drop">
@@ -196,7 +228,7 @@ function Creative({ me }) {
       </div>
       <div className="mta-nav">
         <Link href="/brands/ads/new/placements" className="br-btn br-btn--ghost">← Back</Link>
-        <Link href="/brands/ads/new/review" className={`br-btn br-btn--primary ${ok ? "" : "is-disabled"}`} onClick={(e) => { if (!ok) { e.preventDefault(); say(okMedia ? "Add your website link (https://…)." : "Add your image / video first."); } }}>Next: Review →</Link>
+        <Link href="/brands/ads/new/review" className={`br-btn br-btn--primary ${ok ? "" : "is-disabled"}`} onClick={(e) => { if (!ok) { e.preventDefault(); say(okMedia ? "Add your website link (https://…)." : isUgc ? "Pick a creator's video first." : "Add your image / video first."); } }}>Next: Review →</Link>
       </div>
       <style>{`
         .ncr { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
@@ -208,6 +240,7 @@ function Creative({ me }) {
         .ncr-link { display: flex; gap: 8px; }
         .ncr-link .br-input { flex: 1; }
         .ncr-cre { margin-top: 12px; }
+        .ncr-ugc { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: #f5f3ff; color: var(--br-ink); font-size: 13px; font-weight: 600; }
         .ncr-vid { display: flex; gap: 14px; align-items: center; }
         .ncr-vid img, .ncr-proc { width: 140px; height: 140px; object-fit: cover; border-radius: 12px; background: #f1f1f6; display: grid; place-items: center; font-size: 12px; color: var(--br-muted); text-align: center; }
         .ncr-vid div { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
@@ -242,10 +275,11 @@ function CreatorVideos({ onPick, busy }) {
     if (!cid) return;
     setRows({ list: [], loading: true });
     loadBrandCampaign(cid).then((r) => {
-      const L = ((r.data && r.data.creators) || []).filter((x) => x.video && x.video.url).map((x) => ({ name: x.name || x.handle || "Creator", handle: x.handle || x.ig_username || "", url: x.video.url, status: (x.status && x.status.label) || "" }));
+      const L = ((r.data && r.data.creators) || []).filter((x) => x.video && x.video.url && !/instagram\.com/i.test(x.video.url)).map((x) => ({ name: x.name || x.handle || "Creator", handle: x.handle || x.ig_username || "", url: x.video.url, status: (x.status && x.status.label) || "" }));
       setRows({ list: L, loading: false });
     });
   }, [cid]);
+  const campName = ((camps.list || []).find((x) => (x.id || x.campaign_id) === cid) || {});
   return (
     <div className="cv">
       <select className="br-input" value={cid} onChange={(e) => setCid(e.target.value)}>
@@ -258,7 +292,7 @@ function CreatorVideos({ onPick, busy }) {
         <div key={i} className="cv-row">
           <span><b>{x.name}</b><small>{x.handle ? `@${String(x.handle).replace(/^@/, "")} · ` : ""}{x.status}</small></span>
           <a href={x.url} target="_blank" rel="noopener noreferrer" className="br-btn br-btn--ghost br-btn--sm">Watch</a>
-          <button type="button" className="br-btn br-btn--primary br-btn--sm" disabled={busy} onClick={() => onPick(x.url)}>Use this video</button>
+          <button type="button" className="br-btn br-btn--primary br-btn--sm" disabled={busy} onClick={() => onPick(x.url, { name: x.name, handle: x.handle, campaign: campName.name || campName.title || "" })}>Use this video</button>
         </div>
       ))}
       <p className="mta-hint">The creator&apos;s Drive file must be shared as &quot;Anyone with the link&quot; for Meta to read it.</p>
