@@ -134,9 +134,6 @@ const SIMPLE = [
   ["Client approved", ["Client approved"]],
   ["Posted", ["Posted"]],
 ];
-/* boxes ab "abhi isi step par" ginte hain — purana moved / stuck split band */
-const FLOW_NONE = [];
-const AT_STEP = new Set(STUCK.map(([l]) => l));
 const WHO_TXT = { us: "our side", creator: "creator's turn", courier: "with the courier", client: "client's turn" };
 
 /* Har campaign type ke apne boxes: Paid mein courier nahi · Physical visit mein Visit booked → Visited */
@@ -228,7 +225,7 @@ export default function WorkspaceCreators() {
     return m;
   }, [visits.data]);
   // journey ke aakhir mein: 🚪 Backout / return (product received mark hone tak) + ⚠ Delivery issue (resolve hone tak)
-  const BX0 = useMemo(() => {
+  const BX = useMemo(() => {
     const base = [...boxesFor(kind, V)]; // copy — BOXES constant ko mutate nahi karna
     const nv = base.find((b) => b.l === "No video yet");
     const delOf = (c) => ((((cex.data || {}).rows || {})[c.kind === "p" ? "p:" + c.pid : "i:" + c.iid]) || {}).delivered_at || null;
@@ -243,7 +240,7 @@ export default function WorkspaceCreators() {
     ];
   }, [kind, V, boOf, diOf, voOf, cex.data]);
   const lateOf = (c) => {
-    const b = BX0.find((x) => x.l === "Video overdue");
+    const b = BX.find((x) => x.l === "Video overdue");
     return b && b.f(c) ? voOf[c.id] || { auto: true } : null;
   };
   // Payment wale campaign (Paid / Barter + Paid / paid visit) — har creator ka UPI (ya bank) contact mein, copy ke saath
@@ -371,21 +368,20 @@ export default function WorkspaceCreators() {
   // purana (pichhle data ka) result na dikhe
   const LIVE = useMemo(() => (liveSt.sig === liveSig ? liveSt.map : {}), [liveSt, liveSig]);
   const live = { map: LIVE, done: liveSt.sig === liveSig ? liveSt.done : 0, total: Object.keys(inr.data || {}).length };
+  const counts = BX.map((b) => all.filter((c) => b.f(c, U)).length);
   // har creator ka "abhi kahan atka hai" (ek hi step) — patti isi se banti hai
   const [at, setAt] = useState("");
   const stuckOf = useMemo(() => {
-    const byL = Object.fromEntries(BX0.map((b) => [b.l, b]));
+    const byL = Object.fromEntries(BX.map((b) => [b.l, b]));
     const nm = byL["Not a match"];
     const chain = STUCK.filter(([l]) => byL[l]);
     return (c) => {
       if (c.failed) return "Rejected";
       if (nm && nm.f(c, U)) return "Not a match";
-      // join hi nahi kiya (aur sheet mein bhi approve / post nahi) → abhi "Invited" par hi hai, On hold mein nahi
-      if (!c.registered && !c.approved && !c.posted && byL["Invited"]) return "Invited";
       const hit = chain.find(([l]) => byL[l].f(c, U));
       return hit ? hit[0] : "Invited";
     };
-  }, [BX0, U]);
+  }, [BX, U]);
   const stuckN = useMemo(() => {
     const m = {};
     all.forEach((c) => {
@@ -394,18 +390,9 @@ export default function WorkspaceCreators() {
     });
     return m;
   }, [all, stuckOf]);
-  // Boxes: har step par sirf wahi creators jo ABHI usi step par hain (ek creator ek hi box mein).
-  // "reach" = kitne is step tak pahunche — box mein "X of Y still here" dikhta hai.
-  // "No video yet" = Courier delivered / Visited par atke hue hi hain, isliye wo box alag nahi dikhate.
-  const BX = useMemo(() => {
-    const hasDel = BX0.some((b) => b.l === "Courier delivered" || b.l === "Visited");
-    return BX0.filter((b) => !(hasDel && b.l === "No video yet")).map((b) => (AT_STEP.has(b.l) ? { ...b, reach: b.f, f: (c) => stuckOf(c) === b.l } : b));
-  }, [BX0, stuckOf]);
-  const counts = BX.map((b) => all.filter((c) => b.f(c, U)).length);
-  const reached = BX.map((b) => (b.reach ? all.filter((c) => b.reach(c, U)).length : null));
 
   const rows = useMemo(() => {
-    const fl = FLOW_NONE.find((x) => x[0] === (BX[box] || BX[0]).l && BX.some((y) => y.l === x[1]));
+    const fl = FLOW.find((x) => x[0] === (BX[box] || BX[0]).l && BX.some((y) => y.l === x[1]));
     const nxt = fl ? BX.find((y) => y.l === fl[1]) : null;
     let r = all
       .filter((c) => (at === "*" ? true : at === "msg" ? !!LIVE[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)] : at ? at.split("|").includes(stuckOf(c)) : (BX[box] || BX[0]).f(c, U)))
@@ -905,10 +892,22 @@ export default function WorkspaceCreators() {
               </span>
               <strong>{n(i)}</strong>
               {(() => {
-                if (!b.reach || b.l === "Posted" || loading || !reached[i]) return null;
+                const f = FLOW.find((x) => x[0] === b.l && BX.some((y) => y.l === x[1]));
+                if (!f || loading || !counts[i]) return null;
+                const moved = Math.min(counts[i], counts[BX.findIndex((y) => y.l === f[1])] || 0);
+                const stuck = counts[i] - moved;
+                const pct = Math.round((100 * moved) / counts[i]);
                 return (
-                  <span className={`wcr-left ${counts[i] ? "is-some" : "is-ok"}`} title={`${reached[i]} reached ${b.l.toLowerCase()} · ${counts[i]} still at this step`}>
-                    {counts[i] ? `${counts[i]} of ${reached[i]} still here` : `all ${reached[i]} moved ahead ✓`}
+                  <span className={`wcr-flow wcr-flow--${stuck ? f[4] : "ok"}`} title={stuck ? `${moved} ${f[2]} · ${stuck} ${f[3]} (${WHO_TXT[f[4]]})` : "Everyone moved ahead"}>
+                    <span className="wcr-flow__bar" aria-hidden="true">
+                      <i style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="wcr-flow__meta">
+                      <em>
+                        {pct}% {f[2]}
+                      </em>
+                      {stuck ? <b>{stuck} {f[3]}</b> : <b className="is-ok">all moved ✓</b>}
+                    </span>
                   </span>
                 );
               })()}
@@ -931,11 +930,41 @@ export default function WorkspaceCreators() {
         <h2 className="ga-h2">
           Creators · {at === "*" ? `${all.length} · All (with rejected)` : at === "msg" ? `${rows.length} · sent a message — reply` : at ? `${at.split("|").reduce((a, k) => a + (stuckN[k] || 0), 0)} · ${(SIMPLE.find(([, ks]) => ks.join("|") === at) || [at])[0]}` : box === 0 ? n(0) : `${n(box)} ${(BX[box] || BX[0]).l.toLowerCase()}`}
           {sub !== "all" && (() => {
-            const fl = FLOW_NONE.find((x) => x[0] === (BX[box] || BX[0]).l);
+            const fl = FLOW.find((x) => x[0] === (BX[box] || BX[0]).l);
             return fl ? <span className="wcr-hsub"> → {rows.length} {sub === "moved" ? fl[2] : fl[3]}</span> : null;
           })()}
         </h2>
         <p className="wcr-sub">Tap a creator to open every step, chat and action.</p>
+        {/* ✨ simple journey — har step par abhi kitne creators atke hain; tap = sirf wahi */}
+        <div className="wjr" aria-label="Creators at each step">
+          <p className="wjr-h">
+            <b>Creator journey</b>
+            <span>how many creators are at each step right now · tap one to see them · Excel / CSV downloads exactly that step</span>
+          </p>
+          <button type="button" className={`wjr-pill wjr-pill--all ${at === "*" ? "is-on" : ""}`} onClick={() => (setAt(at === "*" ? "" : "*"), setBox(0), setFit("Brief match: all"))} aria-pressed={at === "*"}>
+            <strong>{loading ? "…" : all.length}</strong>
+            <span>All</span>
+          </button>
+          {SIMPLE.filter(([, ks]) => ks.some((k) => k === "Rejected" || k === "Not a match" || BX.some((b) => b.l === k))).map(([name, ks]) => {
+            const cnt = ks.reduce((a, k) => a + (stuckN[k] || 0), 0);
+            const key = ks.join("|");
+            return (
+              <button
+                key={name}
+                type="button"
+                className={`wjr-pill ${name === "Rejected" ? "wjr-pill--bad" : name === "Posted" ? "wjr-pill--good" : ""} ${at === key ? "is-on" : ""} ${cnt ? "" : "is-zero"}`}
+                onClick={() => (setAt(at === key ? "" : key), setBox(0), setFit("Brief match: all"))}
+                aria-pressed={at === key}
+              >
+                <strong>{loading ? "…" : cnt}</strong>
+                <span>
+                  <i aria-hidden="true">{STEP_IC[name] || "•"}</i>
+                  {name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
         {(() => {
           const nMsg = all.filter((c) => !!LIVE[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)]).length;
           const checking = live.total > 0 && live.done < live.total;
@@ -978,7 +1007,7 @@ export default function WorkspaceCreators() {
         <div className="wcr-fpanel">
           {(() => {
             const b0 = BX[box] || BX[0];
-            const fl = FLOW_NONE.find((x) => x[0] === b0.l && BX.some((y) => y.l === x[1]));
+            const fl = FLOW.find((x) => x[0] === b0.l && BX.some((y) => y.l === x[1]));
             if (!fl || !counts[box]) return null;
             const moved = Math.min(counts[box], counts[BX.findIndex((y) => y.l === fl[1])] || 0);
             const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -1291,9 +1320,6 @@ export default function WorkspaceCreators() {
         .wcr-block { height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: #dc2626; font-size: 13px; font-weight: 800; color: #fff; cursor: pointer; }
         .wcr-block:disabled { opacity: .6; }
         .wcr-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-        .wcr-left { display: block; margin-top: 8px; font-size: 11.5px; font-weight: 600; color: #b26a00; }
-        .wcr-left.is-ok { color: #1f8a5b; }
-        .wcr-box.is-on .wcr-left { color: #fff; opacity: .9; }
         .wcr-sub { margin-top: 8px; font-size: 12px; color: var(--ad-muted); }
         .wcr-head__act { display: flex; align-items: center; gap: 16px; padding-top: 2px; }
         .wcr-link { font-size: 14px; font-weight: 800; color: #6657e9; }
