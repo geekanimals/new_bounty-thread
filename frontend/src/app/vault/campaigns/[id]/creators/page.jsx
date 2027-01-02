@@ -935,36 +935,6 @@ export default function WorkspaceCreators() {
           })()}
         </h2>
         <p className="wcr-sub">Tap a creator to open every step, chat and action.</p>
-        {/* ✨ simple journey — har step par abhi kitne creators atke hain; tap = sirf wahi */}
-        <div className="wjr" aria-label="Creators at each step">
-          <p className="wjr-h">
-            <b>Creator journey</b>
-            <span>how many creators are at each step right now · tap one to see them · Excel / CSV downloads exactly that step</span>
-          </p>
-          <button type="button" className={`wjr-pill wjr-pill--all ${at === "*" ? "is-on" : ""}`} onClick={() => (setAt(at === "*" ? "" : "*"), setBox(0), setFit("Brief match: all"))} aria-pressed={at === "*"}>
-            <strong>{loading ? "…" : all.length}</strong>
-            <span>All</span>
-          </button>
-          {SIMPLE.filter(([, ks]) => ks.some((k) => k === "Rejected" || k === "Not a match" || BX.some((b) => b.l === k))).map(([name, ks]) => {
-            const cnt = ks.reduce((a, k) => a + (stuckN[k] || 0), 0);
-            const key = ks.join("|");
-            return (
-              <button
-                key={name}
-                type="button"
-                className={`wjr-pill ${name === "Rejected" ? "wjr-pill--bad" : name === "Posted" ? "wjr-pill--good" : ""} ${at === key ? "is-on" : ""} ${cnt ? "" : "is-zero"}`}
-                onClick={() => (setAt(at === key ? "" : key), setBox(0), setFit("Brief match: all"))}
-                aria-pressed={at === key}
-              >
-                <strong>{loading ? "…" : cnt}</strong>
-                <span>
-                  <i aria-hidden="true">{STEP_IC[name] || "•"}</i>
-                  {name}
-                </span>
-              </button>
-            );
-          })}
-        </div>
         {(() => {
           const nMsg = all.filter((c) => !!LIVE[(c.id[0] === "p" ? "p:" : "i:") + c.id.slice(2)]).length;
           const checking = live.total > 0 && live.done < live.total;
